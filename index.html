@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>INKSiME · 私人记录馆</title>
+<meta name="description" content="端到端加密的私人记录馆。笔记、待办、日记、习惯、账目、收藏，全部加密存放在你自己的 GitHub 仓库。"/>
+<meta name="color-scheme" content="light dark"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'"/>
+<meta name="theme-color" content="#f7f4ed"/>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23191713'/%3E%3Ctext x='16' y='24' font-family='Georgia,serif' font-size='20' fill='%23f7f4ed' text-anchor='middle'%3EI%3C/text%3E%3C/svg%3E"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="./assets/css/app.css"/>
+</head>
+<body>
+
+<div class="boot" id="boot">
+  <div class="boot-stage">
+    <div class="boot-word" aria-label="INKSiME">
+      <span class="bl" style="--i:0">I</span><span class="bl" style="--i:1">N</span><span class="bl" style="--i:2">K</span><span class="bl" style="--i:3">S</span><span class="bl bi" style="--i:4">ı<span class="idot"></span></span><span class="bl" style="--i:5">M</span><span class="bl" style="--i:6">E</span>
+    </div>
+    <p class="boot-tag">私人记录馆</p>
+  </div>
+</div>
+
+<script>
+/* Boot watchdog — plain ES5 on purpose: it has to run even when the module
+   bundle cannot, and even in a browser too old to parse modern syntax. */
+(function () {
+  var KEY = 'inksime.boot.attempts';
+  var failed = false;
+  var errText = '';
+  var root = document.getElementById('boot');
+  var isFile = location.protocol === 'file:';
+  var isStandalone = /inksime-standalone\.html?$/i.test(location.pathname);
+  var attempts = 0;
+  try { attempts = Number(sessionStorage.getItem(KEY) || '0') || 0; } catch (e) {}
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c];
+    });
+  }
+
+  window.addEventListener('error', function (e) {
+    if (errText) return;
+    var t = e && e.target;
+    if (t && t.tagName === 'SCRIPT') errText = '脚本加载失败：' + (t.getAttribute('src') || 'inline');
+    else if (e && e.message) errText = e.message + (e.filename ? '（' + String(e.filename).split('/').pop() + '）' : '');
+  }, true);
+
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    if (!errText) errText = '启动异常：' + ((r && (r.message || r)) || 'unknown');
+  });
+
+  function diag() {
+    return [
+      '地址: ' + location.href,
+      '协议: ' + location.protocol,
+      '脚本是否执行: ' + (window.__inksimeLoaded ? '是' : '否'),
+      '错误: ' + (errText || '（无）'),
+      '加密能力: ' + (window.crypto && window.crypto.subtle ? '可用' : '不可用'),
+      '页面: ' + (isStandalone ? 'inksime-standalone' : 'index'),
+      '尝试次数: ' + attempts,
+      '浏览器: ' + navigator.userAgent
+    ].join('\n');
+  }
+
+  function fail(msg) {
+    if (failed || document.documentElement.dataset.booted === '1' || !root) return;
+    failed = true;
+    attempts += 1;
+    try { sessionStorage.setItem(KEY, String(attempts)); } catch (e) {}
+
+    var title, lead, actions, alt = '';
+    if (isFile && !isStandalone) {
+      title = '换成单文件版就能打开';
+      lead = '你现在是<b>双击 index.html</b> 打开的。浏览器出于安全限制，不允许这种打开方式加载脚本，'
+           + '所以页面停在这里——<b>刷新多少次都是同一个结果</b>。'
+           + '<br><br>同目录下的 <b>inksime-standalone.html</b> 已经把脚本内联进页面，双击它即可，数据同样只存在本机。';
+      actions = '<a class="primary" href="./inksime-standalone.html">打开单文件版 →</a>';
+      alt = '想用正式版？在 inksime 目录执行 <code>python -m http.server 8765</code>，再访问 <code>http://localhost:8765</code>；或部署到 GitHub Pages。';
+    } else if (isFile && isStandalone) {
+      title = '没能启动';
+      lead = '单文件版也没跑起来。多半是浏览器太旧（需要 2020 年后的 Chrome / Edge / Safari），或者被扩展拦住了。';
+      actions = '<button class="primary" data-a="retry">重新加载</button>';
+    } else {
+      title = '没能启动';
+      lead = '脚本没有加载成功，或者启动被卡住了。';
+      actions = '<button class="primary" data-a="retry">重新加载</button>'
+              + '<button data-a="reset">清除本机连接配置</button>';
+    }
+
+    root.className = 'boot boot-fail';
+    root.innerHTML =
+      '<div class="boot-shell">' +
+        '<div class="boot-mark">INKS<span class="bi">ı<span class="idot"></span></span>ME</div>' +
+        '<p class="boot-err">' + esc(title) + '</p>' +
+        (msg && !(isFile && !isStandalone) ? '<p class="boot-msg">' + esc(msg) + '</p>' : '') +
+        '<p class="boot-lead">' + lead + '</p>' +
+        (attempts >= 2 ? '<p class="boot-attempt">这已经是第 ' + attempts + ' 次尝试失败了。</p>' : '') +
+        '<div class="boot-actions">' + actions + '</div>' +
+        (alt ? '<p class="boot-alt">' + alt + '</p>' : '') +
+        '<details class="boot-diag"><summary>诊断信息</summary>' +
+          '<pre>' + esc(diag()) + '</pre>' +
+          '<button type="button" data-a="copy">复制诊断信息</button>' +
+        '</details>' +
+      '</div>';
+
+    var retry = root.querySelector('[data-a="retry"]');
+    if (retry) retry.addEventListener('click', function () { location.reload(); });
+
+    var reset = root.querySelector('[data-a="reset"]');
+    if (reset) reset.addEventListener('click', function () {
+      try { localStorage.removeItem('inksime.backend.v1'); localStorage.removeItem('inksime.lastUser'); } catch (e) {}
+      location.reload();
+    });
+
+    var copy = root.querySelector('[data-a="copy"]');
+    if (copy) copy.addEventListener('click', function () {
+      var text = diag();
+      var btn = copy;
+      var done = function () {
+        btn.textContent = '已复制';
+        setTimeout(function () { btn.textContent = '复制诊断信息'; }, 1600);
+      };
+      var legacy = function () {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, legacy);
+      } else legacy();
+    });
+  }
+
+  window.__inksimeBootFail = fail;
+  window.__inksimeBootDone = function () { failed = true; };
+
+  // module never executed (wrong protocol, 404, blocked script)
+  setTimeout(function () { if (!window.__inksimeLoaded) fail(''); }, isFile ? 2000 : 8000);
+  // module ran but never rendered (hung request, blocked storage)
+  setTimeout(function () {
+    if (window.__inksimeLoaded && document.documentElement.dataset.booted !== '1') {
+      fail('启动超时，可能是网络或浏览器存储被拦住了。');
+    }
+  }, 14000);
+})();
+</script>
+
+<div class="gate" id="gate" hidden></div>
+
+<div class="app" id="app" hidden>
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <div class="guest-bar" id="guestBar" hidden></div>
+    <main class="content" id="view"></main>
+  </div>
+</div>
+
+<div class="quiet-mode" id="quiet" hidden>
+  <div class="q-wrap">
+    <textarea id="qInput" rows="1" placeholder="想到什么，写下来" spellcheck="false"></textarea>
+    <div class="q-hint"><span class="kbd">↵</span> 记下并关闭 · <span class="kbd">shift ↵</span> 换行 · <span class="kbd">esc</span> 算了</div>
+  </div>
+</div>
+
+<div id="overlay"></div>
+<div class="palette" id="palette" hidden></div>
+<div class="toasts" id="toasts"></div>
+
+<noscript><div class="noscript">INKSiME 需要启用 JavaScript 才能运行。</div></noscript>
+
+<script type="module" src="./assets/js/app.js" onerror="window.__inksimeBootFail&&window.__inksimeBootFail('无法加载 assets/js/app.js')"></script>
+</body>
+</html>

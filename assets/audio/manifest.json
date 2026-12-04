@@ -1,0 +1,69 @@
+{
+  "sr": 22050,
+  "assets": [
+    {
+      "id": "write-soft",
+      "file": "write-soft.mp3",
+      "source": "Writing_with_feltpen.ogg",
+      "desc": "毡头笔在纸上连续书写（日记 / 笔记）",
+      "seconds": 5,
+      "bytes": 34377
+    },
+    {
+      "id": "write-crisp",
+      "file": "write-crisp.mp3",
+      "source": "Pencil_scratchings.ogg",
+      "desc": "铅笔刮擦（贴纸 / 待办，更脆）",
+      "seconds": 4.5,
+      "bytes": 30902
+    },
+    {
+      "id": "press",
+      "file": "press.mp3",
+      "source": "Turning_a_page.ogg",
+      "desc": "纸对纸按下去（贴纸落板）",
+      "seconds": 0.42,
+      "bytes": 3474
+    },
+    {
+      "id": "peel",
+      "file": "peel.mp3",
+      "source": "Sticky_tape.ogg",
+      "desc": "揭背胶（贴纸/胶带被拉起）",
+      "seconds": 0.55,
+      "bytes": 4388
+    },
+    {
+      "id": "page",
+      "file": "page.mp3",
+      "source": "Turning_a_page.ogg",
+      "desc": "翻页（日历翻月 / 手账翻页）",
+      "seconds": 1.05,
+      "bytes": 7862
+    },
+    {
+      "id": "slide",
+      "file": "slide.mp3",
+      "source": "Book_paper_pages_assorted.ogg",
+      "desc": "纸张滑动（抽屉开合）",
+      "seconds": 0.45,
+      "bytes": 3657
+    },
+    {
+      "id": "click",
+      "file": "click.mp3",
+      "source": "Pen_dropped.ogg",
+      "desc": "笔帽扣上（手动保存）",
+      "seconds": 0.45,
+      "bytes": 3657
+    },
+    {
+      "id": "seal",
+      "file": "seal.mp3",
+      "source": "Food_wrapper_crumpling.ogg",
+      "desc": "时间胶囊拆封",
+      "seconds": 0.6,
+      "bytes": 4571
+    }
+  ]
+}
