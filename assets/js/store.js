@@ -722,7 +722,7 @@ export async function loadBoard(id, { cache = true } = {}) {
   let bg = 'dots';
   let grid = 0;
   let log = [];
-  const extra = { groups: [], marks: [], snaps: [], stampWords: [], order: [] };
+  const extra = { groups: [], marks: [], snaps: [], stampWords: [], order: [], rules: [] };
   let orderOn = true;
   let inbox = null;
   let autoArchive = 0;
@@ -809,7 +809,7 @@ export async function saveBoard(id, data) {
   const log = Array.isArray(data && data.log) ? data.log : ((prev && prev.log) || []);
   // 这几样是板子级的附加结构：分组框、视角书签、版本快照、自定义印章词
   const extra = {};
-  for (const k of ['groups', 'marks', 'snaps', 'stampWords', 'order']) {
+  for (const k of ['groups', 'marks', 'snaps', 'stampWords', 'order', 'rules']) {
     const v = data && data[k];
     extra[k] = Array.isArray(v) ? v : ((prev && prev[k]) || []);
   }

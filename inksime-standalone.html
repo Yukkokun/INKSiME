@@ -1505,9 +1505,10 @@ body,.sidebar,.topbar,.card,.panel,.sheet,.dlg{
 }
 
 /* ---------- 带动作的提示条 ---------- */
-.toast.action{display:flex;align-items:center;gap:12px;padding-right:8px;pointer-events:auto}
+.toast.action{display:flex;align-items:center;gap:12px;padding-right:8px;pointer-events:none}
 .toast-msg{flex:1}
 .toast-act{
+  pointer-events:auto;
   border:0;background:rgba(255,255,255,.14);color:inherit;
   font-family:inherit;font-size:12px;padding:4px 10px;border-radius:2px;
   cursor:pointer;transition:background-color var(--t-fast);white-space:nowrap;
@@ -3791,36 +3792,6 @@ body.branching .board-view{cursor:cell}
 .tool-btn.danger b,.tool-btn.danger svg{color:var(--accent)}
 
 /* ---------- 工具面板 ---------- */
-.tool-grid{display:flex;flex-direction:column;gap:6px}
-.tool-card{
-  display:flex;align-items:center;gap:10px;text-align:left;
-  border:1px solid var(--line);background:var(--paper-2);border-radius:7px;
-  padding:9px 10px;font:inherit;cursor:pointer;color:var(--ink);
-  transition:border-color .15s,background-color .15s,transform .15s var(--ease-spring);
-}
-.tool-card:hover{border-color:var(--ink-4);transform:translateY(-1px)}
-.tool-card.on{border-color:color-mix(in srgb,var(--accent) 40%,transparent);background:color-mix(in srgb,var(--accent) 4%,var(--paper-2))}
-.tc-ico{display:flex;color:var(--ink-3);flex:none}
-.tool-card.on .tc-ico{color:var(--accent)}
-.tc-main{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
-.tc-main b{font-size:12px;font-weight:500}
-.tc-main em{font-style:normal;font-size:10px;color:var(--ink-3);line-height:1.45}
-.tc-state{font-family:var(--f-mono);font-size:9.5px;color:var(--ink-4);white-space:nowrap}
-.tool-card.on .tc-state{color:var(--accent)}
-.tool-extra{
-  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-  padding:8px 10px;border:1px dashed var(--line);border-radius:7px;margin:-2px 0 2px;
-}
-.te-lab{font-family:var(--f-mono);font-size:9px;color:var(--ink-4);letter-spacing:.06em}
-.tool-extra .po-ink-row{padding:0;gap:5px}
-.tool-extra .po-seg-row{padding:0;margin:0}
-.te-link{border:0;background:none;font:inherit;font-size:10px;color:var(--ink-3);cursor:pointer;text-decoration:underline;text-underline-offset:2px;padding:0}
-.te-link:hover{color:var(--ink)}
-.tool-sect{margin-top:12px;padding-top:11px;border-top:1px solid var(--line-2)}
-.ts-head{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
-.ts-head b{font-size:11.5px;font-weight:500}
-.ts-head span{font-size:10px;color:var(--ink-4)}
-.tool-sect .po-seg-row{padding:0}
 
 /* ---------- 搜索条里的"替换" ---------- */
 .b-search-rep{
@@ -3947,6 +3918,355 @@ body.branching .board-view{cursor:cell}
   .due-strip{max-width:calc(100vw - 36px);font-size:10px}
   .b-trays{max-width:70vw}
 }
+
+/* ==========================================================================
+   33. 右侧工具栏：把 Word 的 ribbon 竖起来
+   —— 左边是导航、上边是板名，右边这条留给"动手"的东西。
+   ========================================================================== */
+.board-wrap{--rib:118px}
+.board-wrap.ribbon-closed{--rib:18px}
+.board-main{flex:1;display:flex;min-height:0;position:relative}
+
+.ribbon{
+  flex:0 0 118px;width:118px;display:flex;flex-direction:column;min-height:0;
+  background:
+    linear-gradient(90deg,color-mix(in srgb,var(--ink) 2.2%,transparent),transparent 14px),
+    linear-gradient(180deg,var(--paper-2),var(--paper));
+  border-left:1px solid var(--line);
+  box-shadow:-1px 0 0 color-mix(in srgb,var(--paper) 60%,transparent);
+  position:relative;z-index:20;
+}
+.ribbon.closed{flex-basis:18px;width:18px}
+
+/* 收起 / 展开：贴在左边缘的一条窄脊 */
+.rib-handle{
+  position:absolute;left:0;top:0;bottom:0;width:17px;padding:11px 0 0;
+  border:0;border-right:1px solid var(--line-2);background:transparent;
+  color:var(--ink-4);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:10px;
+  transition:background-color .15s,color .15s;
+}
+.rib-handle:hover{background:var(--paper-3);color:var(--ink-2)}
+.rib-chev{display:flex;transition:transform .26s var(--ease)}
+.rib-tab{
+  display:none;writing-mode:vertical-rl;text-orientation:upright;
+  font-family:var(--f-mono);font-size:8.5px;letter-spacing:.28em;color:var(--ink-3);
+}
+.ribbon.closed .rib-chev{transform:rotate(180deg)}
+.ribbon.closed .rib-tab{display:block}
+.ribbon.closed .rib-scroll,.ribbon.closed .rib-zoom{display:none}
+
+.rib-scroll{
+  flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;
+  padding:6px 6px 10px 21px;scrollbar-width:none;
+}
+.rib-scroll::-webkit-scrollbar{width:0;height:0}
+
+.rib-grp{padding:2px 0 4px}
+.rib-grp + .rib-grp{border-top:1px solid var(--line-2);padding-top:5px}
+.rib-grp h4{
+  display:flex;align-items:center;gap:6px;margin:0 1px 3px;
+  font-family:var(--f-mono);font-size:9px;font-weight:400;letter-spacing:.1em;
+  color:var(--ink-2);white-space:nowrap;
+}
+.rib-grp h4 i{font-style:normal}
+.rib-grp h4::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line-2),transparent)}
+.rib-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+
+.rib-btn{
+  position:relative;height:38px;min-width:0;padding:3px 0 2px;
+  border:0;border-radius:5px;background:transparent;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  color:var(--ink-2);font:inherit;
+  transition:background-color .14s,color .14s,transform .14s var(--ease-spring);
+}
+.rib-btn:hover{background:var(--paper-3);color:var(--ink)}
+.rib-btn:active{transform:scale(.95)}
+.rib-btn .rb-ico{display:flex;line-height:0}
+.rib-btn b{font-size:9px;font-weight:400;line-height:1;letter-spacing:0;white-space:nowrap}
+/* 开着的模式：朱红一点点，不用整块翻黑 */
+.rib-btn.on{
+  color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 8%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent);
+}
+.rib-btn.has:not(.on){color:var(--ink)}
+.rib-n{
+  position:absolute;top:3px;right:4px;min-width:13px;height:13px;padding:0 3px;
+  border-radius:999px;background:var(--accent);color:#fff;
+  font-family:var(--f-mono);font-style:normal;font-size:8px;line-height:13px;text-align:center;
+}
+.rib-n[hidden]{display:none}
+
+.rib-zoom{
+  flex:0 0 auto;border-top:1px solid var(--line);padding:6px 6px 7px 21px;
+  display:grid;grid-template-columns:1fr 1fr;gap:3px;
+  background:color-mix(in srgb,var(--paper) 88%,transparent);
+}
+.rib-zbtn{
+  height:25px;border:1px solid var(--line);background:var(--paper-2);border-radius:4px;
+  font:inherit;font-size:13px;color:var(--ink-2);cursor:pointer;line-height:1;
+  transition:background-color .14s,color .14s,border-color .14s;
+}
+.rib-zbtn:hover{background:var(--paper);color:var(--ink);border-color:var(--ink-4)}
+.rib-zbtn.wide{font-size:9px;letter-spacing:.02em;height:25px}
+.rib-zlabel{
+  height:25px;border:0;background:none;font-family:var(--f-mono);font-size:10px;
+  color:var(--ink-3);cursor:pointer;border-radius:4px;
+}
+.rib-zlabel:hover{background:var(--paper-3);color:var(--ink)}
+
+/* 板子上的浮动件让开工具栏 */
+.minimap{right:calc(22px + var(--rib))}
+.board-bin{right:calc(22px + var(--rib))}
+.b-search{left:calc(50% - var(--rib) / 2)}
+.board-hint{left:calc(50% - var(--rib) / 2)}
+.board-empty{top:53px;right:var(--rib);bottom:0;left:0;inset:53px var(--rib) 0 0}
+.zoom-hud{right:calc(22px + var(--rib))}
+
+@media (max-width:900px){
+  .board-wrap{--rib:18px}
+  .board-wrap .ribbon.closed{flex-basis:18px}
+  .board-bar .hint.mono{display:none}
+}
+@media print{
+  .ribbon{display:none !important}
+  .board-main{display:block}
+  .board-wrap{--rib:0px}
+}
+
+/* ==========================================================================
+   34. 新卡片 / 标签 / 时间轴 / 显示偏好
+   ========================================================================== */
+
+/* ---------- 纸纹：一层几乎看不见的纤维，关掉也不影响别的 ---------- */
+.stk-fiber{
+  position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(120,110,95,.028) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(90deg, rgba(120,110,95,.018) 0 1px, transparent 1px 7px);
+  opacity:.55;
+}
+.fiber-off .stk-fiber{display:none}
+
+/* ---------- 语义缩放：离得远了，只留纸色和标题 ---------- */
+.stk-far{
+  position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+  padding:10px;text-align:center;pointer-events:none;
+  font-family:var(--f-serif);font-size:13px;line-height:1.35;color:var(--ink-2);
+  background:color-mix(in srgb,var(--paper) 12%,transparent);
+  border-radius:inherit;overflow:hidden;
+  word-break:break-word;
+}
+.bw-far .stk-far{display:flex}
+.bw-far .stk-face > *:not(.stk-fiber){opacity:0}
+.bw-far .stk-h{display:none !important}
+.bw-far .stk-due,.bw-far .stk-tags{display:none}
+
+/* ---------- 标签小条 ---------- */
+.stk-tags{
+  position:absolute;left:8px;right:8px;bottom:5px;z-index:4;pointer-events:none;
+  display:flex;gap:3px;flex-wrap:nowrap;overflow:hidden;
+}
+.stk-tags i{
+  font-style:normal;font-family:var(--f-mono);font-size:8px;line-height:1;
+  padding:2px 4px;border-radius:2px;white-space:nowrap;
+  color:color-mix(in srgb,var(--ink) 72%,transparent);
+  background:color-mix(in srgb,var(--ink) 7%,transparent);
+  border:1px solid color-mix(in srgb,var(--ink) 10%,transparent);
+}
+.stk-tags b{font-family:var(--f-mono);font-size:8px;font-weight:400;color:var(--ink-4);align-self:center}
+.stk.is-ref .stk-tags{bottom:20px}
+
+.tag-pick{display:flex;flex-wrap:wrap;gap:5px}
+.tag-chip{
+  border:1px solid var(--line);background:var(--paper-2);border-radius:999px;
+  padding:3px 9px;font:inherit;font-size:11px;color:var(--ink-3);cursor:pointer;
+  transition:background-color .14s,color .14s,border-color .14s;
+}
+.tag-chip:hover{border-color:var(--ink-4);color:var(--ink)}
+.tag-chip.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.bs-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.bs-tags[hidden]{display:none}
+.bs-chip.tag{font-family:var(--f-mono);font-size:9.5px}
+
+/* ---------- 二维码卡 ---------- */
+.qr-card{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;width:100%}
+.qr-cv{
+  flex:1;width:100%;min-height:0;display:block;border-radius:3px;
+  image-rendering:pixelated;background:#fffdf7;
+  box-shadow:inset 0 0 0 1px rgba(25,23,19,.08);
+}
+.qr-url{
+  border:0;border-top:1px solid var(--line-2);background:none;padding:4px 2px 0;
+  font-family:var(--f-mono);font-size:9.5px;color:var(--ink-3);outline:none;width:100%;
+}
+.qr-url:focus{color:var(--ink);border-color:var(--ink-4)}
+
+/* ---------- 任务进度卡 ---------- */
+.prog-card{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;width:100%}
+.prog-title{
+  border:0;background:none;font-family:var(--f-serif);font-size:14px;color:inherit;
+  padding:0 1px;outline:none;width:100%;
+}
+.prog-body{display:flex;gap:10px;align-items:flex-start;flex:1;min-height:0}
+.prog-ring{position:relative;width:76px;height:76px;flex:none}
+.prog-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.pg-bg{fill:none;stroke:color-mix(in srgb,var(--ink) 11%,transparent);stroke-width:5.6}
+.pg-fill{
+  fill:none;stroke:var(--accent);stroke-width:5.6;stroke-linecap:round;
+  transition:stroke-dashoffset .45s var(--ease);
+}
+.prog-ring b{
+  position:absolute;left:0;right:0;top:50%;transform:translateY(-64%);
+  text-align:center;font-family:var(--f-mono);font-size:14px;font-weight:500;letter-spacing:-.02em;
+}
+.prog-ring em{
+  position:absolute;left:0;right:0;top:50%;transform:translateY(12%);
+  text-align:center;font-style:normal;font-family:var(--f-mono);font-size:8.5px;color:var(--ink-3);
+}
+.prog-list{list-style:none;margin:0;padding:0;flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.prog-list li{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.prog-list .done .ptext{opacity:.45;text-decoration:line-through}
+.pcb{
+  width:13px;height:13px;padding:0;border:1px solid color-mix(in srgb,var(--ink) 40%,transparent);
+  background:none;border-radius:2px;cursor:pointer;flex:none;margin-top:2px;
+  display:grid;place-items:center;
+}
+.pcb span{display:block;width:7px;height:7px;border-radius:1px;background:transparent;transition:background-color .14s}
+.prog-list .done .pcb span{background:var(--accent)}
+.ptext{
+  border:0;background:none;font:inherit;font-size:10.5px;color:inherit;width:100%;min-width:0;
+  padding:1px 0;outline:none;
+}
+.prog-add{display:flex}
+.prog-add button{
+  border:0;background:none;font:inherit;font-size:9.5px;color:var(--ink-4);cursor:pointer;padding:2px 0;
+}
+.prog-add button:hover{color:var(--ink)}
+
+/* ---------- 色板卡 ---------- */
+.sw-card{display:flex;flex-direction:column;gap:5px;flex:1;min-height:0;width:100%}
+.sw-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:4px;flex:1;min-height:0}
+.sw-chip{
+  display:flex;flex-direction:column;gap:2px;border:0;background:none;padding:0;cursor:pointer;min-height:34px;
+}
+.sw-chip i{
+  flex:1;min-height:26px;border-radius:4px;background:var(--c);
+  border:1px solid rgba(25,23,19,.12);box-shadow:inset 0 1px 2px rgba(255,255,255,.28);
+  transition:transform .14s var(--ease-spring),outline-color .14s;
+  outline:0 solid transparent;
+}
+.sw-chip:hover i{transform:translateY(-1px)}
+.sw-chip.copied i{outline:2px solid var(--accent);outline-offset:2px}
+.sw-chip b{
+  font-family:var(--f-mono);font-size:8px;font-weight:400;color:var(--ink-3);
+  letter-spacing:.02em;text-transform:uppercase;
+}
+.sw-add{
+  border:1px dashed var(--line);border-radius:4px;background:none;color:var(--ink-4);
+  font-size:14px;cursor:pointer;min-height:34px;
+}
+.sw-add:hover{border-color:var(--ink-4);color:var(--ink)}
+.sw-tip{font-size:8.5px;color:var(--ink-4)}
+
+/* ---------- 目录卡 ---------- */
+.toc-card{display:flex;flex-direction:column;flex:1;min-height:0;gap:4px;width:100%}
+.toc-head{
+  display:flex;align-items:baseline;gap:6px;padding-bottom:4px;
+  border-bottom:1px solid var(--line-2);
+}
+.toc-head b{font-family:var(--f-serif);font-size:13px;font-weight:500}
+.toc-head em{font-style:normal;font-family:var(--f-mono);font-size:8.5px;color:var(--ink-4)}
+.toc-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1px}
+.toc-row{
+  display:flex;align-items:center;gap:5px;border:0;background:none;border-radius:3px;
+  padding:3px 2px;font:inherit;font-size:10px;color:var(--ink-2);cursor:pointer;text-align:left;width:100%;
+}
+.toc-row:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.toc-row i{font-style:normal;font-family:var(--f-mono);font-size:8.5px;color:var(--ink-4);min-width:12px}
+.toc-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toc-row em{width:8px;height:8px;border-radius:2px;border:1px solid rgba(25,23,19,.1);flex:none}
+.toc-empty{margin:6px 0;font-size:10px;color:var(--ink-4)}
+.toc-tip{font-size:8.5px;color:var(--ink-4)}
+
+/* ---------- 时间轴视图 ---------- */
+.bt-line{
+  position:absolute;left:0;display:block;width:100%;height:1px;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--ink-3) 40%,transparent) 6%,color-mix(in srgb,var(--ink-3) 40%,transparent) 94%,transparent);
+}
+.btime{position:absolute;inset:0;z-index:2;pointer-events:none}
+.btime[hidden]{display:none}
+.bt-tick{
+  position:absolute;width:1px;display:block;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--ink-3) 55%,transparent),transparent);
+}
+.btime b{
+  position:absolute;transform:translateX(-50%);
+  font-family:var(--f-mono);font-size:calc(11px / var(--tz,1));font-weight:400;color:var(--ink-2);
+  letter-spacing:.04em;background:var(--paper);padding:1px 5px;border-radius:3px;
+  box-shadow:0 1px 2px rgba(25,23,19,.08);
+}
+.timeline-mode .board-links,.timeline-mode .board-order,.timeline-mode .bord-badges,
+.timeline-mode .bgroups,.timeline-mode .binbox{display:none !important}
+
+/* ---------- 连线流光 ---------- */
+.ln-flow{
+  fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;
+  stroke-dasharray:2 34;opacity:.72;pointer-events:none;
+  animation:lnFlow 3.4s linear infinite;
+}
+@keyframes lnFlow{from{stroke-dashoffset:0}to{stroke-dashoffset:-144}}
+@media (prefers-reduced-motion:reduce){.ln-flow{animation:none;opacity:0}}
+
+/* ---------- 显示偏好浮层 ---------- */
+.view-pop{width:268px}
+.po-switch{
+  display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  border:0;background:none;border-radius:5px;padding:7px 5px;cursor:pointer;font:inherit;
+}
+.po-switch:hover{background:var(--paper-3)}
+.po-switch span{flex:1;min-width:0}
+.po-switch b{display:block;font-size:11.5px;font-weight:400;color:var(--ink)}
+.po-switch em{display:block;font-style:normal;font-size:9.5px;color:var(--ink-4);line-height:1.45;margin-top:1px}
+.po-switch i{
+  width:26px;height:15px;border-radius:999px;background:color-mix(in srgb,var(--ink) 18%,transparent);
+  position:relative;flex:none;transition:background-color .16s;
+}
+.po-switch i::after{
+  content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;
+  background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.25);
+  transition:transform .18s var(--ease-spring);
+}
+.po-switch.on i{background:var(--accent)}
+.po-switch.on i::after{transform:translateX(11px)}
+
+/* ---------- 自动归类规则 ---------- */
+.rule-list{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
+.rule-row{
+  display:flex;align-items:center;gap:8px;padding:6px 7px;border-radius:5px;
+  background:var(--paper-3);font-size:11px;color:var(--ink-2);
+}
+.rr-kw{font-family:var(--f-mono);font-size:10px;color:var(--ink)}
+.rr-arrow{color:var(--ink-4)}
+.rr-to{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr-x{border:0;background:none;color:var(--ink-4);font-size:14px;line-height:1;cursor:pointer;padding:0 2px}
+.rr-x:hover{color:var(--accent)}
+.rule-add{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rule-add .input{flex:1;min-width:90px}
+.rule-add span{color:var(--ink-4);font-size:11px}
+
+/* 从照片取色 */
+.sw-tip{display:flex;align-items:center;gap:6px}
+.sw-from{
+  margin-left:auto;border:0;background:none;font:inherit;font-size:8.5px;color:var(--ink-3);
+  cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px;
+}
+.sw-from:hover{color:var(--ink)}
+.pick-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pick-photo{border:1px solid var(--line);background:var(--paper-2);border-radius:6px;padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.pick-photo:hover{border-color:var(--ink-4)}
+.pick-photo img{width:100%;height:86px;object-fit:cover;border-radius:3px;display:block}
+.pick-photo b{font-size:10px;font-weight:400;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 </style>
 </head>
@@ -4367,6 +4687,7 @@ const P = {
   book: '<path d="M4.4 5.2c2.4-1 5.2-1 7.6.6 2.4-1.6 5.2-1.6 7.6-.6v13.2c-2.4-1-5.2-1-7.6.6-2.4-1.6-5.2-1.6-7.6-.6z"/><path d="M12 5.8v13"/>',
   ref: '<path d="M9.4 14.6l5.2-5.2"/><path d="M7.8 12.2 5.6 14.4a3.4 3.4 0 004.8 4.8l2.2-2.2"/><path d="M16.2 11.8l2.2-2.2a3.4 3.4 0 00-4.8-4.8L11.4 7"/>',
   replace: '<path d="M4.4 7.4h11.2"/><path d="M12.8 4.6l2.8 2.8-2.8 2.8"/><path d="M19.6 16.6H8.4"/><path d="M11.2 13.8l-2.8 2.8 2.8 2.8"/>',
+  print: '<path d="M7.2 8.2V4.4h9.6v3.8"/><rect x="4.4" y="8.2" width="15.2" height="7.6" rx="1.2"/><path d="M7.2 13.2h9.6v6.4H7.2z"/><path d="M16.4 10.4h.8"/>',
 };
 
 function icon(name, size = 18, cls = '') {
@@ -6695,7 +7016,7 @@ async function loadBoard(id, { cache = true } = {}) {
   let bg = 'dots';
   let grid = 0;
   let log = [];
-  const extra = { groups: [], marks: [], snaps: [], stampWords: [], order: [] };
+  const extra = { groups: [], marks: [], snaps: [], stampWords: [], order: [], rules: [] };
   let orderOn = true;
   let inbox = null;
   let autoArchive = 0;
@@ -6782,7 +7103,7 @@ async function saveBoard(id, data) {
   const log = Array.isArray(data && data.log) ? data.log : ((prev && prev.log) || []);
   // 这几样是板子级的附加结构：分组框、视角书签、版本快照、自定义印章词
   const extra = {};
-  for (const k of ['groups', 'marks', 'snaps', 'stampWords', 'order']) {
+  for (const k of ['groups', 'marks', 'snaps', 'stampWords', 'order', 'rules']) {
     const v = data && data[k];
     extra[k] = Array.isArray(v) ? v : ((prev && prev[k]) || []);
   }
@@ -7577,6 +7898,314 @@ function contextMenu({ x, y, items, onClose } = {}) {
 
 
 
+/* ==================== qr.js ==================== */
+// qr.js — 一个够用就好的二维码编码器
+// 只做 byte 模式、纠错等级 M、版本 1–7（最多约 120 字节，够放一个网址）。
+// 不引外部库：离线也要能生成，二维码不能是"联网画出来的"。
+
+const TOTAL = [26, 44, 70, 100, 134, 172, 196];      // v1-v7 的总码字数
+const DATA = [16, 28, 44, 64, 86, 108, 124];          // 数据码字数（M）
+const EC = [10, 16, 26, 18, 24, 16, 18];              // 每块纠错码字数（M）
+const BLOCKS = [1, 1, 1, 2, 2, 3, 4];                 // 块数（M）
+const ALIGN = [[], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38]];
+
+/* ---------- GF(256) ---------- */
+const EXP = new Uint8Array(512);
+const LOG = new Uint8Array(256);
+(() => {
+  let x = 1;
+  for (let i = 0; i < 255; i++) {
+    EXP[i] = x;
+    LOG[x] = i;
+    x <<= 1;
+    if (x & 0x100) x ^= 0x11d;
+  }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+})();
+const gfMul = (a, b) => (a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]]);
+
+function rsGenerator(n) {
+  let poly = [1];
+  for (let i = 0; i < n; i++) {
+    const next = new Array(poly.length + 1).fill(0);
+    for (let j = 0; j < poly.length; j++) {
+      next[j] ^= poly[j];
+      next[j + 1] ^= gfMul(poly[j], EXP[i]);
+    }
+    poly = next;
+  }
+  return poly;
+}
+
+function rsRemainder(data, ecLen) {
+  const gen = rsGenerator(ecLen);
+  const res = new Array(ecLen).fill(0);
+  for (const b of data) {
+    const factor = b ^ res[0];
+    res.shift();
+    res.push(0);
+    for (let i = 0; i < ecLen; i++) res[i] ^= gfMul(gen[i + 1], factor);
+  }
+  return res;
+}
+
+/* ---------- 数据编码 ---------- */
+function utf8Bytes(str) {
+  if (typeof TextEncoder !== 'undefined') return [...new TextEncoder().encode(str)];
+  const out = [];
+  for (const ch of unescape(encodeURIComponent(str))) out.push(ch.charCodeAt(0));
+  return out;
+}
+
+function buildCodewords(bytes) {
+  let version = 1;
+  for (; version <= 7; version++) {
+    const bits = 4 + (version < 10 ? 8 : 16) + bytes.length * 8;
+    if (bits <= DATA[version - 1] * 8) break;
+  }
+  if (version > 7) return null;
+
+  const bitsArr = [];
+  const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bitsArr.push((val >> i) & 1); };
+  push(4, 4);                       // byte mode
+  push(bytes.length, 8);            // 长度（v1–9 都是 8 位）
+  bytes.forEach((b) => push(b, 8));
+  const cap = DATA[version - 1] * 8;
+  for (let i = 0; i < 4 && bitsArr.length < cap; i++) bitsArr.push(0);
+  while (bitsArr.length % 8) bitsArr.push(0);
+  const data = [];
+  for (let i = 0; i < bitsArr.length; i += 8) {
+    let v = 0;
+    for (let j = 0; j < 8; j++) v = (v << 1) | bitsArr[i + j];
+    data.push(v);
+  }
+  const pads = [0xec, 0x11];
+  for (let i = 0; data.length < DATA[version - 1]; i++) data.push(pads[i % 2]);
+
+  // 分块 → 纠错 → 交错
+  const dataPer = DATA[version - 1] / BLOCKS[version - 1];
+  const ecPer = EC[version - 1];
+  const dBlocks = [];
+  const eBlocks = [];
+  for (let b = 0; b < BLOCKS[version - 1]; b++) {
+    const chunk = data.slice(b * dataPer, (b + 1) * dataPer);
+    dBlocks.push(chunk);
+    eBlocks.push(rsRemainder(chunk, ecPer));
+  }
+  const out = [];
+  if (BLOCKS[version - 1] === 1) {
+    out.push(...dBlocks[0], ...eBlocks[0]);
+  } else {
+    for (let i = 0; i < dataPer; i++) for (const blk of dBlocks) out.push(blk[i]);
+    for (let i = 0; i < ecPer; i++) for (const blk of eBlocks) out.push(blk[i]);
+  }
+  return { version, codewords: out };
+}
+
+/* ---------- 矩阵 ---------- */
+const sizeOf = (v) => v * 4 + 17;
+
+function newMatrix(v) {
+  const n = sizeOf(v);
+  const m = Array.from({ length: n }, () => new Array(n).fill(null));
+  return m;
+}
+
+function placeFunction(m, v) {
+  const n = sizeOf(v);
+  const set = (x, y, dark) => { if (x >= 0 && y >= 0 && x < n && y < n) m[y][x] = dark ? 1 : 0; };
+  // 定位图形 + 分隔带
+  const finder = (ox, oy) => {
+    for (let y = -1; y <= 7; y++) {
+      for (let x = -1; x <= 7; x++) {
+        const xx = ox + x;
+        const yy = oy + y;
+        if (xx < 0 || yy < 0 || xx >= n || yy >= n) continue;
+        const on = x >= 0 && x <= 6 && y >= 0 && y <= 6
+          && (x === 0 || x === 6 || y === 0 || y === 6 || (x >= 2 && x <= 4 && y >= 2 && y <= 4));
+        set(xx, yy, on);
+      }
+    }
+  };
+  finder(0, 0);
+  finder(n - 7, 0);
+  finder(0, n - 7);
+  // 时间图样
+  for (let i = 8; i < n - 8; i++) {
+    set(i, 6, i % 2 === 0);
+    set(6, i, i % 2 === 0);
+  }
+  // 校正图形
+  const pts = ALIGN[v - 1];
+  for (const cy of pts) {
+    for (const cx of pts) {
+      if ((cx === 6 && cy === 6) || (cx === 6 && cy === n - 7) || (cx === n - 7 && cy === 6)) continue;
+      for (let y = -2; y <= 2; y++) {
+        for (let x = -2; x <= 2; x++) {
+          const on = Math.max(Math.abs(x), Math.abs(y)) !== 1;
+          set(cx + x, cy + y, on);
+        }
+      }
+    }
+  }
+  // 深色模块
+  set(8, n - 8, true);
+  // 预留格式信息区域
+  for (let i = 0; i < 9; i++) {
+    if (m[8][i] === null) m[8][i] = 0;
+    if (m[i][8] === null) m[i][8] = 0;
+  }
+  for (let i = 0; i < 8; i++) {
+    if (m[8][n - 1 - i] === null) m[8][n - 1 - i] = 0;
+    if (m[n - 1 - i][8] === null) m[n - 1 - i][8] = 0;
+  }
+  // 版本信息（v7）
+  if (v >= 7) {
+    let rem = v;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+    const bits = (v << 12) | rem;
+    for (let i = 0; i < 18; i++) {
+      const on = (bits >> i) & 1;
+      const a = n - 11 + (i % 3);
+      const b = Math.floor(i / 3);
+      set(a, b, on);
+      set(b, a, on);
+    }
+  }
+}
+
+function reserved(m, v) {
+  const n = sizeOf(v);
+  const r = Array.from({ length: n }, () => new Array(n).fill(false));
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) r[y][x] = m[y][x] !== null;
+  }
+  return r;
+}
+
+function placeData(m, v, codewords) {
+  const n = sizeOf(v);
+  const bits = [];
+  codewords.forEach((b) => { for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1); });
+  let k = 0;
+  for (let right = n - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let vert = 0; vert < n; vert++) {
+      for (let j = 0; j < 2; j++) {
+        const x = right - j;
+        const y = ((right + 1) & 2) === 0 ? n - 1 - vert : vert;
+        if (m[y][x] !== null) continue;
+        m[y][x] = k < bits.length ? bits[k] : 0;
+        k++;
+      }
+    }
+  }
+}
+
+const MASKS = [
+  (x, y) => (x + y) % 2 === 0,
+  (x, y) => y % 2 === 0,
+  (x, y) => x % 3 === 0,
+  (x, y) => (x + y) % 3 === 0,
+  (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0,
+  (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,
+  (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0,
+  (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
+];
+
+function applyMask(m, v, mask, base, res) {
+  const n = sizeOf(v);
+  const out = m.map((row) => row.slice());
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (res[y][x]) continue;
+      out[y][x] = base[y][x] ^ (MASKS[mask](x, y) ? 1 : 0);
+    }
+  }
+  return out;
+}
+
+function formatBits(mask) {
+  // 纠错等级 M = 00
+  const data = (0 << 3) | mask;
+  let rem = data;
+  for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+  return ((data << 10) | rem) ^ 0x5412;
+}
+
+function drawFormat(m, v, mask) {
+  const n = sizeOf(v);
+  const bits = formatBits(mask);
+  const bit = (i) => (bits >> i) & 1;
+  for (let i = 0; i <= 5; i++) m[8][i] = bit(i);
+  m[8][7] = bit(6);
+  m[8][8] = bit(7);
+  m[7][8] = bit(8);
+  for (let i = 9; i < 15; i++) m[14 - i][8] = bit(i);
+  for (let i = 0; i < 8; i++) m[8][n - 1 - i] = bit(i);
+  for (let i = 8; i < 15; i++) m[n - 15 + i][8] = bit(i);
+  m[n - 8][8] = 1;
+}
+
+function penalty(m) {
+  const n = m.length;
+  let score = 0;
+  // 连续同色 / 2x2 / 平衡
+  for (let y = 0; y < n; y++) {
+    let run = 1;
+    for (let x = 1; x < n; x++) {
+      if (m[y][x] === m[y][x - 1]) run++;
+      else { if (run >= 5) score += run - 2; run = 1; }
+    }
+    if (run >= 5) score += run - 2;
+  }
+  for (let x = 0; x < n; x++) {
+    let run = 1;
+    for (let y = 1; y < n; y++) {
+      if (m[y][x] === m[y - 1][x]) run++;
+      else { if (run >= 5) score += run - 2; run = 1; }
+    }
+    if (run >= 5) score += run - 2;
+  }
+  for (let y = 0; y < n - 1; y++) {
+    for (let x = 0; x < n - 1; x++) {
+      const c = m[y][x];
+      if (c === m[y][x + 1] && c === m[y + 1][x] && c === m[y + 1][x + 1]) score += 3;
+    }
+  }
+  let dark = 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) dark += m[y][x];
+  const ratio = (dark * 100) / (n * n);
+  score += Math.floor(Math.abs(ratio - 50) / 5) * 10;
+  return score;
+}
+
+/**
+ * 把一段文字变成二维码矩阵。
+ * @returns {{ size:number, modules:number[][] }|null}
+ */
+function qrMatrix(text) {
+  const bytes = utf8Bytes(String(text == null ? '' : text)).slice(0, 120);
+  const built = buildCodewords(bytes);
+  if (!built) return null;
+  const { version, codewords } = built;
+  const base = newMatrix(version);
+  placeFunction(base, version);
+  const res = reserved(base, version);
+  placeData(base, version, codewords);
+
+  let best = null;
+  let bestScore = Infinity;
+  for (let mask = 0; mask < 8; mask++) {
+    const cand = applyMask(base, version, mask, base, res);
+    drawFormat(cand, version, mask);
+    const score = penalty(cand);
+    if (score < bestScore) { bestScore = score; best = cand; }
+  }
+  return { size: sizeOf(version), modules: best };
+}
+
+
 /* ==================== board.js ==================== */
 // board.js — 剪贴板：无限画布 + 可拖动/旋转/缩放的贴纸
 
@@ -7681,6 +8310,10 @@ const TEMPLATES = [
   { id: 'excerpt', name: '读书摘录', hint: '书名 + 一段话', cat: '摘录', kind: 'quote', paper: 'cream', pin: 'none', font: 'serif', w: 276, h: 192, text: '…', sub: '——《》' },
   { id: 'daily', name: '一天', hint: '上午 / 下午 / 晚上', cat: '记录', paper: 'kraft', pin: 'none', font: 'mono', w: 224, h: 196, text: '上午\n\n下午\n\n晚上' },
   { id: 'decision', name: '做一个决定', hint: '选项 / 代价 / 选哪个', cat: '记录', paper: 'sky', pin: 'pin', font: 'sans', w: 262, h: 210, text: '要决定的事\n\n选项 A：\n选项 B：\n\n代价：\n\n先选：' },
+  { id: 'qr', name: '二维码', hint: '网址 / 一句话变成码', cat: '基本', kind: 'qr', paper: 'cream', pin: 'none', font: 'sans', edge: 'round', shadow: 'normal', w: 206, h: 236, text: 'https://ink.sime' },
+  { id: 'progress', name: '任务进度', hint: '做完一项，环就长一格', cat: '清单', kind: 'progress', paper: 'cream', pin: 'tape', font: 'sans', edge: 'round', w: 264, h: 214, text: '这周的事', tasks: [{ text: '列出要做的事', done: true }, { text: '做完一件勾一件', done: true }, { text: '剩下的慢慢来', done: false }] },
+  { id: 'swatch', name: '色板', hint: '存一组颜色，点一下复制', cat: '基本', kind: 'swatch', paper: 'cream', pin: 'none', font: 'sans', edge: 'round', shadow: 'normal', w: 232, h: 176, colors: ['#a8382a', '#2f4f86', '#3f6b4a', '#8a5a2b', '#e0b64a', '#f4efe0'] },
+  { id: 'toc', name: '本板目录', hint: '自动列出这块板子的纸', cat: '记录', kind: 'toc', paper: 'index', pin: 'tape', font: 'sans', edge: 'round', w: 272, h: 300 },
 ];
 
 /* 这些值会进入 class 名和 img src，必须白名单化——否则一份被篡改的
@@ -7737,6 +8370,9 @@ const st = {
   inbox: null,     // 收件箱区：{ x, y, w, h }
   autoArchive: 0,  // 超过多少天没动就自动归档；0 = 关
   refBusy: false,  // 正在同步引用的那张，防止递归
+  rules: [],       // 自动归类规则：{ id, kw, group }
+  timeView: false, // 时间轴视图（只改呈现，不改数据）
+  tagFilter: '',   // 搜索时按哪个标签筛
 };
 
 const TRASH_MAX = 30;
@@ -7781,10 +8417,15 @@ function diffSnaps(a, b) {
   return { add, del, moved, edited, n: add.length + del.length + moved.length + edited.length };
 }
 
+const KIND_NAME = {
+  qr: '二维码', progress: '进度', swatch: '色板', toc: '目录', photo: '照片',
+  todo: '清单', habit: '打卡', code: '代码', link: '链接', quote: '引文',
+  table: '表格', number: '大数字', ref: '引用',
+};
 const logName = (s, fallback = '一张纸') => {
   const t = (s && (s.text || (s.items && s.items[0] && s.items[0].text) || s.sub)) || '';
   const one = String(t).replace(/\s+/g, ' ').trim().slice(0, 12);
-  return one || fallback;
+  return one || (s && KIND_NAME[s.kind]) || fallback;
 };
 
 /* 纸张对应的色值，只用于撕碎时飞出来的纸屑 */
@@ -7888,7 +8529,7 @@ const SHARE_FONTS = {
   hand: '"Segoe Script","Bradley Hand",cursive',
 };
 
-function shareStickerHtml(s) {
+function shareStickerHtml(s, all = []) {
   const tint = PAPER_TINT[safePaper(s.paper)] || '#f6e6a4';
   const dark = safePaper(s.paper) === 'ink' || s.ink === 'light';
   const color = dark ? '#efe9dd' : s.ink === 'dark' ? '#241f19' : '#2a251e';
@@ -7908,6 +8549,29 @@ function shareStickerHtml(s) {
     body = `<table>${(s.rows || []).map((r) => `<tr>${r.map((c) => `<td>${esc(c || '')}</td>`).join('')}</tr>`).join('')}</table>`;
   } else if (kind === 'ref') {
     body = `<div class="quote">${esc(s.text || '')}</div><div class="src">引用自「${esc(s.refBoard || '另一块板子')}」</div>`;
+  } else if (kind === 'qr') {
+    const m = qrMatrix(String(s.text || '').trim() || ' ');
+    let svg = '';
+    if (m) {
+      const n = m.size + 8;
+      const rects = [];
+      for (let y = 0; y < m.size; y++) {
+        for (let x = 0; x < m.size; x++) {
+          if (m.modules[y][x]) rects.push(`<rect x="${x + 4}" y="${y + 4}" width="1.02" height="1.02"></rect>`);
+        }
+      }
+      svg = `<svg class="qrsvg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#fffdf7"></rect><g fill="#1b1813">${rects.join('')}</g></svg>`;
+    }
+    body = `${svg}<div class="src">${esc(s.text || '')}</div>`;
+  } else if (kind === 'progress') {
+    const tasks = Array.isArray(s.tasks) ? s.tasks : [];
+    const p = progressStats(tasks);
+    body = `<div class="progline"><div class="pgring" style="--p:${p.pct}%"><span><b>${p.pct}%</b><em>${p.done}/${p.total}</em></span></div>
+        <ul class="pgtasks">${tasks.map((t) => `<li class="${t.done ? 'done' : ''}">${t.done ? '✓' : '·'} ${esc(t.text || '')}</li>`).join('')}</ul></div>`;
+  } else if (kind === 'swatch') {
+    body = `<div class="sws">${(s.colors || []).map((c) => `<i style="background:${safeColor(c)}"><b>${esc(safeColor(c).replace('#', ''))}</b></i>`).join('')}</div>`;
+  } else if (kind === 'toc') {
+    body = `<div class="tocx"><div class="toch">目录</div>${all.filter((o) => o.id !== s.id).slice(0, 12).map((o, i) => `<div class="tocr"><i>${i + 1}</i>${esc(logName(o, '一张纸'))}</div>`).join('')}</div>`;
   } else {
     body = `<div class="tx">${esc(s.text || '')}</div>${s.sub ? `<div class="src">${esc(s.sub)}</div>` : ''}`;
   }
@@ -8002,6 +8666,21 @@ function sharePageHtml(name, stickers, links) {
   .s .stamp.shape-round{border-radius:50%;padding:8px 12px}
   .s .stamp.shape-oval{border-radius:50%;padding:5px 14px}
   .s .doodle{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .s .qrsvg{display:block;width:100%;height:calc(100% - 18px)}
+  .s .progline{display:flex;gap:10px;align-items:center}
+  .s .pgring{width:66px;height:66px;flex:none;border-radius:50%;background:conic-gradient(#a8382a var(--p),rgba(40,35,28,.12) 0);display:grid;place-items:center}
+  .s .pgring span{width:52px;height:52px;border-radius:50%;background:var(--tint,#f4efe0);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px}
+  .s .pgring b{font-size:12px}
+  .s .pgring em{font-style:normal;font-size:9px;opacity:.6}
+  .s .pgtasks{margin:0;padding:0;list-style:none;font-size:11px;line-height:1.7}
+  .s .pgtasks .done{opacity:.45;text-decoration:line-through}
+  .s .sws{display:flex;flex-wrap:wrap;gap:6px}
+  .s .sws i{width:42px;height:42px;border-radius:4px;display:flex;align-items:flex-end;justify-content:center;border:1px solid rgba(25,23,19,.08)}
+  .s .sws b{font-size:7.5px;font-family:"SF Mono",Menlo,monospace;color:rgba(255,255,255,.85);mix-blend-mode:difference;padding-bottom:2px}
+  .s .tocx{font-size:11px;line-height:1.9}
+  .s .toch{font-size:13px;margin-bottom:4px}
+  .s .tocr{display:flex;gap:6px}
+  .s .tocr i{font-style:normal;opacity:.45;min-width:14px}
   .links{position:absolute;inset:0;overflow:visible}
   footer{margin-top:26px;text-align:center;font-family:"SF Mono",Menlo,monospace;font-size:10px;color:#8b8477;letter-spacing:.06em}
   @media (max-width:${W + 80}px){.paper{transform:scale(calc((100vw - 40px) / ${W}));transform-origin:top left;height:${H}px}
@@ -8012,12 +8691,77 @@ function sharePageHtml(name, stickers, links) {
 <span class="badge">只读</span><span class="n">${list.length} 张 · ${stampTxt}</span></header>
 <div class="paperwrap"><div class="paper">
 <svg class="links" width="${W}" height="${H}"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4c463c"></path></marker></defs>${lines}</svg>
-${shifted.map(shareStickerHtml).join('')}
+${shifted.map((s) => shareStickerHtml(s, shifted)).join('')}
 </div></div>
 <footer>由剪贴板生成的只读快照 · 这一页不会随板子改动</footer>
 </div></body></html>`;
 }
 
+
+/* 自动归类的颜色盘（分组框会从这个色盘里挑） */
+const RULE_COLORS = ['#a8382a', '#2f4f86', '#3f6b4a', '#8a5a2b', '#6b5a86', '#41636b'];
+
+/**
+ * 新贴进来的纸，按规则自己走进分组。
+ * 只动"刚贴的这张"和它落进的那个框，不碰别的纸。
+ */
+function autoFileSticker(s) {
+  const rules = Array.isArray(st.rules) ? st.rules : [];
+  if (!rules.length || !s) return '';
+  const hay = [
+    s.text, s.sub, s.title,
+    (s.items || []).map((i) => i.text).join(' '),
+    (s.rows || []).map((r) => r.join(' ')).join(' '),
+  ].filter(Boolean).join(' ').toLowerCase();
+  if (!hay) return '';
+  let filed = '';
+  rules.forEach((r) => {
+    const kw = String(r.kw || '').trim().toLowerCase();
+    if (!kw || !hay.includes(kw)) return;
+    const name = String(r.group || '自动归类').slice(0, 20);
+    let g = st.groups.find((x) => x.name === name);
+    if (!g) {
+      g = { id: uid(), name, color: RULE_COLORS[st.groups.length % RULE_COLORS.length], ids: [], collapsed: false, x: 0, y: 0, w: 0, h: 0 };
+      st.groups.push(g);
+    }
+    if (!g.ids.includes(s.id)) g.ids.push(s.id);
+    let x1 = Infinity; let y1 = Infinity; let x2 = -Infinity; let y2 = -Infinity;
+    g.ids.forEach((id) => {
+      const o = st.stickers.find((z) => z.id === id);
+      if (!o) return;
+      x1 = Math.min(x1, o.x); y1 = Math.min(y1, o.y);
+      x2 = Math.max(x2, o.x + o.w); y2 = Math.max(y2, o.y + o.h);
+    });
+    if (isFinite(x1)) {
+      g.x = Math.round(x1 - 22);
+      g.y = Math.round(y1 - 40);
+      g.w = Math.round(x2 - x1 + 44);
+      g.h = Math.round(y2 - y1 + 66);
+    }
+    if (!g.collapsed) filed = name;
+  });
+  return filed;
+}
+
+/** 把当下这块板子的整包状态排一次保存（模板 / 规则这类"非拖动"的改动要用） */
+function scheduleStSave() {
+  if (!st.boardId) return;
+  scheduleBoardSave(st.boardId, {
+    stickers: st.stickers.map((s) => ({ ...s })),
+    links: st.links.map((l) => ({ ...l })),
+    trash: st.trash.map((s) => ({ ...s })),
+    log: st.log,
+    groups: st.groups,
+    marks: st.marks,
+    snaps: st.snaps,
+    stampWords: st.stampWords,
+    order: st.order,
+    orderOn: st.orderOn,
+    inbox: st.inbox,
+    autoArchive: st.autoArchive,
+    rules: st.rules,
+  });
+}
 
 /** 收件箱里下一个空位：一张压着一张，像随手放进去的 */
 function inboxSlot() {
@@ -8109,6 +8853,44 @@ function tearLine(w, h) {
   const top = `polygon(0% 0%, 100% 0%, ${pts.slice().reverse().map(f).join(', ')})`;
   const bottom = `polygon(${pts.map(f).join(', ')}, 100% 100%, 0% 100%)`;
   return { top, bottom };
+}
+
+/* ============================== 显示偏好 ============================== */
+/** 这四样是"看"的偏好，不属于某一块板子，存在 localStorage 里。 */
+const VIEW_OPT = { sem: true, magnet: true, flow: true, fiber: true };
+let viewOptLoaded = false;
+function viewOpt() {
+  if (!viewOptLoaded) {
+    viewOptLoaded = true;
+    try {
+      const raw = JSON.parse(localStorage.getItem('inksime.boardView') || '{}');
+      Object.keys(VIEW_OPT).forEach((k) => { if (typeof raw[k] === 'boolean') VIEW_OPT[k] = raw[k]; });
+    } catch (e) { /* 隐私模式 */ }
+  }
+  return VIEW_OPT;
+}
+function saveViewOpt() {
+  try { localStorage.setItem('inksime.boardView', JSON.stringify(VIEW_OPT)); } catch (e) { /* ignore */ }
+}
+
+/* ============================== 右侧工具栏 ============================== */
+/**
+ * Word 的 ribbon 是横着的，这里把它竖起来：一列分组、每组两列按钮。
+ * 原则：**点一下就到**——不再有"工具 → 再找一项"这种二级抽屉。
+ */
+function ribBtn(id, ic, label, tip) {
+  return `<button type="button" class="rib-btn" id="${id}" title="${esc(tip)}" aria-pressed="false">
+      <span class="rb-ico">${icon(ic, 17)}</span><b>${esc(label)}</b><i class="rib-n" hidden>0</i></button>`;
+}
+
+/** 工具栏是收起还是展开：记住上次的选择，窄屏默认收起 */
+function ribOpen() {
+  try {
+    const v = localStorage.getItem('inksime.ribbon');
+    if (v === '0') return false;
+    if (v === '1') return true;
+  } catch (e) { /* 隐私模式读不到 localStorage */ }
+  return typeof window !== 'undefined' ? window.innerWidth >= 900 : true;
 }
 
 /* ============================== board list ============================== */
@@ -8808,6 +9590,96 @@ function tableInnerHtml(s) {
     </div>`;
 }
 
+/* ---------------- 二维码卡 ---------------- */
+function qrInnerHtml(s) {
+  return `<div class="qr-card">
+      <canvas class="qr-cv" data-qr width="420" height="420" aria-label="二维码"></canvas>
+      <input class="qr-url" data-qr-url value="${esc(s.text || '')}" spellcheck="false" placeholder="贴一个网址或一句话">
+    </div>`;
+}
+
+/* ---------------- 任务进度卡：环按"做完的项"算，不由人估 ---------------- */
+const safeColor = (v) => (/^#[0-9a-fA-F]{3,8}$/.test(String(v || '')) ? String(v) : '#a8382a');
+const progressStats = (tasks) => {
+  const total = tasks.length;
+  const done = tasks.filter((t) => t.done).length;
+  return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+};
+
+function progressInnerHtml(s) {
+  const tasks = Array.isArray(s.tasks) ? s.tasks : [];
+  const { total, done, pct } = progressStats(tasks);
+  const R = 27;
+  const C = 2 * Math.PI * R;
+  const off = C * (1 - pct / 100);
+  return `<div class="prog-card">
+      <input class="prog-title" data-prog-title value="${esc(s.text || '')}" spellcheck="false" placeholder="在做什么">
+      <div class="prog-body">
+        <div class="prog-ring" data-pct="${pct}">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="pg-bg" cx="32" cy="32" r="${R}"></circle>
+            <circle class="pg-fill" cx="32" cy="32" r="${R}" style="stroke-dasharray:${C.toFixed(2)};stroke-dashoffset:${off.toFixed(2)}"></circle>
+          </svg>
+          <b data-prog-pct>${pct}%</b>
+          <em data-prog-n>${done}/${total}</em>
+        </div>
+        <ul class="prog-list">
+          ${tasks.map((t, i) => `<li class="${t.done ? 'done' : ''}" data-pt="${i}">
+            <button type="button" class="pcb" data-pdone="${i}" aria-label="${t.done ? '取消' : '完成'}"><span></span></button>
+            <input class="ptext" data-ptext="${i}" value="${esc(t.text || '')}" placeholder="一件事" spellcheck="false">
+          </li>`).join('')}
+          <li class="prog-add"><button type="button" data-padd>＋ 一件事</button></li>
+        </ul>
+      </div>
+    </div>`;
+}
+
+/* ---------------- 色板卡 ---------------- */
+function swatchInnerHtml(s) {
+  const colors = (Array.isArray(s.colors) ? s.colors : []).slice(0, 12);
+  return `<div class="sw-card">
+      <div class="sw-grid">
+        ${colors.map((c) => `<button type="button" class="sw-chip" data-sc="${esc(safeColor(c))}" style="--c:${esc(safeColor(c))}"
+            title="${esc(safeColor(c))} · 点一下复制，双击删掉"><i></i><b>${esc(safeColor(c).replace('#', ''))}</b></button>`).join('')}
+        <button type="button" class="sw-add" data-sadd title="加一个颜色">＋</button>
+      </div>
+      <span class="sw-tip">点色块复制 · 双击删掉${st.stickers.some((o) => o.kind === 'photo' && o.image && o.id !== s.id) ? '<button type="button" class="sw-from" data-simg>从照片取色</button>' : ''}</span>
+    </div>`;
+}
+
+/* ---------------- 目录卡：内容从板子上实时算 ---------------- */
+function tocInnerHtml(s) {
+  const list = st.stickers.filter((o) => o.id !== s.id && !isArchived(o));
+  const order = Array.isArray(st.order) ? st.order : [];
+  const ordered = order.map((id) => list.find((x) => x.id === id)).filter(Boolean);
+  const seen = new Set(ordered.map((x) => x.id));
+  const all = [...ordered, ...list.filter((x) => !seen.has(x.id))].slice(0, 40);
+  return `<div class="toc-card">
+      <div class="toc-head"><b>目录</b><em>${all.length} 张</em></div>
+      <div class="toc-list">
+        ${all.map((o, i) => {
+          const k = order.indexOf(o.id);
+          return `<button type="button" class="toc-row" data-toc="${o.id}">
+            <i>${k >= 0 ? k + 1 : i + 1}</i>
+            <span>${esc(logName(o, '一张纸'))}</span>
+            <em style="background:${PAPER_TINT[safePaper(o.paper)] || '#f6e6a4'}"></em>
+          </button>`;
+        }).join('') || '<p class="toc-empty">这块板子上还没有别的纸。</p>'}
+      </div>
+      <span class="toc-tip">点一行就飞过去</span>
+    </div>`;
+}
+
+/* ---------------- 标签 ---------------- */
+const safeTag = (v) => String(v || '').replace(/^#+/, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+const tagsOf = (s) => (Array.isArray(s.tags) ? s.tags.filter(Boolean) : []);
+function tagsHtml(s) {
+  const tags = tagsOf(s);
+  if (!tags.length) return '';
+  const show = tags.slice(0, 3);
+  return `<span class="stk-tags">${show.map((t) => `<i>#${esc(t)}</i>`).join('')}${tags.length > 3 ? `<b>+${tags.length - 3}</b>` : ''}</span>`;
+}
+
 function stickerClasses(s) {
   return [
     'stk',
@@ -8845,7 +9717,11 @@ function stickerHtml(s) {
               : kind === 'link' ? linkInnerHtml(s)
                 : kind === 'quote' ? quoteInnerHtml(s)
                   : kind === 'table' ? tableInnerHtml(s)
-                    : `<textarea class="stk-text" spellcheck="false" placeholder="写点什么">${esc(s.text || '')}</textarea>`;
+                    : kind === 'qr' ? qrInnerHtml(s)
+                      : kind === 'progress' ? progressInnerHtml(s)
+                        : kind === 'swatch' ? swatchInnerHtml(s)
+                          : kind === 'toc' ? tocInnerHtml(s)
+                            : `<textarea class="stk-text" spellcheck="false" placeholder="写点什么">${esc(s.text || '')}</textarea>`;
   const torn = s.edge === 'torn' ? `--torn:${tornPolygon(s.w, s.h, s.id)};` : '';
   return `<div class="${stickerClasses(s)}"
       data-stk="${s.id}"
@@ -8853,16 +9729,19 @@ function stickerHtml(s) {
       <div class="stk-3d">
         <div class="stk-face stk-front">
           <span class="stk-pin"></span>
+          <span class="stk-fiber"></span>
           ${s.locked ? `<span class="stk-lock" title="位置已锁定">${icon('lock', 11)}</span>` : ''}
           ${inner}
           ${kind === 'ref' ? refFootHtml(s) : ''}
+          ${tagsHtml(s)}
           ${doodleSvg(s)}
           ${stampOverlayHtml(s)}
           ${dueChipHtml(s)}
           ${s.fold ? '<span class="stk-fold"></span>' : ''}
         </div>
-        <div class="stk-face stk-back" aria-hidden="${s.flip ? 'false' : 'true'}">${backFaceHtml(s)}${doodleSvg(s, 'back')}</div>
+        <div class="stk-face stk-back" aria-hidden="${s.flip ? 'false' : 'true'}">${backFaceHtml(s)}<span class="stk-fiber"></span>${doodleSvg(s, 'back')}</div>
       </div>
+      <span class="stk-far">${esc(logName(s, ''))}</span>
       <span class="stk-h rotate" data-h="rotate" title="旋转"></span>
       <span class="stk-h resize" data-h="resize" title="缩放"></span>
     </div>`;
@@ -8969,6 +9848,9 @@ function renderBoard(ctx) {
     st.orderOn = true;
     st.inbox = null;
     st.autoArchive = 0;
+    st.rules = [];
+    st.timeView = false;
+    st.tagFilter = '';
     loadBoard(id).then(async (entry) => {
       st.stickers = entry.stickers;
       st.links = entry.links || [];
@@ -8984,6 +9866,7 @@ function renderBoard(ctx) {
       st.orderOn = entry.orderOn !== false;
       st.inbox = entry.inbox && entry.inbox.w ? entry.inbox : null;
       st.autoArchive = Number(entry.autoArchive) || 0;
+      st.rules = Array.isArray(entry.rules) ? entry.rules : [];
       const migrated = st.stickers.reduce((n, s) => (upgradeTodoSticker(s) ? n + 1 : n), 0);
       // 老版本可以把"印章"当成一张独立的纸放到别的纸上——现在折进那张纸里
       const folded = foldLooseStamps(st.stickers);
@@ -9011,7 +9894,7 @@ function renderBoard(ctx) {
       if (migrated || folded || swept || refDirty) {
         scheduleBoardSave(id, {
           stickers: st.stickers.map((s) => ({ ...s })), links: st.links, trash: st.trash, log: st.log,
-          order: st.order, orderOn: st.orderOn, inbox: st.inbox, autoArchive: st.autoArchive,
+          order: st.order, orderOn: st.orderOn, inbox: st.inbox, autoArchive: st.autoArchive, rules: st.rules,
         });
       }
       if (swept) setTimeout(() => toast(`自动收起了 ${swept} 张很久没动的纸，在「归档」里`), 600);
@@ -9053,7 +9936,7 @@ function renderBoard(ctx) {
   const z = st.zoom;
   const world = st.world;
   const html = `
-    <div class="board-wrap bw-${st.bg}${st.grid ? ' grid-on' : ''}" id="bw">
+    <div class="board-wrap bw-${st.bg}${st.grid ? ' grid-on' : ''}${ribOpen() ? '' : ' ribbon-closed'}" id="bw">
       <div class="board-bar">
         <button class="btn quiet icon" id="bBack" title="回到列表">${icon('chevL', 16)}</button>
         <input class="board-name" id="bName" value="${esc(board.name)}" spellcheck="false" aria-label="剪贴板名称">
@@ -9062,30 +9945,13 @@ function renderBoard(ctx) {
           <button class="btn quiet icon" id="bUndo" title="撤销 ⌘Z">${icon('undo', 15)}</button>
           <button class="btn quiet icon" id="bRedo" title="重做 ⇧⌘Z" style="transform:scaleX(-1)">${icon('undo', 15)}</button>
           <span class="bar-sep"></span>
-          <button class="btn quiet icon" id="zOut" title="缩小 ⌘−" style="font-size:15px">−</button>
-          <button class="btn quiet" id="zLabel" title="点击回到 100%" style="font-family:var(--f-mono);font-size:11.5px;min-width:44px">${Math.round(z * 100)}%</button>
-          <button class="btn quiet icon" id="zIn" title="放大 ⌘+" style="font-size:15px">+</button>
-          <button class="btn ghost sm" id="zFit">适合</button>
-          <span class="bar-sep"></span>
-          <button class="btn quiet icon" id="bEraser" title="橡皮擦：按住左键擦印章 E" aria-pressed="false">${icon('eraser', 15)}</button>
-          <button class="btn quiet icon" id="bPen" title="批注笔：直接在纸上画 B" aria-pressed="false">${icon('pen', 15)}</button>
-          <button class="btn quiet icon" id="bDue" title="到期提醒">${icon('bell', 15)}<b class="bar-n" id="bDueN" hidden>0</b></button>
-          <button class="btn quiet icon" id="bHistory" title="改动记录">${icon('history', 15)}</button>
-          <button class="btn quiet icon${st.marks.length ? ' has' : ''}" id="bMarks" title="视角书签">${icon('map', 15)}</button>
-          <button class="btn quiet icon" id="bSearch" title="在这块板子里找 ⌘F">${icon('search', 15)}</button>
-          <button class="btn quiet icon" id="bBg" title="板子背景">${icon('palette', 15)}</button>
-          <button class="btn quiet icon${st.grid ? ' on' : ''}" id="bGrid" title="吸附到 20px 网格">${icon('grid', 15)}</button>
-          <button class="btn quiet icon" id="bPng" title="导出这张图">${icon('download', 15)}</button>
-          <span class="bar-sep"></span>
-          <button class="btn ghost sm" id="bArrange" title="把贴纸排整齐">整理</button>
-          <button class="btn ghost sm" id="bTools" title="工具：批注 / 顺序 / 收件箱 / 归档 / 分享">工具</button>
-          <button class="btn ghost sm" id="bPrint" title="打印 / 另存为 PDF">打印</button>
           <button class="btn sm" id="bAdd">${icon('plus', 15)} 贴纸</button>
         </div>
       </div>
       <div class="board-hint" id="bHint" hidden></div>
       <div class="due-strip" id="bDueStrip" hidden></div>
       <div class="b-trays" id="bTrays"></div>
+      <div class="board-main">
       <div class="board-view" id="bv">
         <div class="board-surface" id="bs" style="width:${Math.round(world.w * z)}px;height:${Math.round(world.h * z)}px">
           <div class="board-stage" id="bst" style="width:${world.w}px;height:${world.h}px;transform:scale(${z})">
@@ -9102,9 +9968,77 @@ function renderBoard(ctx) {
               </defs>
             </svg>
             <div class="bguides" id="bGuides"></div>
+            <div class="btime" id="bTime" hidden></div>
             <div class="bord-badges" id="boBadges"></div>
           </div>
         </div>
+      </div>
+      <aside class="ribbon${(typeof ribOpen === 'function' && !ribOpen()) ? ' closed' : ''}" id="bRibbon" aria-label="工具栏">
+        <button type="button" class="rib-handle" id="bRibToggle" title="收起 / 展开工具栏" aria-expanded="true">
+          <span class="rib-chev">${icon('chevR', 12)}</span>
+          <span class="rib-tab">工具栏</span>
+        </button>
+        <div class="rib-scroll">
+          <section class="rib-grp">
+            <h4><i>笔与墨</i></h4>
+            <div class="rib-grid">
+              ${ribBtn('bPen', 'pen', '批注', '在纸上画，笔迹跟着纸走 · B')}
+              ${ribBtn('bEraser', 'eraser', '橡皮', '按住左键擦印章，擦不干净 · E')}
+              ${ribBtn('bStampR', 'stamp', '盖章', '先选中一张纸，再盖 · 正反面都行')}
+              ${ribBtn('bPenInk', 'palette', '墨色', '笔的颜色和粗细')}
+              ${ribBtn('bDoodleEye', 'mute', '藏笔', '暂时藏起所有批注')}
+            </div>
+          </section>
+          <section class="rib-grp">
+            <h4><i>纸张</i></h4>
+            <div class="rib-grid">
+              ${ribBtn('bTpl', 'notes', '模板', '待办 / 会议 / 摘录… 插进来就排好版')}
+              ${ribBtn('bBg', 'grid', '底纹', '换板子的背景')}
+              ${ribBtn('bGrid', 'filter', '吸附', '拖动时吸到 20px 网格')}
+              ${ribBtn('bArrange', 'alignC', '整理', '网格 / 时间线 / 按颜色')}
+            </div>
+          </section>
+          <section class="rib-grp">
+            <h4><i>结构</i></h4>
+            <div class="rib-grid">
+              ${ribBtn('bOrder', 'order', '顺序', '给纸编号，导出按这个先后')}
+              ${ribBtn('bInboxR', 'inbox', '收件', '新贴的纸先落进去，拖出来算归位')}
+              ${ribBtn('bArchive', 'archive', '归档', '从板上挪开，还能放回来')}
+              <button type="button" class="rib-btn" id="bDue" title="到日子的纸会泛红">
+                <span class="rb-ico">${icon('bell', 17)}</span><b>到期</b><i class="rib-n" id="bDueN" hidden>0</i></button>
+              ${ribBtn('bMarks', 'map', '视角', '把这处的取景存下来')}
+              ${ribBtn('bSnaps', 'history', '版本', '存一份 / 回到某一版')}
+              ${ribBtn('bAutoArch', 'sync', '自动', '多久没动就自动收起来')}
+              ${ribBtn('bRules', 'grid', '归类', '含某个词的新纸，自动走进分组')}
+            </div>
+          </section>
+          <section class="rib-grp">
+            <h4><i>查看</i></h4>
+            <div class="rib-grid">
+              ${ribBtn('bSearch', 'search', '搜索', '在这块板子里找 / 替换 · ⌘F')}
+              ${ribBtn('bHistory', 'clock', '记录', '每一步都能回到之前')}
+              ${ribBtn('bReplay', 'play', '回放', '把这段时间线放一遍')}
+              ${ribBtn('bTimeline', 'clock', '时间轴', '按创建时间排成一条河')}
+              ${ribBtn('bViewOpt', 'cursor', '显示', '语义缩放 / 磁吸 / 流光 / 纸纹')}
+            </div>
+          </section>
+          <section class="rib-grp">
+            <h4><i>导出</i></h4>
+            <div class="rib-grid">
+              ${ribBtn('bPng', 'download', 'PNG', '导出这张图')}
+              ${ribBtn('bMd', 'notes', 'MD', '导出 Markdown，按阅读顺序')}
+              ${ribBtn('bShare', 'share', '分享', '一个只读的 HTML，别人直接打开')}
+              ${ribBtn('bPrint', 'print', '打印', '打印或另存为 PDF')}
+            </div>
+          </section>
+        </div>
+        <div class="rib-zoom">
+          <button type="button" class="rib-zbtn" id="zIn" title="放大 ⌘+">+</button>
+          <button type="button" class="rib-zbtn" id="zOut" title="缩小 ⌘−">−</button>
+          <button type="button" class="rib-zlabel" id="zLabel" title="点击回到 100%">${Math.round(z * 100)}%</button>
+          <button type="button" class="rib-zbtn wide" id="zFit" title="适合窗口 ⌘0">适合</button>
+        </div>
+      </aside>
       </div>
       <div class="board-empty" id="bEmpty"${st.stickers.length ? ' hidden' : ''}>
         <div class="be-card">
@@ -9128,6 +10062,7 @@ function renderBoard(ctx) {
           ${[['all', '全部'], ['stamp', '带印章'], ['today', '今天动过'], ['note', '有备注'], ['todo', '有清单'], ['due', '有到期']]
             .map(([k, t]) => `<button type="button" class="bs-chip${(st.filter || 'all') === k ? ' on' : ''}" data-bs="${k}">${t}</button>`).join('')}
         </div>
+        <div class="bs-tags" id="bsTags" hidden></div>
         <div class="bs-rep" id="bsRep" hidden>
           <span class="bs-rep-lab">换成</span>
           <input id="bRepQ" placeholder="新的字…" spellcheck="false">
@@ -9154,7 +10089,8 @@ function renderBoard(ctx) {
 
 function fitZoom() {
   const narrow = typeof window !== 'undefined' && window.innerWidth < 700;
-  const vw = (typeof window !== 'undefined' ? window.innerWidth : 1200) - (narrow ? 44 : 260);
+  const ribW = ribOpen() ? 104 : 18;
+  const vw = (typeof window !== 'undefined' ? window.innerWidth : 1200) - (narrow ? 44 : 260) - ribW;
   const vh = (typeof window !== 'undefined' ? window.innerHeight : 800) - (narrow ? 150 : 190);
   let mx = 0;
   let my = 0;
@@ -9213,6 +10149,7 @@ function bindCanvas(root, ctx) {
     orderOn: st.orderOn,
     inbox: st.inbox ? { ...st.inbox } : null,
     autoArchive: st.autoArchive,
+    rules: st.rules.map((r) => ({ ...r })),
   });
   const persist = () => {
     countEl.textContent = sizeLabel();
@@ -9221,6 +10158,7 @@ function bindCanvas(root, ctx) {
     paintTrays();
     paintOrder();
     paintInbox();
+    paintRibbon();
     if (st.groups.length && pruneGroups()) paintGroups();
     scheduleMini();
     if (st.boardId) {
@@ -9427,6 +10365,8 @@ function bindCanvas(root, ctx) {
 
       // 多段合成一条可点区域，剪断时整条（含分叉）一起断
       hits.push({ id: l.id, d: segs.map((x) => x.d).join(' ') });
+      // 一颗光点沿着这条关系慢慢走
+      if (viewOpt().flow) parts.push(`<path class="ln-flow" d="${segs.map((x) => x.d).join(' ')}"></path>`);
 
       if (l.label && labelAt) {
         const label = String(l.label).slice(0, 10);
@@ -9526,6 +10466,7 @@ function bindCanvas(root, ctx) {
     if (typeof snap.orderOn === 'boolean') st.orderOn = snap.orderOn;
     if ('inbox' in snap) st.inbox = snap.inbox ? { ...snap.inbox } : null;
     if (Number.isFinite(snap.autoArchive)) st.autoArchive = snap.autoArchive;
+    if (Array.isArray(snap.rules)) st.rules = snap.rules.map((r) => ({ ...r }));
     st.multi = new Set();
     st.editing = null;
     st.sel = snap.sel && st.stickers.some((s) => s.id === snap.sel) ? snap.sel : null;
@@ -10315,13 +11256,38 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         }
       } else if (s.kind === 'number') {
         out.push(`**${s.text || ''}** ${s.sub || ''}`);
+      } else if (s.kind === 'qr') {
+        out.push(`二维码：${String(s.text || '').trim()}`);
+      } else if (s.kind === 'progress') {
+        const { done, total, pct } = progressStats(Array.isArray(s.tasks) ? s.tasks : []);
+        out.push(`## ${s.text || '进度'}（${done}/${total} · ${pct}%）`);
+        (s.tasks || []).forEach((t) => out.push(`- [${t.done ? 'x' : ' '}] ${t.text}`));
+      } else if (s.kind === 'swatch') {
+        out.push(`色板：${(s.colors || []).map((c) => `\`${c}\``).join(' · ')}`);
+      } else if (s.kind === 'toc') {
+        out.push('（本板目录卡，导出时略过）');
       } else {
         out.push(String(s.text || '').trim() || '（空白）');
       }
       (s.stamps || []).forEach((o) => out.push(`**${o.text || '已完成'}**`));
       if (s.note) out.push(`> 备注：${s.note}`);
+      if (tagsOf(s).length) out.push(tagsOf(s).map((t) => `#${t}`).join(' '));
       out.push('');
     });
+    // 有标签的话，末尾再按标签归一次，方便贴进别的地方
+    const tagMap = new Map();
+    sorted.forEach((s) => tagsOf(s).forEach((t) => {
+      if (!tagMap.has(t)) tagMap.set(t, []);
+      tagMap.get(t).push(logName(s, '一张纸'));
+    }));
+    if (tagMap.size) {
+      out.push('## 按标签');
+      [...tagMap.keys()].sort((a, b) => a.localeCompare(b, 'zh')).forEach((t) => {
+        out.push(`### #${t}`);
+        tagMap.get(t).forEach((n) => out.push(`- ${n}`));
+        out.push('');
+      });
+    }
     const text = out.join('\n');
     const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
@@ -10758,6 +11724,31 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         }
       }
     }
+    // 磁吸成行：除了边对边，还愿意隔一小段距离贴成一排
+    if (viewOpt().magnet) {
+      const gap = 16;
+      for (const o of others) {
+        const r = rectOf(o);
+        const rowAt = [
+          { d: (r.x + r.w + gap) - x1, at: r.x + r.w + gap },
+          { d: (r.x - gap - box.w) - x1, at: r.x - gap },
+        ];
+        rowAt.forEach((c) => {
+          if (Math.abs(c.d) <= thr && (!bx || Math.abs(c.d) < Math.abs(bx.d))) {
+            bx = { d: c.d, at: c.at, o1: r.y, o2: r.y + r.h };
+          }
+        });
+        const colAt = [
+          { d: (r.y + r.h + gap) - y1, at: r.y + r.h + gap },
+          { d: (r.y - gap - box.h) - y1, at: r.y - gap },
+        ];
+        colAt.forEach((c) => {
+          if (Math.abs(c.d) <= thr && (!by || Math.abs(c.d) < Math.abs(by.d))) {
+            by = { d: c.d, at: c.at, o1: r.x, o2: r.x + r.w };
+          }
+        });
+      }
+    }
     const lines = [];
     // 参考线只画在"这两张之间"，不是横贯整块板子
     if (bx) lines.push({ axis: 'x', at: bx.at, from: Math.min(y1, bx.o1) - 16, to: Math.max(y2, bx.o2) + 16 });
@@ -10788,8 +11779,9 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     });
     const above = vr.top - wr.top + box.y * z - view.scrollTop - h - clear;
     const below = vr.top - wr.top + (box.y + box.h) * z - view.scrollTop + clear;
-    const maxLeft = Math.max(8, wr.width - w / 2 - 8);
-    const minTop = (view.offsetTop || 0) + 8;   // 别压到上面那条工具栏
+    const viewRight = vr.left - wr.left + vr.width;
+    const maxLeft = Math.max(8, viewRight - w / 2 - 8);
+    const minTop = (vr.top - wr.top) + 8;   // 别压到上面那条工具栏
     const useLeft = clamp(left, w / 2 + 8, maxLeft);
     const useBelow = above < minTop;
     toolbar.style.left = `${useLeft}px`;
@@ -12066,6 +13058,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     delete s.locked;
     delete s.deletedAt;
     st.stickers.push(s);
+    autoFileSticker(s);
     st.sel = s.id;
     st.fresh = s.id;
     st.world = computeWorld(st.stickers);
@@ -12100,6 +13093,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         ...(at && at.inbox ? { inInbox: true } : {}),
       };
       st.stickers.push(s);
+      autoFileSticker(s);
       st.sel = s.id;
       st.fresh = s.id;
       SND.stick(s.paper);
@@ -12122,6 +13116,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       ...(at && at.inbox ? { inInbox: true } : {}),
     };
     st.stickers.push(s);
+    autoFileSticker(s);
     st.sel = s.id;
     st.fresh = s.id;
     SND.stick(s.paper);
@@ -12144,6 +13139,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       ...(at && at.inbox ? { inInbox: true } : {}),
     };
     st.stickers.push(s);
+    autoFileSticker(s);
     st.sel = s.id;
     st.fresh = s.id;
     SND.stick('cream');
@@ -12275,6 +13271,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       { k: 'hist', ic: 'history', t: '这张纸的改动…', d: '只回退这一张', act: () => openStickerHistory(s) },
       { k: 'link', ic: 'spark', t: '连到另一张…', d: '拉一条线过去', act: () => { setLinkMode(s.id); renderToolbar(); } },
       { k: 'archive', ic: 'archive', t: '归档', d: '从板上挪开，随时放回来', act: () => archiveIds([s.id], true) },
+      { k: 'tag', ic: 'mark', t: '标签…', d: '给这张纸挂几个词，搜索能按标签筛', act: () => openTagEditor(s) },
     ];
     if (s.kind === 'ref') items.push({ k: 'ref', ic: 'ref', t: '引用设置…', d: '原件 / 同步 / 断开', act: () => openRefMenu(s) });
     if (s.kind === 'photo' && s.image) {
@@ -12762,6 +13759,52 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         else openOrderMenu();
       };
     });
+  }
+
+  /** 工具栏上的开关 / 数字：状态一眼就能看出来 */
+  function paintRibbon() {
+    const btn = (id) => root.querySelector(`#${id}`);
+    const set = (id, on) => btn(id)?.classList.toggle('on', !!on);
+    set('bPen', !!st.pen);
+    set('bEraser', !!st.eraser);
+    set('bGrid', !!st.grid);
+    set('bOrder', st.orderOn && orderIds().length > 1);
+    set('bInboxR', !!st.inbox);
+    set('bDoodleEye', !st.doodleShow);
+    set('bAutoArch', st.autoArchive > 0);
+
+    const marks = btn('bMarks');
+    if (marks) marks.classList.toggle('has', st.marks.length > 0);
+
+    const arch = btn('bArchive');
+    if (arch) {
+      const n = archList().length;
+      arch.classList.toggle('has', n > 0);
+      const badge = arch.querySelector('.rib-n');
+      if (badge) { badge.hidden = !n; badge.textContent = String(n); }
+    }
+    const ib = btn('bInboxR');
+    if (ib) {
+      const badge = ib.querySelector('.rib-n');
+      if (badge) {
+        const n = inboxItems().length;
+        badge.hidden = !st.inbox;
+        badge.textContent = String(n);
+      }
+    }
+    const due = btn('bDueN');
+    if (due) {
+      const n = dueSoon().length;
+      due.hidden = !n;
+      due.textContent = String(n);
+    }
+    const auto = btn('bAutoArch');
+    if (auto) {
+      const lab = auto.querySelector('b');
+      if (lab) lab.textContent = st.autoArchive ? `${st.autoArchive}天` : '自动';
+    }
+    const eye = btn('bDoodleEye')?.querySelector('b');
+    if (eye) eye.textContent = st.doodleShow ? '藏笔' : '显笔';
   }
 
   /* ---------- 阅读顺序 ---------- */
@@ -13292,116 +14335,6 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     });
   };
 
-  /* ---------- 工具面板 ---------- */
-  const openTools = () => {
-    const arch = archList().length;
-    const inbox = inboxItems().length;
-    const due = dueSoon().length;
-    const orderN = orderIds().length;
-    const card = (key, ic, title, state, hint, on) => `<button type="button" class="tool-card${on ? ' on' : ''}" data-t="${key}">
-        <span class="tc-ico">${icon(ic, 17)}</span>
-        <span class="tc-main"><b>${title}</b><em>${hint}</em></span>
-        <span class="tc-state">${state}</span>
-      </button>`;
-    openSheet({
-      title: '工具',
-      sub: '板子这一层的东西都收在这儿',
-      body: `<div class="tool-grid">
-        ${card('pen', 'pen', '批注笔', st.pen ? '在手上' : '收着', '直接在已经贴好的纸上画，笔迹跟着纸走', !!st.pen)}
-        <div class="tool-extra" data-pen-row>
-          <span class="te-lab">墨色</span>
-          <div class="po-ink-row">${DOODLE_INKS.map((k) => `<button type="button" class="po-ink${k.id === (st.pen ? st.pen.ink : 'red') ? ' on' : ''}" data-ti="${k.id}" style="--c:${k.c}" title="${k.label}"></button>`).join('')}</div>
-          <span class="te-lab">粗细</span>
-          <div class="po-seg-row">${[['细', 1.4], ['中', 2.4], ['粗', 4.2], ['马克', 8]].map(([t, v]) =>
-            `<button type="button" class="po-seg${Math.abs((st.pen ? st.pen.w : 2.4) - v) < .2 ? ' on' : ''}" data-tw="${v}">${t}</button>`).join('')}</div>
-          <button type="button" class="te-link" data-thide>${st.doodleShow ? '藏起所有批注' : '显示所有批注'}</button>
-        </div>
-        ${card('order', 'order', '阅读顺序', orderN ? `${orderN} 张` : '没排', '编号 + 连线，导出照这个先后', st.orderOn && orderN > 1)}
-        ${card('inbox', 'inbox', '收件箱', st.inbox ? `${inbox} 张待整理` : '关着', '新贴的纸先落进去，拖出来算归位', !!st.inbox)}
-        ${card('archive', 'archive', '归档', arch ? `${arch} 张` : '空的', '从板上挪开但没删，随时能放回来', arch > 0)}
-        ${card('due', 'bell', '到期提醒', due ? `${due} 张到期` : '没有', '到日子的纸会泛红，顶上也会提醒', due > 0)}
-        ${card('tpl', 'notes', '模板库', '17 种', '会议、清单、摘录、复盘，插进来就排好版', false)}
-        ${card('share', 'share', '只读分享页', '导出', '一个能直接发给别人的 HTML，打开就是现在的样子', false)}
-        ${card('dir', 'book', '全部板子', `${boardList().length} 块`, '总览、搜索、按最近改动排', false)}
-      </div>
-      <div class="tool-sect">
-        <div class="ts-head"><b>自动归档</b><span>很久没动的纸，打开板子时自动收起来</span></div>
-        <div class="po-seg-row" data-auto-row>
-          ${[[0, '关'], [7, '7 天'], [30, '30 天'], [90, '90 天'], [180, '半年']].map(([d, t]) =>
-            `<button type="button" class="po-seg${st.autoArchive === d ? ' on' : ''}" data-ta="${d}">${t}</button>`).join('')}
-        </div>
-        ${st.autoArchive ? `<button type="button" class="te-link" data-sweep>现在就按这个收一遍</button>` : ''}
-      </div>`,
-      onMount(sheet) {
-        const close = () => closeSheet(true);
-        sheet.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => {
-          const k = b.dataset.t;
-          if (k === 'pen') { togglePen(!st.pen); close(); renderToolbar(); return; }
-          if (k === 'order') { close(); setTimeout(openOrderMenu, 110); return; }
-          if (k === 'inbox') { close(); setTimeout(() => (st.inbox ? openInboxMenu() : toggleInbox(true)), 110); return; }
-          if (k === 'archive') { close(); setTimeout(openArchive, 110); return; }
-          if (k === 'due') { close(); setTimeout(openDue, 110); return; }
-          if (k === 'tpl') { close(); setTimeout(() => openTemplates(ctx, view, surface, stage), 110); return; }
-          if (k === 'share') { close(); exportSharePage().catch(() => {}); return; }
-          if (k === 'dir') { close(); ctx.go('#/boards'); return; }
-        });
-        sheet.querySelectorAll('[data-ti]').forEach((b) => b.onclick = () => {
-          if (!st.pen) st.pen = { ink: 'red', w: 2.4 };
-          st.pen.ink = safePenInk(b.dataset.ti);
-          sheet.querySelectorAll('[data-ti]').forEach((x) => x.classList.toggle('on', x === b));
-          paintPenBtn();
-          SND.tap(0.015);
-        });
-        sheet.querySelectorAll('[data-tw]').forEach((b) => b.onclick = () => {
-          if (!st.pen) st.pen = { ink: 'red', w: 2.4 };
-          st.pen.w = Number(b.dataset.tw);
-          sheet.querySelectorAll('[data-tw]').forEach((x) => x.classList.toggle('on', x === b));
-          paintPenBtn();
-          SND.tap(0.015);
-        });
-        const hide = sheet.querySelector('[data-thide]');
-        if (hide) hide.onclick = () => {
-          st.doodleShow = !st.doodleShow;
-          bw.classList.toggle('doodle-off', !st.doodleShow);
-          hide.textContent = st.doodleShow ? '藏起所有批注' : '显示所有批注';
-        };
-        const doSweep = () => {
-          const cut = Date.now() - st.autoArchive * DUE_DAY;
-          const ids = liveStickers().filter((x) => (x.updatedAt || x.createdAt || 0) < cut).map((x) => x.id);
-          if (!ids.length) { toast('没有到年纪的纸'); return; }
-          closeSheet(true);
-          archiveIds(ids, true);
-          ctx.rerender();
-        };
-        sheet.querySelectorAll('[data-ta]').forEach((b) => b.onclick = () => {
-          const d = Number(b.dataset.ta);
-          pushUndo('自动归档');
-          st.autoArchive = d;
-          persist();
-          b.parentNode.querySelectorAll('[data-ta]').forEach((x) => x.classList.toggle('on', x === b));
-          SND.tick();
-          // 打开档位之后，"现在就收一遍"要立刻可用，不用关掉重开面板
-          let btn = sheet.querySelector('[data-sweep]');
-          if (d && !btn) {
-            btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'te-link';
-            btn.dataset.sweep = '1';
-            btn.textContent = '现在就按这个收一遍';
-            btn.style.marginTop = '8px';
-            btn.onclick = doSweep;
-            b.closest('.tool-sect').appendChild(btn);
-          } else if (!d && btn) {
-            btn.remove();
-          }
-          toast(d ? `超过 ${d} 天没动就自动收起来` : '自动归档关掉了');
-        });
-        const sweep = sheet.querySelector('[data-sweep]');
-        if (sweep) sweep.onclick = doSweep;
-      },
-    });
-  };
-
   /* ---------- 只读分享页 ---------- */
   const exportSharePage = async () => {
     const board = boardById(st.boardId);
@@ -13711,7 +14644,13 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
 
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
+      if (st.timeView) { exitTimeline(); return; }
       if (st.eraser) { startErase(e, el, s); return; }
+      // 纸上的按钮/输入框（勾选、色块、二维码地址）自己处理，不要顺手把纸拖走
+      if (e.target.closest('button, input, select')) {
+        if (st.sel !== id) select(id);
+        return;
+      }
       if (st.pen) {
         e.preventDefault();
         e.stopPropagation();
@@ -13836,6 +14775,10 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     else if (s.kind === 'link') bindLink(el, s, persist);
     else if (s.kind === 'quote') bindQuote(el, s, persist);
     else if (s.kind === 'table') bindTable(el, s, persist);
+    else if (s.kind === 'qr') bindQr(el, s);
+    else if (s.kind === 'progress') bindProgress(el, s);
+    else if (s.kind === 'swatch') bindSwatch(el, s);
+    else if (s.kind === 'toc') bindToc(el, s);
     else {
       const ta = el.querySelector('.stk-text');
       ta.addEventListener('input', () => {
@@ -13932,6 +14875,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
 
   /* 框选：⇧ 或 ⌘ 拖动空白处 */
   const beginMarquee = (e) => {
+    if (st.timeView) return;
     const wr = bw.getBoundingClientRect();
     const vr = view.getBoundingClientRect();
     const ox = vr.left - wr.left;
@@ -14092,6 +15036,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   let hudTimer = 0;
 
   const setZoomLabel = (v) => {
+    paintFar();
     const lbl = root.querySelector('#zLabel');
     if (lbl) lbl.textContent = `${Math.round(v * 100)}%`;
   };
@@ -14236,19 +15181,482 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   const hb = root.querySelector('#bHistory');
   if (hb) hb.onclick = () => openHistory(st.log.length);
   const penBtn = root.querySelector('#bPen');
-  if (penBtn) {
-    penBtn.onclick = () => {
-      if (st.pen) { togglePen(false); return; }
-      togglePen(true);
-      penPalette(penBtn);
-    };
-  }
+  // 笔 = 开关，墨色 = 调色：两件事分开，点一下就能画，不用先关掉一个浮层
+  if (penBtn) penBtn.onclick = () => togglePen(!st.pen);
   const dueBtn = root.querySelector('#bDue');
   if (dueBtn) dueBtn.onclick = openDue;
-  const toolsBtn = root.querySelector('#bTools');
-  if (toolsBtn) toolsBtn.onclick = openTools;
   const mk = root.querySelector('#bMarks');
   if (mk) mk.onclick = () => openMarks(mk);
+
+  /* ---------- 右侧工具栏：所有开关都在这条上 ---------- */
+  const ribEl = root.querySelector('#bRibbon');
+  const ribToggle = root.querySelector('#bRibToggle');
+
+  const setRibbon = (on) => {
+    bw.classList.toggle('ribbon-closed', !on);
+    ribEl.classList.toggle('closed', !on);
+    ribToggle.setAttribute('aria-expanded', String(on));
+    try { localStorage.setItem('inksime.ribbon', on ? '1' : '0'); } catch (e) { /* ignore */ }
+    scheduleToolbar();
+    scheduleMini();
+    setTimeout(() => { if (view.isConnected) { scheduleDraw(); scheduleToolbar(); } }, 280);
+  };
+  ribToggle.onclick = () => setRibbon(ribEl.classList.contains('closed'));
+
+  const stampR = root.querySelector('#bStampR');
+  if (stampR) stampR.onclick = () => {
+    const target = byId(st.sel) || byId([...st.multi][0]);
+    if (!target) { toast('先点一张纸，再盖章'); SND.tap(0.02); return; }
+    if (target.locked) { toast('这张锁住了，先解锁'); return; }
+    enterStampMode('已完成');
+  };
+
+  const inkBtn = root.querySelector('#bPenInk');
+  if (inkBtn) inkBtn.onclick = () => {
+    if (!st.pen) togglePen(true);
+    penPalette(inkBtn);
+  };
+
+  const eyeBtn = root.querySelector('#bDoodleEye');
+  if (eyeBtn) eyeBtn.onclick = () => {
+    st.doodleShow = !st.doodleShow;
+    bw.classList.toggle('doodle-off', !st.doodleShow);
+    paintRibbon();
+    SND.tap(0.02);
+    toast(st.doodleShow ? '批注都露出来了' : '批注暂时藏起来了');
+  };
+
+  const bindRib = (id, fn) => { const b = root.querySelector(`#${id}`); if (b) b.onclick = fn; };
+  bindRib('bTpl', () => openTemplates(ctx, view, surface, stage));
+  bindRib('bOrder', openOrderMenu);
+  bindRib('bInboxR', () => (st.inbox ? openInboxMenu() : toggleInbox(true)));
+  bindRib('bArchive', openArchive);
+  bindRib('bSnaps', () => openSnaps());
+  bindRib('bReplay', openReplay);
+  bindRib('bMd', exportMarkdown);
+  bindRib('bShare', () => exportSharePage().catch(() => {}));
+
+  const openAutoArch = (anchor) => {
+    const p = openPop(anchor, `
+      <div class="po-h">自动归档</div>
+      <p class="po-tip">打开板子的时候，超过这个天数没动过的纸会自动收进归档。收起来不是删，随时能放回来。</p>
+      <div class="po-seg-row">${[[0, '关'], [7, '7 天'], [30, '30 天'], [90, '90 天'], [180, '半年']].map(([d, t]) =>
+        `<button type="button" class="po-seg${st.autoArchive === d ? ' on' : ''}" data-ta="${d}">${t}</button>`).join('')}</div>
+      <div class="po-act-row"><button type="button" class="po-act" data-sweep>现在就按这个收一遍</button></div>`, 'pen-pop');
+    const paint = () => {
+      p.querySelectorAll('[data-ta]').forEach((b) => b.classList.toggle('on', Number(b.dataset.ta) === st.autoArchive));
+      paintRibbon();
+    };
+    p.querySelectorAll('[data-ta]').forEach((b) => b.onclick = () => {
+      pushUndo('自动归档');
+      st.autoArchive = Number(b.dataset.ta);
+      persist();
+      paint();
+      SND.tick();
+      toast(st.autoArchive ? `超过 ${st.autoArchive} 天没动就自动收起来` : '自动归档关掉了');
+    });
+    p.querySelector('[data-sweep]').onclick = () => {
+      if (!st.autoArchive) { toast('先选一个天数'); return; }
+      const cut = Date.now() - st.autoArchive * DUE_DAY;
+      const ids = liveStickers().filter((x) => (x.updatedAt || x.createdAt || 0) < cut).map((x) => x.id);
+      closePop();
+      if (!ids.length) { toast('没有到年纪的纸'); return; }
+      archiveIds(ids, true);
+      ctx.rerender();
+    };
+  };
+  bindRib('bAutoArch', (e) => openAutoArch(e.currentTarget));
+
+  /* ---------- 时间轴视图 ---------- */
+  const exitTimeline = () => {
+    if (!st.timeView) return;
+    st.timeView = false;
+    bw.classList.remove('timeline-mode');
+    const lab = root.querySelector('#bTime');
+    if (lab) { lab.hidden = true; lab.innerHTML = ''; }
+    saveScroll();
+    ctx.rerender();
+  };
+
+  const enterTimeline = () => {
+    if (st.timeView) { exitTimeline(); return; }
+    const list = liveStickers().slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    if (list.length < 2) { toast('至少两张纸才排得成时间轴'); return; }
+    st.timeView = true;
+    bw.classList.add('timeline-mode');
+    toolbar.classList.add('off');
+    const lab = root.querySelector('#bTime');
+    const items = [];
+    let x = 60;
+    const baseY = 220;
+    const previewTotal = 60 + list.reduce((n, s2) => n + Math.max(210, s2.w) + 46, 0) + 80;
+    const targetZoomPreview = clamp(Math.max(view.clientWidth / (previewTotal + 240), 0.55), 0.55, 0.82);
+    list.forEach((s, i) => {
+      const el = els.get(s.id);
+      if (!el) return;
+      const yy = baseY + (i % 2 ? 26 : -26);
+      const rot = i % 2 ? 1.6 : -1.4;
+      el.classList.add('gliding');
+      el.style.transitionDelay = `${Math.min(i * 18, 320)}ms`;
+      el.style.transform = `translate(${x}px,${yy}px) rotate(${rot}deg)`;
+      items.push({ x, y: yy, at: s.createdAt || Date.now() });
+      x += Math.max(210, s.w) + 46;
+    });
+    lab.hidden = false;
+    lab.style.setProperty('--tz', String(targetZoomPreview));
+    lab.innerHTML = `<span class="bt-line" style="top:${baseY + 88}px"></span>` + items.map((it, i) => {
+      const d = new Date(it.at);
+      const stamp = `${d.getMonth() + 1}.${d.getDate()}`;
+      const showDate = i === 0 || stamp !== (() => { const p = new Date(items[i - 1].at); return `${p.getMonth() + 1}.${p.getDate()}`; })();
+      return `<i class="bt-tick" style="left:${it.x}px;top:${it.y - 38}px;height:${it.y - baseY + 38}px"></i>`
+        + (showDate ? `<b style="left:${it.x}px;top:${it.y - 60}px">${stamp}</b>` : '');
+    }).join('');
+    const totalW = x + 80;
+    // 时间轴不硬塞进一屏：0.62 左右能看清字，超出的部分横向滚
+    const targetZoom = clamp(Math.max(view.clientWidth / (totalW + 240), 0.55), 0.55, 0.82);
+    setTimeout(() => {
+      if (!view.isConnected || !st.timeView) return;
+      animateView(targetZoom, 0, Math.max(0, (baseY - 80) * targetZoom - view.clientHeight / 2), 460);
+    }, 60);
+    SND.spread();
+    toast('时间轴视图：按创建时间排的河 · 点纸或 Esc 退出');
+  };
+  bindRib('bTimeline', enterTimeline);
+
+  bindRib('bRules', () => openRules());
+
+  /* ---------- 显示偏好 ---------- */
+  function paintFar() {
+    const on = viewOpt().sem && !st.timeView && st.zoom < 0.5;
+    bw.classList.toggle('bw-far', on);
+  }
+
+  const openViewOpt = (anchor) => {
+    const o = viewOpt();
+    const rows = [
+      ['sem', '语义缩放', '缩得很远时只留纸色和标题，放大才写字'],
+      ['magnet', '磁吸成行', '拖到另一张纸旁边，"啪"地贴成一排'],
+      ['flow', '连线流光', '线上有一颗光点在慢慢走'],
+      ['fiber', '纸张纹理', '纸面多一层很轻的纤维'],
+    ];
+    const p = openPop(anchor, `<div class="po-h">显示</div>
+      ${rows.map(([k, t, d]) => `<button type="button" class="po-switch${o[k] ? ' on' : ''}" data-vo="${k}">
+        <span><b>${t}</b><em>${d}</em></span><i></i></button>`).join('')}
+      <p class="po-tip">这些只影响你自己怎么看，不会写进板子，也不影响导出。</p>`, 'wide view-pop');
+    p.querySelectorAll('[data-vo]').forEach((b) => b.onclick = () => {
+      const k = b.dataset.vo;
+      o[k] = !o[k];
+      b.classList.toggle('on', o[k]);
+      saveViewOpt();
+      if (k === 'fiber') bw.classList.toggle('fiber-off', !o[k]);
+      if (k === 'flow') drawLinks();
+      if (k === 'sem') paintFar();
+      SND.tap(0.02);
+    });
+  };
+  bindRib('bViewOpt', (e) => openViewOpt(e.currentTarget));
+
+  if (!viewOpt().fiber) bw.classList.add('fiber-off');
+  paintFar();
+
+  /* ---------- 新卡片：二维码 / 进度 / 色板 / 目录 ---------- */
+  const pickColor = (init = '#a8382a') => new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'color';
+    input.value = init;
+    input.style.cssText = 'position:fixed;left:-120px;top:-120px;width:1px;height:1px;opacity:0';
+    document.body.appendChild(input);
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      input.remove();
+      resolve(v);
+    };
+    input.addEventListener('change', () => finish(input.value));
+    input.addEventListener('blur', () => setTimeout(() => finish(null), 260));
+    try { input.click(); } catch (e) { finish(null); }
+  });
+
+  function drawQr(el, s) {
+    const cv = el.querySelector('[data-qr]');
+    if (!cv) return;
+    const m = qrMatrix(String(s.text || '').trim() || ' ');
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.fillStyle = '#fffdf7';
+    g.fillRect(0, 0, cv.width, cv.height);
+    if (!m) {
+      g.fillStyle = '#a8382a';
+      g.font = '22px sans-serif';
+      g.textAlign = 'center';
+      g.fillText('太长了，放不下', cv.width / 2, 40);
+      return;
+    }
+    const quiet = 4;
+    const total = m.size + quiet * 2;
+    const px = Math.floor(cv.width / total);
+    const off = Math.floor((cv.width - px * total) / 2);
+    g.fillStyle = '#1b1813';
+    for (let y = 0; y < m.size; y++) {
+      for (let x = 0; x < m.size; x++) {
+        if (m.modules[y][x]) g.fillRect(off + (x + quiet) * px, off + (y + quiet) * px, px, px);
+      }
+    }
+  };
+
+  function bindQr(el, s) {
+    drawQr(el, s);
+    const input = el.querySelector('[data-qr-url]');
+    let timer = 0;
+    input.addEventListener('input', () => {
+      s.text = input.value;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        s.updatedAt = Date.now();
+        drawQr(el, s);
+        persist();
+      }, 280);
+    });
+    input.addEventListener('blur', () => {
+      clearTimeout(timer);
+      drawQr(el, s);
+      persist();
+    });
+  };
+
+  function bindProgress(el, s) {
+    const tasks = () => (Array.isArray(s.tasks) ? s.tasks : (s.tasks = []));
+    const refresh = () => {
+      const { total, done, pct } = progressStats(tasks());
+      const R = 27;
+      const C = 2 * Math.PI * R;
+      const ring = el.querySelector('.pg-fill');
+      if (ring) ring.style.strokeDashoffset = (C * (1 - pct / 100)).toFixed(2);
+      const p = el.querySelector('[data-prog-pct]');
+      if (p) p.textContent = `${pct}%`;
+      const n = el.querySelector('[data-prog-n]');
+      if (n) n.textContent = `${done}/${total}`;
+      const box = el.querySelector('.prog-ring');
+      if (box) box.dataset.pct = pct;
+      el.querySelectorAll('[data-pt]').forEach((li) => {
+        const t = tasks()[Number(li.dataset.pt)];
+        li.classList.toggle('done', !!(t && t.done));
+      });
+    };
+    el.querySelector('[data-prog-title]')?.addEventListener('input', (e) => {
+      s.text = e.target.value;
+      persist();
+    });
+    el.querySelectorAll('[data-pdone]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const t = tasks()[Number(b.dataset.pdone)];
+      if (!t) return;
+      pushUndo(t.done ? '取消一项' : '完成一项');
+      t.done = !t.done;
+      s.updatedAt = Date.now();
+      refresh();
+      persist();
+      SND.tick();
+    }));
+    el.querySelectorAll('[data-ptext]').forEach((inp) => inp.addEventListener('input', () => {
+      const t = tasks()[Number(inp.dataset.ptext)];
+      if (t) { t.text = inp.value; persist(); }
+    }));
+    el.querySelector('[data-padd]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pushUndo('加了一项');
+      tasks().push({ id: uid(), text: '', done: false });
+      saveScroll();
+      persist();
+      ctx.rerender();
+    });
+    refresh();
+  };
+
+  function bindSwatch(el, s) {
+    if (!Array.isArray(s.colors)) s.colors = [];
+    el.querySelectorAll('[data-sc]').forEach((b) => {
+      const c = b.dataset.sc;
+      b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        try {
+          await navigator.clipboard.writeText(c);
+          toast(`已复制 ${c}`);
+        } catch (err) {
+          toast('浏览器不允许写剪贴板', 'err');
+        }
+        b.classList.add('copied');
+        setTimeout(() => b.classList.remove('copied'), 460);
+        SND.tap(0.02);
+      });
+      b.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        pushUndo('删掉一个颜色');
+        s.colors = s.colors.filter((x) => x !== c);
+        saveScroll();
+        persist();
+        ctx.rerender();
+      });
+    });
+    const fromImg = el.querySelector('[data-simg]');
+    if (fromImg) fromImg.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const photos = st.stickers.filter((o) => o.kind === 'photo' && o.image);
+      openSheet({
+        title: '从照片取色',
+        sub: '取这张照片的平均色',
+        narrow: true,
+        body: `<div class="pick-grid">${photos.map((o) => `<button type="button" class="pick-photo" data-ph="${o.id}">
+            <img src="${o.image}" alt=""><b>${esc(logName(o, '照片'))}</b></button>`).join('')}</div>`,
+        onMount(sheet) {
+          sheet.querySelectorAll('[data-ph]').forEach((b) => b.onclick = async () => {
+            const src = photos.find((o) => o.id === b.dataset.ph);
+            if (!src) return;
+            const im = new Image();
+            await new Promise((res) => { im.onload = res; im.onerror = res; im.src = src.image; });
+            const cv = document.createElement('canvas');
+            cv.width = 1; cv.height = 1;
+            const g = cv.getContext('2d');
+            g.drawImage(im, 0, 0, 1, 1);
+            let hex = '#a8382a';
+            try {
+              const d = g.getImageData(0, 0, 1, 1).data;
+              hex = '#' + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+            } catch (err) { /* 图片读不出来就退回默认 */ }
+            closeSheet(true);
+            pushUndo('从照片取色');
+            if (s.colors.length >= 12) s.colors.shift();
+            s.colors.push(hex);
+            saveScroll();
+            persist();
+            ctx.rerender();
+            toast(`取到了 ${hex}`);
+          });
+        },
+      });
+    });
+
+    const add = el.querySelector('[data-sadd]');
+    if (add) add.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (s.colors.length >= 12) { toast('最多 12 个颜色'); return; }
+      const c = await pickColor(s.colors[s.colors.length - 1] || '#a8382a');
+      if (!c) return;
+      pushUndo('加一个颜色');
+      s.colors.push(c);
+      saveScroll();
+      persist();
+      ctx.rerender();
+    });
+  };
+
+  function bindToc(el, s) {
+    el.querySelectorAll('[data-toc]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = byId(b.dataset.toc);
+      if (!target) return;
+      select(target.id);
+      const box = rectOf(target);
+      animateView(Math.max(st.zoom, 0.72),
+        (box.x + box.w / 2) * st.zoom - view.clientWidth / 2,
+        (box.y + box.h / 2) * st.zoom - view.clientHeight / 2, 380);
+      SND.linkTick();
+    }));
+  };
+
+  const openTagEditor = (s) => {
+    const all = [...new Set(st.stickers.flatMap((x) => tagsOf(x)))].sort((a, b) => a.localeCompare(b, 'zh'));
+    const cur = new Set(tagsOf(s));
+    openSheet({
+      title: '标签',
+      sub: `给「${logName(s)}」挂几个词`,
+      narrow: true,
+      body: `<p class="hist-cap">标签可以跨纸复用：输入过的会自动出现在下一次的候选里，搜索里也能按标签筛。</p>
+        <div class="tag-pick">${all.length ? all.map((t) => `<button type="button" class="tag-chip${cur.has(t) ? ' on' : ''}" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')
+        : '<p class="hint" style="margin:0 0 4px">这块板子上还没有别的标签。</p>'}</div>
+        <label class="field" style="margin:12px 0 0"><span class="lab">新标签</span>
+          <input class="input" id="tagNew" placeholder="旅行 / 待办 / 引用…" maxlength="12" data-autofocus></label>`,
+      footer: `<button type="button" class="btn ghost sm" data-tagc>取消</button>
+        <button type="button" class="btn sm" data-tagok style="margin-left:auto">就这些</button>`,
+      onMount(sheet) {
+        sheet.querySelectorAll('[data-tag]').forEach((b) => b.onclick = () => {
+          const t = b.dataset.tag;
+          if (cur.has(t)) cur.delete(t); else cur.add(t);
+          b.classList.toggle('on', cur.has(t));
+          SND.tap(0.015);
+        });
+        const input = sheet.querySelector('#tagNew');
+        const commit = () => {
+          const t = safeTag(input.value);
+          if (t) cur.add(t);
+          closeSheet(true);
+          pushUndo('贴标签');
+          s.tags = [...cur];
+          s.updatedAt = Date.now();
+          saveScroll();
+          persist();
+          ctx.rerender();
+          toast(cur.size ? `挂了 ${cur.size} 个标签` : '标签清空了');
+        };
+        sheet.querySelector('[data-tagok]').onclick = commit;
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        });
+        sheet.querySelector('[data-tagc]').onclick = () => closeSheet(true);
+      },
+    });
+  };
+
+  const openRules = () => {
+    const rules = () => (Array.isArray(st.rules) ? st.rules : (st.rules = []));
+    const paint = (sheet) => {
+      const list = sheet.querySelector('#ruleList');
+      list.innerHTML = rules().length ? rules().map((r) => `<div class="rule-row" data-rule="${r.id}">
+          <span class="rr-kw">含「${esc(r.kw)}」</span>
+          <span class="rr-arrow">→</span>
+          <span class="rr-to">放进「${esc(r.group)}」</span>
+          <button type="button" class="rr-x" data-rx="${r.id}" title="删掉这条">×</button>
+        </div>`).join('') : '<p class="hint" style="margin:0">还没有规则。写一条，之后贴进来的纸就会自动归位。</p>';
+      list.querySelectorAll('[data-rx]').forEach((b) => b.onclick = () => {
+        pushUndo('删掉归类规则');
+        st.rules = rules().filter((r) => r.id !== b.dataset.rx);
+        paint(sheet);
+        persist();
+        SND.tap(0.02);
+      });
+    };
+    openSheet({
+      title: '自动归类',
+      sub: '新贴的纸按关键词自己走进分组',
+      body: `<p class="hist-cap">规则只影响之后贴进来的纸，不会挪动已经在板上的东西。分组的框会自动长到刚好装下。</p>
+        <div class="rule-list" id="ruleList"></div>
+        <div class="rule-add">
+          <input class="input" id="ruleKw" placeholder="关键词，比如 会议" maxlength="16">
+          <span>→</span>
+          <input class="input" id="ruleGroup" placeholder="分组名，比如 工作" maxlength="16">
+          <button type="button" class="btn sm" id="ruleAdd">加一条</button>
+        </div>`,
+      onMount(sheet) {
+        paint(sheet);
+        sheet.querySelector('#ruleAdd').onclick = () => {
+          const kw = sheet.querySelector('#ruleKw').value.trim();
+          const group = sheet.querySelector('#ruleGroup').value.trim() || '自动归类';
+          if (!kw) { toast('先写一个关键词'); return; }
+          pushUndo('加归类规则');
+          rules().push({ id: uid(), kw, group });
+          sheet.querySelector('#ruleKw').value = '';
+          sheet.querySelector('#ruleGroup').value = '';
+          paint(sheet);
+          persist();
+          SND.tick();
+          toast(`以后含「${kw}」的纸会进「${group}」`);
+        };
+      },
+    });
+  };
+
   view.addEventListener('pointermove', (e) => {
     if (!eraserRing || !st.eraser) return;
     const wr = bw.getBoundingClientRect();
@@ -14284,16 +15692,19 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     (s.items || []).map((i) => i.text).join(' '),
     (s.rows || []).map((r) => r.join(' ')).join(' '),
     (s.stamps || []).map((o) => o.text).join(' '),
+    (s.tags || []).map((t) => `#${t} ${t}`).join(' '),
   ].filter(Boolean).join(' ').toLowerCase();
 
   const runSearch = (raw) => {
     const t = String(raw || '').trim().toLowerCase();
     els.forEach((el) => el.classList.remove('hit', 'dim'));
     searchHits = [];
-    if (!t && (st.filter || 'all') === 'all') { searchN.textContent = ''; return; }
+    const tag = st.tagFilter || '';
+    if (!t && (st.filter || 'all') === 'all' && !tag) { searchN.textContent = ''; return; }
     st.stickers.forEach((s) => {
       if (isArchived(s)) return;
       if (!passFilter(s)) return;
+      if (tag && !tagsOf(s).includes(tag)) return;
       if (t && !hayOf(s).includes(t)) return;
       searchHits.push(s.id);
     });
@@ -14313,8 +15724,24 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       (box.y + box.h / 2) * st.zoom - view.clientHeight / 2, 280);
   };
 
+  const paintTagFilter = () => {
+    const host = root.querySelector('#bsTags');
+    if (!host) return;
+    const tags = [...new Set(st.stickers.filter((s) => !isArchived(s)).flatMap((s) => tagsOf(s)))].sort((a, b) => a.localeCompare(b, 'zh'));
+    host.hidden = !tags.length;
+    host.innerHTML = tags.slice(0, 14).map((t) =>
+      `<button type="button" class="bs-chip tag${st.tagFilter === t ? ' on' : ''}" data-tagf="${esc(t)}">#${esc(t)}</button>`).join('');
+    host.querySelectorAll('[data-tagf]').forEach((b) => b.onclick = () => {
+      st.tagFilter = st.tagFilter === b.dataset.tagf ? '' : b.dataset.tagf;
+      paintTagFilter();
+      runSearch(searchQ.value);
+      SND.tap(0.02);
+    });
+  };
+
   const openSearch = () => {
     searchEl.hidden = false;
+    paintTagFilter();
     searchQ.focus();
     searchQ.select();
   };
@@ -14326,6 +15753,8 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     const rt = root.querySelector('#bRepToggle');
     if (rt) rt.classList.remove('on');
     st.filter = 'all';
+    st.tagFilter = '';
+    paintTagFilter();
     root.querySelectorAll('[data-bs]').forEach((x) => x.classList.toggle('on', x.dataset.bs === 'all'));
     runSearch('');
     searchAt = -1;
@@ -14571,6 +16000,84 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         g.font = '11px "SF Mono",Consolas,monospace';
         g.fillStyle = 'rgba(60,50,40,.5)';
         g.fillText(String(s.sub || ''), 0, 34);
+      } else if (s.kind === 'qr') {
+        const m = qrMatrix(String(s.text || '').trim() || ' ');
+        const pad = 12;
+        const side = Math.min(s.w, s.h) - pad * 2;
+        const qx = x + (s.w - side) / 2;
+        const qy = y + (s.h - side) / 2;
+        g.fillStyle = '#fffdf7';
+        g.fillRect(qx, qy, side, side);
+        if (m) {
+          const total = m.size + 8;
+          const cell = side / total;
+          g.fillStyle = '#1b1813';
+          for (let yy = 0; yy < m.size; yy++) {
+            for (let xx = 0; xx < m.size; xx++) {
+              if (m.modules[yy][xx]) g.fillRect(qx + (xx + 4) * cell, qy + (yy + 4) * cell, cell + .4, cell + .4);
+            }
+          }
+        }
+      } else if (s.kind === 'progress') {
+        const tasks = Array.isArray(s.tasks) ? s.tasks : [];
+        const st2 = progressStats(tasks);
+        g.textAlign = 'left';
+        g.textBaseline = 'top';
+        g.font = fontOf(s, fs);
+        g.fillText(String(s.text || '进度').slice(0, 16), x + 14, y + 12);
+        const cxp = x + 56;
+        const cyp = y + s.h * 0.58;
+        const rad = 26;
+        g.lineWidth = 5;
+        g.strokeStyle = 'rgba(60,50,40,.16)';
+        g.beginPath();
+        g.arc(cxp, cyp, rad, 0, Math.PI * 2);
+        g.stroke();
+        g.strokeStyle = '#a8382a';
+        g.beginPath();
+        g.arc(cxp, cyp, rad, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * st2.pct) / 100);
+        g.stroke();
+        g.fillStyle = '#2a251e';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.font = `600 13px ${FONTS[0].css}`;
+        g.fillText(`${st2.pct}%`, cxp, cyp - 6);
+        g.font = '9px "SF Mono",Consolas,monospace';
+        g.fillStyle = 'rgba(60,50,40,.5)';
+        g.fillText(`${st2.done}/${st2.total}`, cxp, cyp + 9);
+        g.textAlign = 'left';
+        g.textBaseline = 'top';
+        g.font = fontOf(s, 9.5);
+        let ty2 = y + 48;
+        tasks.slice(0, 4).forEach((t) => {
+          g.fillStyle = t.done ? 'rgba(60,50,40,.45)' : 'rgba(40,35,28,.8)';
+          g.fillText(`${t.done ? '✓' : '·'} ${String(t.text || '').slice(0, 10)}`, x + 94, ty2);
+          ty2 += 20;
+        });
+      } else if (s.kind === 'swatch') {
+        const cols = (s.colors || []).slice(0, 12);
+        const gap = 6;
+        const cw = (s.w - 28 - gap * 2) / 3;
+        const ch = Math.min(38, (s.h - 40) / Math.ceil(Math.max(1, cols.length) / 3));
+        cols.forEach((c, i) => {
+          const r = Math.floor(i / 3);
+          const k = i % 3;
+          g.fillStyle = c;
+          g.fillRect(x + 14 + k * (cw + gap), y + 14 + r * (ch + gap), cw, ch);
+        });
+      } else if (s.kind === 'toc') {
+        g.textAlign = 'left';
+        g.textBaseline = 'top';
+        g.font = fontOf(s, fs);
+        g.fillStyle = 'rgba(40,35,28,.9)';
+        g.fillText('目录', x + 14, y + 12);
+        g.font = fontOf(s, 9.5);
+        g.fillStyle = 'rgba(40,35,28,.72)';
+        let ty3 = y + 40;
+        st.stickers.filter((o) => o.id !== s.id && !isArchived(o)).slice(0, 10).forEach((o, i) => {
+          g.fillText(`${i + 1}. ${logName(o, '一张纸')}`, x + 14, ty3);
+          ty3 += 19;
+        });
       } else if (s.kind === 'todo') {
         g.font = fontOf(s, fs + 1);
         g.textAlign = 'left';
@@ -14639,6 +16146,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   paintDue();
   paintTrays();
   paintPenBtn();
+  paintRibbon();
   if (!st.doodleShow) bw.classList.add('doodle-off');
   if (st.focusId) {
     const target = byId(st.focusId);
@@ -14700,6 +16208,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     const ids = selectedIds();
     if (!ids.length) {
       if (e.key === 'Escape') {
+        if (st.timeView) exitTimeline();
         if (linkFrom) setLinkMode(null);
         if (branchFrom) clearBranch();
         if (st.eraser) paintEraser(false);
@@ -14729,6 +16238,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       e.preventDefault();
       tearMany(ids.map(byId));
     } else if (e.key === 'Escape') {
+      if (st.timeView) { exitTimeline(); return; }
       if (linkFrom) setLinkMode(null);
       if (st.pen) { togglePen(false); return; }
       if (st.eraser) { paintEraser(false); return; }
@@ -14866,6 +16376,8 @@ function openTemplates(ctx, view, surface, stage) {
             ...(tpl.sub ? { sub: tpl.sub } : {}),
             ...(tpl.days ? { days: tpl.days.slice() } : {}),
             ...(tpl.rows ? { rows: tpl.rows.map((r) => r.slice()) } : {}),
+            ...(tpl.tasks ? { tasks: tpl.tasks.map((t) => ({ id: uid(), text: t.text, done: !!t.done })) } : {}),
+            ...(tpl.colors ? { colors: tpl.colors.slice() } : {}),
             ...(tpl.lang ? { lang: tpl.lang } : {}),
             ...(tpl.title ? { title: tpl.title } : {}),
             ...(tpl.ink ? { ink: tpl.ink } : {}),
@@ -14878,13 +16390,15 @@ function openTemplates(ctx, view, surface, stage) {
           s.rot = Math.round(s.rot * 10) / 10;
           if (pushUndoHook) pushUndoHook('贴一张贴纸');
           st.stickers.push(s);
+          const filedTo = autoFileSticker(s);
           st.sel = s.id;
           st.fresh = s.id;
           closeSheet(true);
           SND.stick(s.paper);        // 贴上去的那一下
           st.scroll = { l: view.scrollLeft, t: view.scrollTop };
+          scheduleStSave();
           ctx.rerender();
-          toast(slot ? '落进收件箱了' : '贴纸已添加');
+          toast(filedTo ? `已经自动归进「${filedTo}」` : slot ? '落进收件箱了' : '贴纸已添加');
         });
       };
 
