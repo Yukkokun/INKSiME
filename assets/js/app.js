@@ -8,9 +8,10 @@ import {
 import { loadConfig, saveConfig, clearConfig, makeBackend, cfgId } from './backend.js';
 import { idbGet } from './idb.js';
 import { VIEWS, setJournalDate, openNoteById } from './views.js';
+import { lookToken, openLook } from './look.js';
 import { icon } from './icons.js';
 import { $, $$, esc, initial, todayISO, debounce, withTimeout, isDataImage } from './utils.js';
-import { toast, closeSheet, openSheet, sheetOpen } from './ui.js';
+import { toast, closeSheet, openSheet, sheetOpen, confirmDialog } from './ui.js';
 import * as SND from './audio.js';
 
 const gateEl = $('#gate');
@@ -113,14 +114,42 @@ function bindGateCommon() {
   $$('#gate [data-act="help"]').forEach((a) => { a.onclick = () => openHelp(); });
 }
 
-async function enterGuest() {
+/* ---------------------------------------------------------------
+   游客模式的"连续性"
+   手机上（尤其 iOS）标签页被系统回收 / 手势返回 / 手滑刷新时，
+   整个页面会重开一次。以前重开就等于从没来过，直接掉回登录页——
+   这就是"明明从游客进来，点两下又回到登录"的真相。
+   现在用一个 sessionStorage 记号：同一标签页里重开，自动带你回游客。
+   --------------------------------------------------------------- */
+const GUEST_FLAG = 'inksime.guest';
+const guestFlag = () => { try { return sessionStorage.getItem(GUEST_FLAG) === '1'; } catch (e) { return false; } };
+const setGuestFlag = (on) => {
+  try { on ? sessionStorage.setItem(GUEST_FLAG, '1') : sessionStorage.removeItem(GUEST_FLAG); } catch (e) { /* 隐私模式 */ }
+};
+
+async function enterGuest({ restored = false } = {}) {
   try {
     await startGuest();
+    setGuestFlag(true);
     enterApp();
-    toast('游客模式：随便点，什么都不会被保存', 'ok', 3800);
+    toast(restored ? '回到刚才的游客模式（刷新会清空，记得先导出）' : '游客模式：随便点，什么都不会被保存', 'ok', 3800);
   } catch (e) {
+    setGuestFlag(false);
     toast('进不去游客模式：' + (e.message || '未知错误'), 'err');
   }
+}
+
+/** 离开游客模式：清掉记号，再回登录 / 连接页 */
+async function exitGuest() {
+  const ok = await confirmDialog({
+    title: '离开游客模式？',
+    body: '游客模式里的东西本来就不会保存，离开后这些内容就没了。<br>想留下的话，先在板子里<b>导出分享页 / Markdown</b>。',
+    confirmText: '离开',
+    danger: true,
+  });
+  if (!ok) return;
+  setGuestFlag(false);
+  location.reload();
 }
 
 const BOOT_MIN_MS = 1150;     // 整段动画约 1s，再留一点余量
@@ -484,11 +513,13 @@ function syncGuestBar() {
   bar.hidden = !S.guest;
   appEl.classList.toggle('guest', !!S.guest);
   if (!S.guest) { bar.innerHTML = ''; return; }
+  const narrow = window.innerWidth < 620;
   bar.innerHTML =
     '<span class="gb-dot"></span>' +
-    '<span class="gb-text">游客模式 · <b>不会保存任何东西</b>，刷新即清空</span>' +
-    '<button class="gb-cta" id="gbExit">创建我自己的记录馆 →</button>';
-  bar.querySelector('#gbExit').onclick = () => location.reload();
+    (narrow
+      ? '<span class="gb-text">游客 · 刷新即清空</span><button class="gb-cta" id="gbExit">创建记录馆 →</button>'
+      : '<span class="gb-text">游客模式 · <b>不会保存任何东西</b>，刷新即清空</span><button class="gb-cta" id="gbExit">创建我自己的记录馆 →</button>');
+  bar.querySelector('#gbExit').onclick = () => exitGuest();
 }
 
 function updateSync() {
@@ -509,7 +540,9 @@ function updateSync() {
 
 /* ============================== 锁定 ============================== */
 async function relock(forget) {
+  if (S.guest) { exitGuest(); return; }
   clearTimeout(idleTimer);
+  setGuestFlag(false);
   await lock({ forget });
   closeSheet(true);
   renderShellOnce = false;
@@ -591,6 +624,8 @@ const ctx = {
   rerender: () => paint(),
   refreshShell: () => { updateSync(); updateNav(currentRoute()); refreshUser(); },
   relock: (forget) => relock(forget),
+  exitGuest,
+  isGuest: () => !!S.guest,
   resetBackend: () => { clearConfig(); location.hash = ''; location.reload(); },
   setTheme,
   looks: LOOKS,
@@ -839,8 +874,20 @@ async function boot() {
     return;
   }
 
+  // 一条加密分享链接：只解这一块板子，不经过登录，也不碰你自己的记录
+  const lk = lookToken();
+  if (lk) {
+    markBooted();
+    openLook(lk);
+    return;
+  }
+
   const cfg = loadConfig();
-  if (!cfg) { gateSetup(); return; }
+  if (!cfg) {
+    if (guestFlag()) { enterGuest({ restored: true }); return; }
+    gateSetup();
+    return;
+  }
 
   try {
     const be = makeBackend(cfg);
@@ -859,6 +906,8 @@ async function boot() {
     if (ok === true) { enterApp(); return; }
     if (ok === 'timeout') toast('读取云端超时，请重新登录', 'err', 4000);
   }
+  // 没有可恢复的会话，但上一次在游客模式：直接回去，别让人重新登录
+  if (guestFlag()) { enterGuest({ restored: true }); return; }
   gateLogin();
 }
 
@@ -951,6 +1000,8 @@ document.addEventListener('keydown', () => SND.unlock(), { capture: true, once: 
 
 window.addEventListener('resize', () => {
   if (window.innerWidth > 980 && sideEl.classList.contains('open')) toggleSidebar(false);
+  // 横竖屏切换时，游客条换回/换短的那一句
+  if (S.guest) syncGuestBar();
 });
 
 window.addEventListener('beforeunload', (e) => {

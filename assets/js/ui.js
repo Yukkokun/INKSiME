@@ -372,10 +372,14 @@ function menuRows(items) {
         `<button class="ct-sw${o.id === sw.value ? ' on' : ''}" type="button" data-sw="${esc(o.id)}" data-i="${k}" title="${esc(o.label || o.id)}" style="background:${esc(o.color)}"></button>`
       ).join('')}</div>`);
     } else if (it) {
-      const cls = `ct-item${it.danger ? ' danger' : ''}${it.submenu ? ' has-sub' : ''}`;
+      // desc：在标题下面加一行小字解释。冷门操作光看名字猜不出是干什么的，
+      // 子菜单里能写清楚，就不用先点开一层才知道。
+      const cls = `ct-item${it.danger ? ' danger' : ''}${it.submenu ? ' has-sub' : ''}`
+        + `${it.desc ? ' has-desc' : ''}`;
       rows.push(`<button class="${cls}" type="button" role="menuitem" data-i="${k}"${it.disabled ? ' disabled' : ''}>` +
         `<span class="ct-ic">${it.icon ? icon(it.icon, 15) : ''}</span>` +
-        `<span class="ct-lab">${esc(it.label)}</span>` +
+        `<span class="ct-lab">${esc(it.label)}` +
+        (it.desc ? `<span class="ct-desc">${esc(it.desc)}</span>` : '') + '</span>' +
         `${it.submenu ? '<span class="ct-caret" aria-hidden="true">›</span>'
           : it.key ? `<span class="ct-key">${esc(it.key)}</span>` : ''}</button>`);
     }
@@ -386,6 +390,8 @@ function menuRows(items) {
 function buildMenu(items, { sub = false } = {}) {
   const el = document.createElement('div');
   el.className = sub ? 'ct ct-sub' : 'ct';
+  // 带说明的子菜单要更宽一点，否则那行小字会挤成三行
+  if ((items || []).some((x) => x && x.desc)) el.classList.add('wide');
   el.setAttribute('role', 'menu');
   el.innerHTML = menuRows(items);
   return el;

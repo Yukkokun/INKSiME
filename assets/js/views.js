@@ -3091,7 +3091,7 @@ export function renderSettings(ctx) {
         btn.textContent = '已开启 · 关闭';
         toast('已开启：有待办到期时会提醒你');
       });
-      on('#setExitGuest', () => location.reload());
+      on('#setExitGuest', () => (ctx.exitGuest ? ctx.exitGuest() : location.reload()));
       on('#setHelp', () => ctx.openHelp());
       on('#setWrite', () => {
         const next = !(S.vault?.settings?.soundWrite === true);

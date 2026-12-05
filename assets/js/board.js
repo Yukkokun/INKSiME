@@ -4,11 +4,12 @@ import {
   loadBoard, saveBoard, scheduleBoardSave, boardCache,
 } from './store.js';
 import { icon } from './icons.js';
-import { esc, relTime, clamp, uid } from './utils.js';
+import { esc, relTime, clamp, uid, addDays, todayISO } from './utils.js';
 import { toast, confirmDialog, openSheet, closeSheet, contextMenu, closeContextMenu, contextMenuOpen, actionToast } from './ui.js';
 import { pickImage, compressImage, approxBytes, kb } from './media.js';
 import * as SND from './audio.js';
 import { qrMatrix } from './qr.js';
+import { packShare } from './sharelink.js';
 
 function boardHead(eyebrow, title, actions = '') {
   return `<div class="page-head"><div class="ph-main"><div class="eyebrow">${esc(eyebrow)}</div>` +
@@ -115,6 +116,9 @@ const TEMPLATES = [
   { id: 'progress', name: '任务进度', hint: '做完一项，环就长一格', cat: '清单', kind: 'progress', paper: 'cream', pin: 'tape', font: 'sans', edge: 'round', w: 264, h: 214, text: '这周的事', tasks: [{ text: '列出要做的事', done: true }, { text: '做完一件勾一件', done: true }, { text: '剩下的慢慢来', done: false }] },
   { id: 'swatch', name: '色板', hint: '存一组颜色，点一下复制', cat: '基本', kind: 'swatch', paper: 'cream', pin: 'none', font: 'sans', edge: 'round', shadow: 'normal', w: 232, h: 176, colors: ['#a8382a', '#2f4f86', '#3f6b4a', '#8a5a2b', '#e0b64a', '#f4efe0'] },
   { id: 'toc', name: '本板目录', hint: '自动列出这块板子的纸', cat: '记录', kind: 'toc', paper: 'index', pin: 'tape', font: 'sans', edge: 'round', w: 272, h: 300 },
+  { id: 'day', name: '倒计时', hint: '还有几天 / 已经几天', cat: '记录', kind: 'day', paper: 'rose', pin: 'pin', font: 'sans', edge: 'round', w: 236, h: 200, text: '再见到她', mode: 'countdown', annual: false },
+  { id: 'day2', name: '纪念日', hint: '每年自动重算的"第几年"', cat: '记录', kind: 'day', paper: 'lilac', pin: 'tape', font: 'sans', edge: 'round', w: 236, h: 200, text: '在一起', mode: 'since', annual: true },
+  { id: 'gantt', name: '迷你甘特', hint: '几段工期，拖一拖就改', cat: '清单', kind: 'gantt', paper: 'cream', pin: 'tape', font: 'sans', edge: 'round', w: 300, h: 220, text: '这阵子的事', tasks: [{ text: '准备', from: '', to: '' }, { text: '做', from: '', to: '' }, { text: '收尾', from: '', to: '' }] },
 ];
 
 /* 这些值会进入 class 名和 img src，必须白名单化——否则一份被篡改的
@@ -174,6 +178,8 @@ const st = {
   rules: [],       // 自动归类规则：{ id, kw, group }
   timeView: false, // 时间轴视图（只改呈现，不改数据）
   tagFilter: '',   // 搜索时按哪个标签筛
+  tocBack: null,   // 刚从哪张目录卡跳出来——于是要留一条"回去"的路
+  echo: [],        // 回声：和选中的这张"像"的纸
 };
 
 const TRASH_MAX = 30;
@@ -188,6 +194,7 @@ function lightStickers(list) {
   return (list || []).map((s) => {
     const c = { ...s };
     if (Array.isArray(c.items)) c.items = c.items.map((i) => ({ ...i }));
+    if (Array.isArray(c.tasks)) c.tasks = c.tasks.map((t) => ({ ...t }));
     if (Array.isArray(c.stamps)) c.stamps = c.stamps.map((o) => ({ ...o, holes: Array.isArray(o.holes) ? o.holes.slice() : [] }));
     if (c.image) { c.image = ''; c.hasImage = true; }
     return c;
@@ -229,6 +236,23 @@ const logName = (s, fallback = '一张纸') => {
   return one || (s && KIND_NAME[s.kind]) || fallback;
 };
 
+/**
+ * 缩得很远的时候（手机默认就是 30%），纸上那行小字谁也看不清。
+ * 所以远看模式给每张纸显示**真正的内容摘要**，字号按 --z 反算回去，
+ * 让它落回屏幕上永远是 12px 左右——手机上不再是"一片空白色块"。
+ */
+function farLabelHtml(s) {
+  const raw = String(
+    s.text
+    || (s.items && s.items.map((i) => i.text).filter(Boolean).join(' · '))
+    || s.sub || s.title || ''
+  ).replace(/\s+/g, ' ').trim();
+  const body = raw || (KIND_NAME[s.kind] || '');
+  if (!body) return '<span class="stk-far"></span>';
+  const more = raw.length > 46 ? '…' : '';
+  return `<span class="stk-far">${esc(raw.slice(0, 46) + more)}</span>`;
+}
+
 /* 纸张对应的色值，只用于撕碎时飞出来的纸屑 */
 const PAPER_TINT = {
   cream: '#f4efe0', kraft: '#d9c2a0', yellow: '#f6e6a4', rose: '#f3d8d3',
@@ -268,11 +292,31 @@ function doodlePath(pts) {
   return d;
 }
 
+/**
+ * 笔压：点里存了第三个值（0.55–1.45 的粗细系数），
+ * 一笔切成 4 点一段，每段按自己的平均粗细画——像真笔的提按。
+ * 老数据只有 [x,y]，整笔一段，粗细不变。
+ */
+function doodleStrokes(o) {
+  const base = clamp(Number(o.w) || 2, 0.6, 14);
+  const pts = Array.isArray(o.pts) ? o.pts : [];
+  if (pts.length < 2) return [];
+  if (!pts.some((pt) => pt.length > 2)) return [{ d: doodlePath(pts), w: base }];
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i += 4) {
+    const chunk = pts.slice(i, Math.min(pts.length, i + 5));
+    if (chunk.length < 2) break;
+    const avg = chunk.reduce((n, pt) => n + (Number(pt[2]) || 1), 0) / chunk.length;
+    out.push({ d: doodlePath(chunk), w: base * avg });
+  }
+  return out;
+}
+
 function doodleSvg(s, face = 'front') {
   const list = (Array.isArray(s.doodles) ? s.doodles : []).filter((o) => (o.face || 'front') === face);
   if (!list.length || s.doodleHide) return '';
-  const body = list.map((o) => `<path d="${doodlePath(o.pts)}" fill="none" stroke="${inkColor(safePenInk(o.ink))}"
-      stroke-width="${clamp(Number(o.w) || 2, 0.6, 14)}" stroke-linecap="round" stroke-linejoin="round" opacity="${o.faint ? '.42' : '.92'}"></path>`).join('');
+  const body = list.map((o) => doodleStrokes(o).map((g) => `<path d="${g.d}" fill="none" stroke="${inkColor(safePenInk(o.ink))}"
+      stroke-width="${clamp(g.w, 0.6, 14).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" opacity="${o.faint ? '.42' : '.92'}"></path>`).join('')).join('');
   // preserveAspectRatio:none —— 纸被拉大时，笔迹跟着一起拉，不会突然变细
   return `<svg class="stk-doodle" viewBox="0 0 ${Math.max(1, s.w)} ${Math.max(1, s.h)}" preserveAspectRatio="none" aria-hidden="true">${body}</svg>`;
 }
@@ -373,6 +417,22 @@ function shareStickerHtml(s, all = []) {
     body = `<div class="sws">${(s.colors || []).map((c) => `<i style="background:${safeColor(c)}"><b>${esc(safeColor(c).replace('#', ''))}</b></i>`).join('')}</div>`;
   } else if (kind === 'toc') {
     body = `<div class="tocx"><div class="toch">目录</div>${all.filter((o) => o.id !== s.id).slice(0, 12).map((o, i) => `<div class="tocr"><i>${i + 1}</i>${esc(logName(o, '一张纸'))}</div>`).join('')}</div>`;
+  } else if (kind === 'day') {
+    const info = dayInfo(s);
+    const since = s.mode === 'since';
+    body = `<div class="dayx"><div class="dayt">${esc(s.text || '')}</div>
+      <div class="dayn${info && !since && info.diff < 0 ? ' late' : ''}"><b>${info ? info.abs : '—'}</b><em>${info && info.abs === 0 ? '就是今天' : '天'}</em></div>
+      <div class="daysrc">${info ? `${since ? '从' : '距离'} ${dayFmt(info.target)}` : '没挑日子'}</div></div>`;
+  } else if (kind === 'gantt') {
+    const gs = (Array.isArray(s.tasks) ? s.tasks : []).map((t, i) => ganttTaskFix(t, i));
+    const rg = ganttRange(gs.length ? gs : [{ from: todayISO(), to: todayISO() }]);
+    const todayPct = ((new Date().setHours(0, 0, 0, 0) - rg.lo) / rg.span) * 100;
+    body = `<div class="gx"><div class="gxt">${esc(s.text || '工期')}</div>
+      <div class="gxb">${gs.map((t) => {
+        const l = ganttPct(t.from, rg);
+        const w = Math.max(1.6, ganttPct(t.to, rg) - l);
+        return `<div class="gxr"><span>${esc(String(t.text || '一段').slice(0, 6))}</span><em><i style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%"></i></em></div>`;
+      }).join('')}</div><div class="gxn" style="left:${(34 + todayPct * 0.62).toFixed(2)}%"></div></div>`;
   } else {
     body = `<div class="tx">${esc(s.text || '')}</div>${s.sub ? `<div class="src">${esc(s.sub)}</div>` : ''}`;
   }
@@ -382,13 +442,20 @@ function shareStickerHtml(s, all = []) {
   }).join('');
   const frontDoodles = (s.doodles || []).filter((o) => (o.face || 'front') === 'front');
   const doodles = (frontDoodles.length && !s.doodleHide)
-    ? `<svg class="doodle" viewBox="0 0 ${s.w} ${s.h}" preserveAspectRatio="none">${frontDoodles.map((o) => `<path d="${doodlePath(o.pts)}" fill="none" stroke="${inkColor(safePenInk(o.ink))}" stroke-width="${Number(o.w) || 2}" stroke-linecap="round" stroke-linejoin="round" opacity=".9"></path>`).join('')}</svg>`
+    ? `<svg class="doodle" viewBox="0 0 ${s.w} ${s.h}" preserveAspectRatio="none">${frontDoodles.map((o) => doodleStrokes(o).map((g) => `<path d="${g.d}" fill="none" stroke="${inkColor(safePenInk(o.ink))}" stroke-width="${clamp(g.w, 0.6, 14).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" opacity=".9"></path>`).join('')).join('')}</svg>`
     : '';
-  return `<div class="s" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;transform:rotate(${s.rot || 0}deg);background:${tint === 'transparent' ? 'rgba(255,255,255,.34)' : tint};border-radius:${radius};color:${color};font-family:${font};font-size:${fs}px;text-align:${align};box-shadow:${s.shadow === 'flat' ? 'none' : '0 6px 18px -10px rgba(25,23,19,.5)'}">
+  const hay = [
+    s.text, s.sub, s.title,
+    (s.items || []).map((i) => i.text).join(' '),
+    (s.rows || []).map((r) => r.join(' ')).join(' '),
+    (s.stamps || []).map((o) => o.text).join(' '),
+    (s.tags || []).map((t) => `#${t}`).join(' '),
+  ].filter(Boolean).join(' ').toLowerCase();
+  return `<div class="s" id="s-${esc(s.id)}" data-id="${esc(s.id)}" data-t="${esc(hay)}" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;transform:rotate(${s.rot || 0}deg);background:${tint === 'transparent' ? 'rgba(255,255,255,.34)' : tint};border-radius:${radius};color:${color};font-family:${font};font-size:${fs}px;text-align:${align};box-shadow:${s.shadow === 'flat' ? 'none' : '0 6px 18px -10px rgba(25,23,19,.5)'}">
     ${body}${stamps}${doodles}</div>`;
 }
 
-function sharePageHtml(name, stickers, links) {
+export function sharePageHtml(name, stickers, links) {
   const list = (stickers || []).filter((s) => s && !s.archivedAt);
   if (!list.length) return '';
   let x1 = Infinity; let y1 = Infinity; let x2 = -Infinity; let y2 = -Infinity;
@@ -484,18 +551,116 @@ function sharePageHtml(name, stickers, links) {
   .s .tocr i{font-style:normal;opacity:.45;min-width:14px}
   .links{position:absolute;inset:0;overflow:visible}
   footer{margin-top:26px;text-align:center;font-family:"SF Mono",Menlo,monospace;font-size:10px;color:#8b8477;letter-spacing:.06em}
-  @media (max-width:${W + 80}px){.paper{transform:scale(calc((100vw - 40px) / ${W}));transform-origin:top left;height:${H}px}
-    .wrap{max-width:none}.paperwrap{height:${H}px}}
+  .paper{transform-origin:top left}
+  .pwrap{overflow:auto;padding:0 0 10px}
+  .s.dim{opacity:.2;filter:grayscale(.5)}
+  .s.hit{outline:2px solid #a8382a;outline-offset:3px}
+  .sbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:8px;padding:8px 0 12px;flex-wrap:wrap;
+        background:linear-gradient(#eae4d8 74%,rgba(234,228,216,0))}
+  .sq{display:flex;align-items:center;gap:6px;flex:1;min-width:130px;border:1px solid rgba(25,23,19,.18);
+      background:rgba(255,253,248,.94);border-radius:6px;padding:5px 9px;font-size:12px;color:#8b8477}
+  .sq input{border:0;background:none;outline:none;font:inherit;color:#191713;flex:1;min-width:0}
+  .sq b{font-family:"SF Mono",Menlo,monospace;font-size:10px;color:#8b8477;white-space:nowrap}
+  .sbtn{border:1px solid rgba(25,23,19,.18);background:rgba(255,253,248,.94);border-radius:6px;
+        font:inherit;font-size:11.5px;color:#3a352d;padding:5px 10px;cursor:pointer}
+  .sbtn:hover{border-color:rgba(25,23,19,.42)}
+  .sz{display:flex;align-items:center;border:1px solid rgba(25,23,19,.18);background:rgba(255,253,248,.94);border-radius:6px;overflow:hidden}
+  .sz button{border:0;background:none;font:inherit;font-size:12px;padding:5px 8px;cursor:pointer;color:#3a352d}
+  .sz button:hover{background:rgba(25,23,19,.06)}
+  .sz span{font-family:"SF Mono",Menlo,monospace;font-size:10px;color:#8b8477;min-width:34px;text-align:center}
+  .stocp{margin:0 0 14px;border:1px solid rgba(25,23,19,.14);background:rgba(255,253,248,.92);border-radius:8px;padding:10px 12px}
+  .stoch{font-family:"SF Mono",Menlo,monospace;font-size:10px;letter-spacing:.12em;color:#8b8477;margin-bottom:6px}
+  .stocg{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+  .stogr{display:flex;gap:6px;border:0;background:none;font:inherit;font-size:12px;color:#3a352d;
+         text-align:left;cursor:pointer;padding:3px 4px;border-radius:4px;overflow:hidden}
+  .stogr:hover{background:rgba(25,23,19,.06)}
+  .stogr i{font-style:normal;font-family:"SF Mono",monospace;font-size:9.5px;color:#8b8477;min-width:14px}
+  .stogr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dayx .dayt{font-size:.9em;opacity:.8}
+  .dayx .dayn{display:flex;align-items:baseline;gap:4px;margin-top:4px}
+  .dayx .dayn b{font-size:2.6em;font-weight:400;font-family:"Songti SC",Georgia,serif;line-height:1}
+  .dayx .dayn em{font-style:normal;font-size:.8em;opacity:.6}
+  .dayx .dayn.late b{color:#a8382a}
+  .dayx .daysrc{font-family:"SF Mono",monospace;font-size:9.5px;opacity:.55;margin-top:2px}
+  .gx{position:relative}
+  .gx .gxt{font-size:.92em;margin-bottom:6px}
+  .gx .gxb{display:flex;flex-direction:column;gap:6px}
+  .gx .gxr{display:flex;align-items:center;gap:6px}
+  .gx .gxr span{width:34%;font-size:.78em;opacity:.62;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gx .gxr em{position:relative;display:block;flex:1;height:9px;border-radius:3px;background:rgba(25,23,19,.06)}
+  .gx .gxr em i{position:absolute;top:0;height:100%;border-radius:3px;background:rgba(168,56,42,.62)}
+  .gxn{position:absolute;top:16px;bottom:0;width:1px;background:rgba(25,23,19,.28)}
+  @media (max-width:680px){.stocg{grid-template-columns:1fr}.wrap{padding:22px 14px 48px}.sbar{gap:6px}
+    .sq{min-width:100%}.sz{margin-left:auto}}
   @media print{body{background:#fff}.wrap{padding:0}.paper{box-shadow:none;background:#fff}header{border-color:#ddd}}
 </style></head><body><div class="wrap">
 <header><div><div class="eyebrow">INKSiME · 剪贴板</div><h1>${esc(name)}</h1></div>
 <span class="badge">只读</span><span class="n">${list.length} 张 · ${stampTxt}</span></header>
-<div class="paperwrap"><div class="paper">
+<div class="sbar">
+  <label class="sq">⌕<input id="sq" placeholder="找纸上写的字…" spellcheck="false"><b id="sn"></b></label>
+  <button class="sbtn" id="stocb" type="button">目录</button>
+  <div class="sz"><button id="szout" type="button" title="缩小">−</button><span id="dz">100%</span><button id="szin" type="button" title="放大">+</button><button id="szfit" type="button" title="适合窗口">适合</button></div>
+</div>
+<div class="stocp" id="stocp" hidden><div class="stoch">跳到哪一张</div><div class="stocg">${shifted.filter((o) => o.kind !== 'toc').slice(0, 40).map((o, i) => `<button class="stogr" type="button" data-go="s-${esc(o.id)}"><i>${i + 1}</i><span>${esc(logName(o, '一张纸'))}</span></button>`).join('')}</div></div>
+<div class="pwrap" id="pw"><div class="paper" id="pp">
 <svg class="links" width="${W}" height="${H}"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4c463c"></path></marker></defs>${lines}</svg>
 ${shifted.map((s) => shareStickerHtml(s, shifted)).join('')}
 </div></div>
 <footer>由剪贴板生成的只读快照 · 这一页不会随板子改动</footer>
-</div></body></html>`;
+</div>
+<script>
+(function(){
+  var W = ${W}, H = ${H};
+  var pw = document.getElementById('pw');
+  var pp = document.getElementById('pp');
+  var dz = document.getElementById('dz');
+  var z = 1, auto = true;
+  function apply() {
+    pp.style.transform = 'scale(' + z + ')';
+    pw.style.height = Math.round(H * z) + 'px';
+    pp.style.marginLeft = Math.max(0, Math.round((pw.clientWidth - W * z) / 2)) + 'px';
+    dz.textContent = Math.round(z * 100) + '%';
+  }
+  function fit() {
+    auto = true;
+    z = Math.max(0.18, Math.min(1, (pw.clientWidth - 8) / W));
+    apply();
+  }
+  function zoom(k) { auto = false; z = Math.max(0.18, Math.min(2, z * k)); apply(); }
+  document.getElementById('szin').onclick = function(){ zoom(1.16); };
+  document.getElementById('szout').onclick = function(){ zoom(1/1.16); };
+  document.getElementById('szfit').onclick = fit;
+  window.addEventListener('resize', function(){ if (auto) fit(); });
+  fit();
+
+  var q = document.getElementById('sq');
+  var sn = document.getElementById('sn');
+  q.addEventListener('input', function(){
+    var t = q.value.trim().toLowerCase();
+    var n = 0;
+    document.querySelectorAll('.s').forEach(function(el){
+      var hit = !t || (el.dataset.t || '').indexOf(t) >= 0;
+      el.classList.toggle('dim', !!t && !hit);
+      el.classList.toggle('hit', !!t && hit);
+      if (t && hit) n++;
+    });
+    sn.textContent = t ? n + ' 张' : '';
+  });
+
+  var toc = document.getElementById('stocp');
+  document.getElementById('stocb').onclick = function(){ toc.hidden = !toc.hidden; };
+  toc.querySelectorAll('[data-go]').forEach(function(b){
+    b.onclick = function(){
+      var el = document.getElementById(b.dataset.go);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('hit');
+      setTimeout(function(){ el.classList.remove('hit'); }, 1800);
+    };
+  });
+})();
+</script>
+</body></html>`;
 }
 
 
@@ -658,7 +823,8 @@ function tearLine(w, h) {
 
 /* ============================== 显示偏好 ============================== */
 /** 这四样是"看"的偏好，不属于某一块板子，存在 localStorage 里。 */
-const VIEW_OPT = { sem: true, magnet: true, flow: true, fiber: true };
+const VIEW_OPT = { sem: true, magnet: true, flow: true, fiber: true, rings: true, lamp: false, sun: true };
+let SUN_TIMER = 0;
 let viewOptLoaded = false;
 function viewOpt() {
   if (!viewOptLoaded) {
@@ -1471,6 +1637,97 @@ function tocInnerHtml(s) {
     </div>`;
 }
 
+/* ---------------- 纪念日 / 倒计时 ----------------
+   s.date  'YYYY-MM-DD'；s.mode 'countdown' | 'since'；s.annual 是否每年重复。
+   数字不用人算：每次渲染按"今天"重算，开板子就是新的。
+   --------------------------------------------------- */
+function dayInfo(s) {
+  const base = String(s.date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(base)) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const d = new Date(`${base}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  let target = d;
+  if (s.annual) {
+    const y = today.getFullYear();
+    target = new Date(y, d.getMonth(), d.getDate());
+    if (s.mode === 'countdown' && target < today) target = new Date(y + 1, d.getMonth(), d.getDate());
+    if (s.mode !== 'countdown' && target > today) target = new Date(y - 1, d.getMonth(), d.getDate());
+  }
+  const diff = Math.round((target - today) / DUE_DAY);
+  return { diff, abs: Math.abs(diff), target, base };
+}
+
+const dayFmt = (d) => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+
+function dayInnerHtml(s) {
+  const info = dayInfo(s);
+  const since = s.mode === 'since';
+  const n = info ? info.abs : 30;
+  const unit = !info ? '挑个日子' : n === 0 ? (since ? '就是今天' : '就是今天') : '天';
+  const cap = !info ? '' : since ? `从 ${dayFmt(info.target)} 起` : `距离 ${dayFmt(info.target)}`;
+  return `<div class="day-card">
+      <input class="day-title" data-dtitle value="${esc(s.text || '')}" spellcheck="false" placeholder="在等什么">
+      <div class="day-face${info && !since && info.diff < 0 ? ' late' : ''}">
+        <b data-dnum>${info ? n : 30}</b><em>${unit}</em>
+      </div>
+      <div class="day-cap" data-dcap>${esc(cap)}</div>
+      <div class="day-tools">
+        <button type="button" class="day-seg${!since ? ' on' : ''}" data-dmode="countdown">倒数</button>
+        <button type="button" class="day-seg${since ? ' on' : ''}" data-dmode="since">正数</button>
+        <label class="day-ann"><input type="checkbox" data-dannual ${s.annual ? 'checked' : ''}><span>每年</span></label>
+        <input class="day-date" type="date" data-ddate value="${esc(String(s.date || '').slice(0, 10))}">
+      </div>
+    </div>`;
+}
+
+/* ---------------- 迷你甘特 ----------------
+   s.tasks = [{ id, text, from, to }]，日期都是 'YYYY-MM-DD'。
+   条可以横向拖（整体挪），拖右端（改结束）；双击一条改文字和日期。
+   ---------------------------------------- */
+const ganttISO = (t) => isoOf(t);
+function ganttTaskFix(t, i) {
+  const from = /^\d{4}-\d{2}-\d{2}$/.test(String(t.from || '')) ? String(t.from) : ganttISO(Date.now() + i * DUE_DAY);
+  const to = /^\d{4}-\d{2}-\d{2}$/.test(String(t.to || '')) ? String(t.to) : ganttISO(Date.now() + (i + 3) * DUE_DAY);
+  return { id: t.id || uid(), text: t.text || '', from, to: to < from ? from : to };
+}
+function ganttRange(tasks) {
+  const times = [];
+  tasks.forEach((t) => {
+    times.push(new Date(t.from + 'T00:00:00').getTime(), new Date(t.to + 'T00:00:00').getTime());
+  });
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  times.push(today.getTime());
+  const lo = Math.min(...times) - DUE_DAY * 2;
+  const hi = Math.max(...times) + DUE_DAY * 2;
+  return { lo, hi, span: Math.max(1, hi - lo) };
+}
+const ganttPct = (iso, rg) => {
+  const t = new Date(iso + 'T00:00:00').getTime();
+  return ((t - rg.lo) / rg.span) * 100;
+};
+function ganttInnerHtml(s) {
+  const tasks = (Array.isArray(s.tasks) ? s.tasks : []).map((t, i) => ganttTaskFix(t, i));
+  const rg = ganttRange(tasks.length ? tasks : [{ from: ganttISO(Date.now()), to: ganttISO(Date.now()) }]);
+  const todayPct = ((new Date().setHours(0, 0, 0, 0) - rg.lo) / rg.span) * 100;
+  return `<div class="gantt-card">
+      <input class="gantt-title" data-gtitle value="${esc(s.text || '')}" spellcheck="false" placeholder="排一段日子">
+      <div class="gantt-body">
+        ${tasks.map((t) => {
+          const l = ganttPct(t.from, rg);
+          const w = Math.max(1.6, ganttPct(t.to, rg) - l);
+          return `<div class="g-row" data-gr="${t.id}">
+            <span class="g-lab">${esc(t.text || '一段')}</span>
+            <span class="g-track"><i class="g-bar" data-gbar="${t.id}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%" title="${t.from} → ${t.to}"><b class="g-grip"></b></i></span>
+          </div>`;
+        }).join('')}
+        <span class="g-today" style="left:${todayPct.toFixed(2)}%" title="今天"></span>
+      </div>
+      <button type="button" class="g-add" data-gadd>＋ 一段</button>
+    </div>`;
+}
+
 /* ---------------- 标签 ---------------- */
 const safeTag = (v) => String(v || '').replace(/^#+/, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 const tagsOf = (s) => (Array.isArray(s.tags) ? s.tags.filter(Boolean) : []);
@@ -1480,6 +1737,143 @@ function tagsHtml(s) {
   const show = tags.slice(0, 3);
   return `<span class="stk-tags">${show.map((t) => `<i>#${esc(t)}</i>`).join('')}${tags.length > 3 ? `<b>+${tags.length - 3}</b>` : ''}</span>`;
 }
+
+/* ==========================================================================
+   纸上的三种"脾气"：时间锁 / 遗忘曲线 / 年龄；外加"镇纸"的重量。
+   —— 都是挂在纸身上的字段，不要新种类，所以拖动、翻面、撤销全都自动跟着走。
+   ========================================================================== */
+const LOCK_PRESETS = [
+  { h: 6, t: '6 小时', d: '一时冲动，睡一觉再说' },
+  { h: 24, t: '1 天', d: '明天再看还这么想吗' },
+  { h: 72, t: '3 天', d: '放三天，还想改就改' },
+];
+const lockLeft = (s) => Math.max(0, (Number(s.lockUntil) || 0) - Date.now());
+const isTimeLocked = (s) => lockLeft(s) > 0;
+function lockLabel(s) {
+  const left = lockLeft(s);
+  if (!left) return '';
+  const d = new Date(s.lockUntil);
+  const hh = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const mmdd = `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')}`;
+  if (left > 25 * 3600e3) return `锁到 ${mmdd}`;
+  if (left > 3600e3) return `还剩 ${Math.round(left / 3600e3)} 小时`;
+  return `还剩 ${Math.max(1, Math.round(left / 60e3))} 分钟`;
+}
+
+/* 遗忘曲线：1 → 2 → 4 → 7 → 15 → 30 天 */
+const REVIEW_STEPS = [1, 2, 4, 7, 15, 30];
+const reviewDue = (s) => !!(s.review && s.review.on) && (!s.review.next || String(s.review.next) <= todayISO());
+const reviewNextLabel = (s) => {
+  if (!s.review || !s.review.on) return '';
+  if (reviewDue(s)) return '该复习了';
+  return `下次 ${String(s.review.next).slice(5).replace('-', '.')}`;
+};
+
+/* 年轮：越久没动，纸越旧 */
+function ageOf(s) {
+  const days = (Date.now() - (s.updatedAt || s.createdAt || Date.now())) / 86400000;
+  return days > 180 ? 3 : days > 60 ? 2 : days > 21 ? 1 : 0;
+}
+
+/* 磨损：这一条不看时间，只看**你怎么用它**——
+   拖了 30 次边角发毛，60 次（或翻 20 次）出细褶，100 次以上整张都旧了。
+   年轮是"放旧了"，磨损是"摸旧了"。 */
+function wearOf(s) {
+  const w = (s && s.wear) || {};
+  const score = (Number(w.drag) || 0) / 30 + (Number(w.flip) || 0) / 10;
+  return score >= 3 ? 3 : score >= 2 ? 2 : score >= 1 ? 1 : 0;
+}
+const wearCount = (s, k) => Number(((s && s.wear) || {})[k]) || 0;
+/** 磨损等级落到纸上：0 新 → 1 起毛 → 2 细褶 → 3 旧透了 */
+function paintWear(el, s) {
+  if (!el) return;
+  const lv = wearOf(s);
+  [1, 2, 3].forEach((n) => el.classList.toggle(`wear-${n}`, lv === n));
+}
+function bumpWear(s, kind) {
+  if (!s || s.locked) return;
+  if (!s.wear) s.wear = { drag: 0, flip: 0 };
+  s.wear[kind] = (Number(s.wear[kind]) || 0) + 1;
+}
+/* 纸被"用"了多少次，说人话 */
+function wearLabel(s) {
+  const n = wearCount(s, 'drag') + wearCount(s, 'flip');
+  if (!n) return '还没怎么动过';
+  const lv = wearOf(s);
+  const word = lv >= 3 ? '已经很旧了' : lv === 2 ? '有细褶了' : lv === 1 ? '边角起毛了' : '还新';
+  return `拖过 ${wearCount(s, 'drag')} 次、翻过 ${wearCount(s, 'flip')} 次 · ${word}`;
+}
+
+/* 背面透印：正面那点字会从纸背透过来（镜像、极淡），
+   翻面才像"同一张纸的另一面"，而不是换了一张内容。 */
+function ghostText(s) {
+  const raw = [
+    s.text,
+    (s.items || []).map((i) => i.text).filter(Boolean).join(' '),
+    s.sub, s.title,
+    (s.rows || []).map((r) => r.join(' ')).join(' '),
+  ].filter(Boolean).join(' ');
+  return String(raw).replace(/\s+/g, ' ').trim().slice(0, 240);
+}
+const ghostHtml = (s) => `<span class="stk-ghost" aria-hidden="true">${esc(ghostText(s))}</span>`;
+
+/* 钉眼：拆开订书钉以后留在纸上的小孔（局部坐标，跟着纸一起走） */
+const holesHtml = (s) => (s.holes || [])
+  .map((h) => `<span class="stk-hole" style="left:${Math.round(h.x)}px;top:${Math.round(h.y)}px"></span>`)
+  .join('');
+
+/* 折角暗记：折起来的那一角，点开才看得见下面写了什么 */
+function flapHtml(s) {
+  const t = String((s.flap && s.flap.t) || '');
+  if (!t) return '';
+  return `<button type="button" class="stk-flap" data-flap title="折角里藏了一句 · 点开看">
+      <span class="fl-tip"></span>
+    </button>
+    <button type="button" class="stk-flap-note" data-flap-note title="点一下折回去">${esc(t)}</button>`;
+}
+
+/* 回声：本地找"我好像写过这个"，纯词频，不联网 */
+const ECHO_STOP = new Set('的 了 在 是 我 有 和 就 不 人 都 一 一个 上 也 很 到 说 要 去 你 会 着 没有 看 好 自己 这 那 里 与 及 等 把 被 而 又 并 或 但 如果 因为 所以'.split(' '));
+function tokensOf(s) {
+  const text = [s.text, s.sub, s.title,
+    (s.items || []).map((i) => i.text).join(' '),
+    (s.rows || []).map((r) => r.join(' ')).join(' '),
+    (s.tags || []).join(' '),
+  ].filter(Boolean).join(' ').toLowerCase();
+  const out = new Set();
+  (text.match(/[a-z][a-z0-9_-]{2,}/g) || []).forEach((w) => out.add(w));
+  text.replace(/[^\u4e00-\u9fa5]+/g, '|').split('|').forEach((seg) => {
+    for (let i = 0; i < seg.length - 1; i++) {
+      const b = seg.slice(i, i + 2);
+      if (!ECHO_STOP.has(b)) out.add(b);
+    }
+  });
+  return out;
+}
+function echoOf(s, all) {
+  const A = tokensOf(s);
+  if (A.size < 2) return [];
+  const out = [];
+  all.forEach((o) => {
+    if (!o || o.id === s.id || isArchived(o)) return;
+    const B = tokensOf(o);
+    if (!B.size) return;
+    const shared = [];
+    B.forEach((t) => { if (A.has(t)) shared.push(t); });
+    const score = shared.length / Math.max(1, Math.min(A.size, B.size));
+    if (shared.length >= 2 && score >= 0.16) out.push({ s: o, score, shared });
+  });
+  return out.sort((a, b) => b.score - a.score).slice(0, 5);
+}
+
+/* 论证地图：连线带语义 */
+const LINK_TONES = [
+  { id: 'support', label: '支持', c: '#3f6b4a' },
+  { id: 'rebut', label: '反驳', c: '#a8382a' },
+  { id: 'extend', label: '延伸', c: '#2f4f86' },
+  { id: 'example', label: '例证', c: '#8a5a2b' },
+];
+const toneOf = (l) => LINK_TONES.find((t) => t.id === (l && l.tone)) || null;
 
 function stickerClasses(s) {
   return [
@@ -1496,6 +1890,9 @@ function stickerClasses(s) {
     `al-${safeAlign(s.align)}`,
     s.ink && s.ink !== 'auto' ? `ink-${s.ink}` : '',
     s.fold ? 'folded' : '',
+    s.flap && s.flap.t ? 'has-flap' : '',
+    s.staple ? 'stapled' : '',
+    wearOf(s) ? `wear-${wearOf(s)}` : '',
     s.flip ? 'flipped' : '',
     s.kind ? `is-${s.kind}` : '',
     s.archivedAt ? 'archived' : '',
@@ -1503,6 +1900,11 @@ function stickerClasses(s) {
     st.multi.has(s.id) && st.sel !== s.id ? ' msel' : '',
     st.editing === s.id ? ' editing' : '',
     s.locked ? ' locked' : '',
+    s.heavy ? ' heavy' : '',
+    isTimeLocked(s) ? ' timelock' : '',
+    s.review && s.review.on ? ' hasRev' : '',
+    reviewDue(s) ? ' rev-due' : '',
+    (viewOpt().rings ? ` age-${ageOf(s)}` : ''),
     st.fresh === s.id ? ' fresh' : '',
   ].filter(Boolean).join(' ');
 }
@@ -1522,6 +1924,8 @@ function stickerHtml(s) {
                       : kind === 'progress' ? progressInnerHtml(s)
                         : kind === 'swatch' ? swatchInnerHtml(s)
                           : kind === 'toc' ? tocInnerHtml(s)
+                            : kind === 'day' ? dayInnerHtml(s)
+                              : kind === 'gantt' ? ganttInnerHtml(s)
                             : `<textarea class="stk-text" spellcheck="false" placeholder="写点什么">${esc(s.text || '')}</textarea>`;
   const torn = s.edge === 'torn' ? `--torn:${tornPolygon(s.w, s.h, s.id)};` : '';
   return `<div class="${stickerClasses(s)}"
@@ -1531,18 +1935,24 @@ function stickerHtml(s) {
         <div class="stk-face stk-front">
           <span class="stk-pin"></span>
           <span class="stk-fiber"></span>
+          <span class="stk-sheen"></span>
           ${s.locked ? `<span class="stk-lock" title="位置已锁定">${icon('lock', 11)}</span>` : ''}
+          ${isTimeLocked(s) ? `<span class="stk-chain" data-chain title="时间锁：到期前改不了">
+            ${icon('lock', 9)}<b data-chain-l>${esc(lockLabel(s))}</b></span>` : ''}
+          ${s.review && s.review.on ? `<button type="button" class="stk-rev${reviewDue(s) ? ' due' : ''}" data-rev
+            title="${esc(reviewNextLabel(s))} · 点一下算复习过"><i></i><b data-rev-n>${Number(s.review.count) || 0}</b></button>` : ''}
           ${inner}
           ${kind === 'ref' ? refFootHtml(s) : ''}
           ${tagsHtml(s)}
           ${doodleSvg(s)}
           ${stampOverlayHtml(s)}
           ${dueChipHtml(s)}
-          ${s.fold ? '<span class="stk-fold"></span>' : ''}
+          ${holesHtml(s)}
+          ${s.flap && s.flap.t ? flapHtml(s) : s.fold ? '<span class="stk-fold"></span>' : ''}
         </div>
-        <div class="stk-face stk-back" aria-hidden="${s.flip ? 'false' : 'true'}">${backFaceHtml(s)}<span class="stk-fiber"></span>${doodleSvg(s, 'back')}</div>
+        <div class="stk-face stk-back" aria-hidden="${s.flip ? 'false' : 'true'}">${ghostHtml(s)}${backFaceHtml(s)}<span class="stk-fiber"></span>${doodleSvg(s, 'back')}</div>
       </div>
-      <span class="stk-far">${esc(logName(s, ''))}</span>
+      ${farLabelHtml(s)}
       <span class="stk-h rotate" data-h="rotate" title="旋转"></span>
       <span class="stk-h resize" data-h="resize" title="缩放"></span>
     </div>`;
@@ -1652,6 +2062,8 @@ export function renderBoard(ctx) {
     st.rules = [];
     st.timeView = false;
     st.tagFilter = '';
+    st.tocBack = null;
+    st.echo = [];
     loadBoard(id).then(async (entry) => {
       st.stickers = entry.stickers;
       st.links = entry.links || [];
@@ -1752,13 +2164,15 @@ export function renderBoard(ctx) {
       <div class="board-hint" id="bHint" hidden></div>
       <div class="due-strip" id="bDueStrip" hidden></div>
       <div class="b-trays" id="bTrays"></div>
+      <div class="toc-back" id="bTocBack" hidden></div>
       <div class="board-main">
       <div class="board-view" id="bv">
         <div class="board-surface" id="bs" style="width:${Math.round(world.w * z)}px;height:${Math.round(world.h * z)}px">
-          <div class="board-stage" id="bst" style="width:${world.w}px;height:${world.h}px;transform:scale(${z})">
+          <div class="board-stage" id="bst" style="width:${world.w}px;height:${world.h}px;transform:scale(${z});--z:${z}">
             <div class="bgroups" id="bGroups"></div>
             <div class="binbox" id="bInbox" hidden></div>
             <svg class="board-order" id="bo" width="${world.w}" height="${world.h}"></svg>
+            <svg class="board-echo" id="bEchoLn" width="${world.w}" height="${world.h}"></svg>
             <svg class="board-links hit" id="blHit" width="${world.w}" height="${world.h}"></svg>
             ${st.stickers.map(stickerHtml).join('')}
             <svg class="board-links" id="bl" width="${world.w}" height="${world.h}">
@@ -1770,10 +2184,12 @@ export function renderBoard(ctx) {
             </svg>
             <div class="bguides" id="bGuides"></div>
             <div class="btime" id="bTime" hidden></div>
+            <div class="bstaples" id="bSt"></div>
             <div class="bord-badges" id="boBadges"></div>
           </div>
         </div>
       </div>
+      <div class="lamp" id="bLamp" hidden aria-hidden="true"><i class="lamp-glow"></i></div>
       <aside class="ribbon${(typeof ribOpen === 'function' && !ribOpen()) ? ' closed' : ''}" id="bRibbon" aria-label="工具栏">
         <button type="button" class="rib-handle" id="bRibToggle" title="收起 / 展开工具栏" aria-expanded="true">
           <span class="rib-chev">${icon('chevR', 12)}</span>
@@ -1803,6 +2219,8 @@ export function renderBoard(ctx) {
             <h4><i>结构</i></h4>
             <div class="rib-grid">
               ${ribBtn('bOrder', 'order', '顺序', '给纸编号，导出按这个先后')}
+              <button type="button" class="rib-btn" id="bToc" title="飞到目录卡（没有就建一张）" aria-pressed="false">
+                <span class="rb-ico">${icon('notes', 17)}</span><b>目录</b><i class="rib-n" hidden>0</i></button>
               ${ribBtn('bInboxR', 'inbox', '收件', '新贴的纸先落进去，拖出来算归位')}
               ${ribBtn('bArchive', 'archive', '归档', '从板上挪开，还能放回来')}
               <button type="button" class="rib-btn" id="bDue" title="到日子的纸会泛红">
@@ -1820,6 +2238,8 @@ export function renderBoard(ctx) {
               ${ribBtn('bHistory', 'clock', '记录', '每一步都能回到之前')}
               ${ribBtn('bReplay', 'play', '回放', '把这段时间线放一遍')}
               ${ribBtn('bTimeline', 'clock', '时间轴', '按创建时间排成一条河')}
+              ${ribBtn('bEcho', 'spark', '回声', '和这张纸写得像的几张')}
+              ${ribBtn('bRel', 'ref', '关联', '和这张纸相连的都在这里')}
               ${ribBtn('bViewOpt', 'cursor', '显示', '语义缩放 / 磁吸 / 流光 / 纸纹')}
             </div>
           </section>
@@ -1900,7 +2320,10 @@ function fitZoom() {
     my = Math.max(my, s.y + s.h);
   }
   if (!mx || !my) return 0.85;
-  return clamp(Math.min(vw / (mx + 140), vh / (my + 140)), 0.3, 1);
+  // 手机上如果"全都塞进一屏"，字会小到看不清（上一版就是这么变成一片空白色块的）。
+  // 所以在窄屏上宁可只显示一部分，也要保证一进来能看清纸上写的字。
+  const floor = narrow ? 0.52 : 0.3;
+  return clamp(Math.min(vw / (mx + 140), vh / (my + 140)), floor, 1);
 }
 
 function bindCanvas(root, ctx) {
@@ -1922,6 +2345,7 @@ function bindCanvas(root, ctx) {
   const els = new Map();
   stage.querySelectorAll('[data-stk]').forEach((el) => els.set(el.dataset.stk, el));
   const byId = (id) => st.stickers.find((s) => s.id === id);
+  const stEl = root.querySelector('#bSt');
 
   const bin = root.querySelector('#bBin');
   const binN = root.querySelector('#bBinN');
@@ -2054,6 +2478,7 @@ function bindCanvas(root, ctx) {
   const svgHit = root.querySelector('#blHit');
   const hint = root.querySelector('#bHint');
   let linkFrom = null;
+  let stapleFrom = null;
   let rafId = 0;
 
   const centre = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
@@ -2083,7 +2508,8 @@ function bindCanvas(root, ctx) {
       const ids = targetsOf(l).filter((id) => id !== l.from && byId(id) && !hiddenIds.has(id) && !isArchived(byId(id)));
       if (!ids.length) continue;
       const style = safeLinkStyle(l.style);
-      const cls = `ln st-${style}${l.id === st.newLink ? ' in' : ''}`;
+      const tone = toneOf(l);
+      const cls = `ln st-${style}${tone ? ` tone-${tone.id}` : ''}${l.id === st.newLink ? ' in' : ''}`;
       const ca = centre(a);
       const ts = ids.map((id) => byId(id));
       // 两条线正反叠在一起时会重叠，用 id 决定弯向哪边
@@ -2211,8 +2637,9 @@ function bindCanvas(root, ctx) {
   };
 
   const scheduleDraw = () => {
+    paintEcho();
     if (rafId) return;
-    rafId = requestAnimationFrame(() => { rafId = 0; drawLinks(); });
+    rafId = requestAnimationFrame(() => { rafId = 0; drawLinks(); paintStaples(); });
   };
 
   const setLinkMode = (id) => {
@@ -2223,12 +2650,136 @@ function bindCanvas(root, ctx) {
     bw.classList.toggle('linking', !!id);
   };
 
+  /* ---------- 订书钉 ----------
+     钉住的两张纸：拖一张另一张跟着走、翻一面另一面跟着翻，但内容各写各的。
+     钉子本身每次按"两张纸最近的边"重算位置，所以缩放、拖动、换视角都对得上。 */
+  const staplePartner = (s) => (s && s.staple ? byId(s.staple) : null);
+  const staplePairs = () => st.stickers.filter((s) => s.staple && s.id < s.staple && !isArchived(s));
+
+  /** 从矩形 r 的中心朝 (x,y) 走，撞到的那条边上的点 */
+  function edgeToward(r, x, y) {
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    const dx = x - cx;
+    const dy = y - cy;
+    if (!dx && !dy) return { x: cx, y: r.y + r.h };
+    const tx = dx ? (r.w / 2) / Math.abs(dx) : Infinity;
+    const ty = dy ? (r.h / 2) / Math.abs(dy) : Infinity;
+    if (tx <= ty) return { x: dx > 0 ? r.x + r.w : r.x, y: clamp(cy + dy * tx, r.y, r.y + r.h) };
+    return { x: clamp(cx + dx * ty, r.x, r.x + r.w), y: dy > 0 ? r.y + r.h : r.y };
+  }
+
+  function stapleGeom(a, b) {
+    const ac = { x: a.x + a.w / 2, y: a.y + a.h / 2 };
+    const bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+    const p1 = edgeToward(a, bc.x, bc.y);
+    const p2 = edgeToward(b, ac.x, ac.y);
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    return {
+      p1, p2,
+      mid: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 },
+      wire: Math.hypot(dx, dy),
+      ang: Math.atan2(dy, dx) * 180 / Math.PI,
+    };
+  }
+
+  function paintStaples() {
+    if (!stEl) return;
+    const parts = [];
+    staplePairs().forEach((a) => {
+      const b = staplePartner(a);
+      if (!b || isArchived(b)) return;
+      const g = stapleGeom(a, b);
+      if (!g) return;
+      if (g.wire > 26) {
+        parts.push(`<i class="stp-wire" style="left:${g.p1.x.toFixed(1)}px;top:${g.p1.y.toFixed(1)}px;width:${g.wire.toFixed(1)}px;transform:rotate(${g.ang.toFixed(1)}deg);transform-origin:0 50%"></i>`);
+      }
+      parts.push(`<button type="button" class="stp" data-stp="${esc(a.id)}" title="钉在一起 · 点一下拆开"
+        style="left:${g.mid.x.toFixed(1)}px;top:${g.mid.y.toFixed(1)}px;transform:rotate(${(g.ang + 90).toFixed(1)}deg)"></button>`);
+    });
+    stEl.innerHTML = parts.join('');
+    stEl.querySelectorAll('[data-stp]').forEach((el) => {
+      el.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        unstable(byId(el.dataset.stp));
+      };
+    });
+  }
+
+  function stapleTo(a, b) {
+    if (!a || !b || a.id === b.id) return;
+    if (a.staple || b.staple) {
+      toast('一张纸一次只能钉住另一张，先把它拆开', 'err');
+      return;
+    }
+    pushUndo('钉在一起');
+    a.staple = b.id;
+    b.staple = a.id;
+    a.updatedAt = b.updatedAt = Date.now();
+    els.get(a.id)?.classList.add('stapled');
+    els.get(b.id)?.classList.add('stapled');
+    paintStaples();
+    persist();
+    SND.tick();
+    toast('钉住了 · 拖一张，另一张跟着走；点钉子能拆开', 'ok', 3200);
+  }
+
+  /** 拽开：钉子弹出的那一下，两张纸各自留下两个钉眼 */
+  function unstable(s, { silent = false } = {}) {
+    const b = staplePartner(s);
+    if (!b) {           // 对面那张已经被撕掉了：把残留的钉子记号清掉
+      if (s && s.staple) { delete s.staple; els.get(s.id)?.classList.remove('stapled'); persist(); }
+      return;
+    }
+    pushUndo('拆开订书钉');
+    const g = stapleGeom(s, b);
+    const pt = g ? g.mid : { x: s.x + s.w / 2, y: s.y + s.h / 2 };
+    [s, b].forEach((x) => {
+      x.holes = [...(x.holes || []), {
+        x: Math.round(clamp(pt.x - x.x, 5, x.w - 5)),
+        y: Math.round(clamp(pt.y - x.y, 5, x.h - 5)),
+      }].slice(-6);
+      delete x.staple;
+      x.updatedAt = Date.now();
+      const el = els.get(x.id);
+      if (!el) return;
+      el.classList.remove('stapled');
+      el.querySelectorAll('.stk-hole').forEach((h) => h.remove());
+      el.querySelector('.stk-front')?.insertAdjacentHTML('beforeend', holesHtml(x));
+    });
+    paintStaples();
+    persist();
+    if (!silent) SND.tick();
+    toast('拆开了 · 钉眼留在纸上');
+  }
+
+  function setStapleMode(id) {
+    stapleFrom = id;
+    if (hint) {
+      hint.hidden = !id;
+      hint.textContent = id ? '点另一张纸，把它俩钉在一起 · Esc 取消' : '';
+    }
+    bw.classList.toggle('bw-stapling', !!id);
+    if (id) SND.tap(0.02);
+  }
+
   /* ==================== 撤销 / 重做 ====================
      快照只复制结构，图片字符串按引用共享——一块塞满照片的板子也不会每步都复制几 MB。
      ==================================================== */
-  const copyItems = (arr) => arr.map((s) => (Array.isArray(s.items)
-    ? { ...s, items: s.items.map((i) => ({ ...i })) }
-    : { ...s }));
+  const cloneSticker = (s) => {
+    const c = { ...s };
+    if (Array.isArray(c.items)) c.items = c.items.map((i) => ({ ...i }));
+    if (Array.isArray(c.tasks)) c.tasks = c.tasks.map((t) => ({ ...t }));
+    if (Array.isArray(c.stamps)) c.stamps = c.stamps.map((o) => ({ ...o, holes: Array.isArray(o.holes) ? o.holes.slice() : [] }));
+    if (Array.isArray(c.doodles)) c.doodles = c.doodles.map((o) => ({ ...o, pts: (o.pts || []).map((pt) => pt.slice()) }));
+    if (Array.isArray(c.rows)) c.rows = c.rows.map((r) => r.slice());
+    if (Array.isArray(c.colors)) c.colors = c.colors.slice();
+    if (Array.isArray(c.tags)) c.tags = c.tags.slice();
+    return c;
+  };
+  const copyItems = (arr) => arr.map(cloneSticker);
 
   const snapshotNow = () => ({
     stickers: copyItems(st.stickers),
@@ -2837,6 +3388,22 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
           },
         },
         {
+          head: '这条线表示',
+        },
+        {
+          chips: {
+            value: l.tone || '',
+            options: [{ id: '', label: '只是连着' }, ...LINK_TONES.map((t) => ({ id: t.id, label: t.label }))],
+            onPick: (id) => {
+              pushUndo('换连线语气');
+              if (id) l.tone = id; else delete l.tone;
+              drawLinks();
+              persist();
+              SND.tick();
+            },
+          },
+        },
+        {
           label: '掉转方向',
           icon: 'flip',
           disabled: multi,
@@ -3026,6 +3593,79 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   };
 
   /* ==================== 导出 Markdown ==================== */
+  /* ---------- 加密分享链接 ----------
+     链接里是密文，口令另外给。图片不进链接（会把链接撑到没法贴），
+     所以导出前把 image 换成一句占位，收的人看到的是"（图片）"。
+     ------------------------------------ */
+  const copyText = async (text, okMsg) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(okMsg || '已复制');
+      return true;
+    } catch (e) {
+      toast('浏览器不允许写剪贴板，手动选中复制吧', 'err');
+      return false;
+    }
+  };
+
+  const exportShareLink = async () => {
+    const list = st.stickers.filter((s) => !isArchived(s));
+    if (!list.length) { toast('这块板子还是空的'); return; }
+    toast('正在打包…', 'ok', 1400);
+    let pack;
+    try {
+      pack = await packShare({
+        name: boardById(st.boardId)?.name || '剪贴板',
+        stickers: list,
+        links: st.links,
+      });
+    } catch (e) {
+      toast('打包失败：' + (e.message || '未知错误'), 'err');
+      return;
+    }
+    const base = location.href.split('#')[0];
+    const url = `${base}#look=${pack.token}`;
+    const kb = (n) => `${(n / 1024).toFixed(n > 10240 ? 0 : 1)} KB`;
+    openSheet({
+      title: '加密分享链接',
+      sub: '链接和口令分开发，别人拿到链接也打不开',
+      narrow: true,
+      body: `<p class="hist-cap">这一页会用 AES-GCM 加密后塞进链接的 <span class="mono">#</span> 后面，
+          不经过任何服务器。${pack.size > 9000 ? '链接有点长（' + kb(pack.size) + '），个别聊天软件可能会截断，建议用邮件或记事本转。' : ''}</p>
+        <div class="lk-pw" id="lkPw">${esc(pack.password)}</div>
+        <div class="lk-row"><input class="input" id="lkUrl" readonly value="${esc(url)}">
+          <button type="button" class="btn sm" id="lkCopy">复制链接</button></div>
+        <div class="lk-row"><button type="button" class="btn ghost sm" id="lkCopyPw" style="margin-left:auto">复制口令</button></div>
+        <p class="lk-tip"><b>口令不放进链接</b>——链接走群聊，口令走另一条路，两个凑齐才能看。
+          链接 ${kb(pack.size)}（原始 ${kb(pack.raw)}）${list.some((o) => o.image) ? '；图片没有进链接，只留了位置' : ''}。
+          对方打开后是只读的，改动不会回到你这边。</p>`,
+      onMount(sheet) {
+        sheet.querySelector('#lkCopy').onclick = () => {
+          const el = sheet.querySelector('#lkUrl');
+          el.removeAttribute('readonly');
+          el.select();
+          copyText(el.value, '链接已复制');
+        };
+        sheet.querySelector('#lkCopyPw').onclick = () => copyText(pack.password, '口令已复制');
+      },
+    });
+    SND.linkTick();
+  };
+
+  /** 「分享」按钮先问一句：要文件，还是要链接 */
+  const openShareMenu = (anchorEl) => {
+    const p = openPop(anchorEl, `<div class="po-h">分享这块板子</div>
+      <button type="button" class="share-opt" data-sh="file">
+        ${icon('download', 15)}<span><b>导出 HTML 文件</b><em>一个自包含的网页，双击就能看，带目录 / 搜索 / 缩放</em></span>
+      </button>
+      <button type="button" class="share-opt" data-sh="link">
+        ${icon('share', 15)}<span><b>生成加密链接</b><em>密文放进链接，口令另给；不用服务器</em></span>
+      </button>
+      <p class="po-tip">文件适合存档和打印；链接适合发给人，但不要把口令和链接放在同一条消息里。</p>`, 'pen-pop share-pop');
+    p.querySelector('[data-sh="file"]').onclick = () => { closePop(); exportSharePage().catch(() => {}); };
+    p.querySelector('[data-sh="link"]').onclick = () => { closePop(); exportShareLink().catch(() => {}); };
+  };
+
   const exportMarkdown = () => {
     if (!st.stickers.length) { toast('这块板子还是空的'); return; }
     const byPos = [...st.stickers].filter((s) => !isArchived(s))
@@ -3067,6 +3707,17 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         out.push(`色板：${(s.colors || []).map((c) => `\`${c}\``).join(' · ')}`);
       } else if (s.kind === 'toc') {
         out.push('（本板目录卡，导出时略过）');
+      } else if (s.kind === 'day') {
+        const info = dayInfo(s);
+        const since = s.mode === 'since';
+        out.push(since
+          ? `**${info ? `第 ${info.abs} 天` : '（没挑日子）'}** · ${s.text || ''}${info ? `（从 ${dayFmt(info.target)} 起）` : ''}`
+          : `**还有 ${info ? info.abs : '?'} 天** · ${s.text || ''}${info ? `（${dayFmt(info.target)}）` : ''}`);
+      } else if (s.kind === 'gantt') {
+        out.push(`## ${s.text || '工期'}`);
+        (Array.isArray(s.tasks) ? s.tasks : []).forEach((t) => {
+          out.push(`- ${t.from || '?'} → ${t.to || '?'} · ${t.text || '一段'}`);
+        });
       } else {
         out.push(String(s.text || '').trim() || '（空白）');
       }
@@ -3143,10 +3794,10 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     st.pendingLabel = '';
     const now = Date.now();
     const last = st.log[st.log.length - 1];
-    // 只有"同一个标签"或"同一张纸在连续打字"才合并，别把盖章、挪动、擦除糊成一步
-    const sameEdit = d.edit.length === 1 && Array.isArray(last && last.editIds)
-      && last.editIds.length === 1 && last.editIds[0] === d.edit[0];
-    if (last && now - last.at < 3000 && (last.label === label || sameEdit)) {
+    // 只有**同一类改动**才合并（连续打字 → 同一个"改了「…」"标签）。
+    // 盖章、翻面、擦除哪怕落在同一张纸上、前后不到 3 秒，也各算一步——
+    // 否则"翻面"会被吞进上一条"盖章"里，历史看着像少了一步。
+    if (last && now - last.at < 3000 && last.label === label) {
       last.at = now;
       last.diff = describeDiff(last.before.stickers, cur);
       last.editIds = d.edit;
@@ -3974,17 +4625,21 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   const syncBack = (el, s) => {
     const back = el.querySelector('.stk-back');
     if (back) back.setAttribute('aria-hidden', s.flip ? 'false' : 'true');
+    const ghost = el.querySelector('.stk-ghost');
+    if (ghost) ghost.textContent = ghostText(s);
     const note = el.querySelector('.stk-note');
     if (note && note.value !== (s.note || '')) note.value = s.note || '';
     const n = el.querySelector('[data-note-n]');
     if (n) n.textContent = String((s.note || '').length);
   };
 
-  const flipSticker = (s, { silent = false } = {}) => {
+  const flipSticker = (s, { silent = false, together = true, noUndo = false } = {}) => {
     const el = els.get(s.id);
     if (!el) return;
-    pushUndo(s.flip ? '翻回正面' : '翻到背面');
+    if (!noUndo) pushUndo(s.flip ? '翻回正面' : '翻到背面');
     s.flip = !s.flip;
+    bumpWear(s, 'flip');
+    paintWear(el, s);
     el.classList.remove('flipping');
     void el.offsetWidth;          // 让动画能重播
     el.classList.toggle('flipped', !!s.flip);
@@ -4004,6 +4659,11 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     syncBack(el, s);
     if (!silent) SND.pageTurn();
     persist();
+    // 钉在一起的另一张跟着翻（只算一次撤销）
+    if (together) {
+      const p = staplePartner(s);
+      if (p && !isArchived(p)) flipSticker(p, { silent: true, together: false, noUndo: true });
+    }
     if (st.sel === s.id) renderToolbar();
   };
 
@@ -4585,6 +5245,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     saveScroll();
     renderToolbar();
     persist();
+    paintStaples();      // 撕掉一张，钉在它身上的那枚钉子也得走
     if (![...els.keys()].some((k) => !gone.has(k)) && items.length === st.stickers.length) {
       // 最后一张也被撕了
     }
@@ -4858,6 +5519,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     };
     delete s.locked;
     delete s.deletedAt;
+    delete s.staple;      // 粘贴出来的是一张独立的纸，不跟着别人的钉子走
     st.stickers.push(s);
     autoFileSticker(s);
     st.sel = s.id;
@@ -5003,6 +5665,8 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     pushUndo('复制一张');
     const copy = { ...JSON.parse(JSON.stringify(s)), id: uid(), x: s.x + 26, y: s.y + 26, z: nextZ() };
     delete copy.locked;
+    // 钉住的是"这两张纸"，复制出来的一张不该也钉在别人身上
+    delete copy.staple;
     st.stickers.push(copy);
     st.sel = copy.id;
     st.fresh = copy.id;
@@ -5063,21 +5727,57 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     return '';
   };
 
-  /* 顶层只留 12 条：常用动作在外，冷门的收进「更多…」。
-     超过一屏的右键菜单会让人找不到东西——这是上一轮踩过的坑。 */
-  const openStickerMore = (s) => {
+  /* 冷门但真用得上的动作。桌面端直接挂在「更多」的悬停子菜单里——鼠标移上去就展开，
+     不用先点一下；触屏没有悬停这回事，同一份清单就还弹成一张面板。
+     两处都从 stickerExtras 取，永远不会出现「面板里有、菜单里没有」的分叉。 */
+  const stickerExtras = (s) => {
     const sel = selectionText(s);
     const items = [
-      { k: 'flip', ic: 'flip', t: s.flip ? '翻回正面' : '翻到背面', d: '看背面的备注', act: () => flipSticker(s) },
-      { k: 'hist', ic: 'history', t: '这张纸的改动…', d: '只回退这一张', act: () => openStickerHistory(s) },
-      { k: 'link', ic: 'spark', t: '连到另一张…', d: '拉一条线过去', act: () => { setLinkMode(s.id); renderToolbar(); } },
-      { k: 'archive', ic: 'archive', t: '归档', d: '从板上挪开，随时放回来', act: () => archiveIds([s.id], true) },
-      { k: 'tag', ic: 'mark', t: '标签…', d: '给这张纸挂几个词，搜索能按标签筛', act: () => openTagEditor(s) },
+      { ic: 'history', t: '这张纸的改动…', d: '只回退这一张，不动整块板子', act: () => openStickerHistory(s) },
+      { ic: 'spark', t: '连到另一张…', d: '拉一条线过去，建立引用关系', act: () => { setLinkMode(s.id); renderToolbar(); } },
+      { ic: 'archive', t: '归档', d: '从板上挪开，随时能放回来', act: () => archiveIds([s.id], true) },
+      { ic: 'mark', t: '标签…', d: '挂几个词，搜索能按标签筛', act: () => openTagEditor(s) },
+      {
+        ic: 'lock',
+        t: isTimeLocked(s) ? `时间锁（${lockLabel(s)}）` : '给这张上时间锁',
+        d: '锁住期间改不了，到期或撕掉重写才解开',
+        act: () => openLockSheet(s),
+      },
+      {
+        ic: 'clock',
+        t: s.review && s.review.on ? '取消复习提醒' : '标记为要复习',
+        d: '按 1 / 2 / 4 / 7 / 15 / 30 天叫你回来看',
+        act: () => toggleReview(s),
+      },
+      {
+        ic: 'stamp',
+        t: s.heavy ? '拿掉镇纸' : '压上镇纸（变重）',
+        d: '阴影更实、拖动更稳，像压了一块石头',
+        act: () => toggleHeavy(s),
+      },
+      {
+        ic: 'fold',
+        t: s.flap && s.flap.t ? '改折角里那句…' : '折一角藏句话…',
+        d: '折起来压在下面，点那一角才看得见',
+        act: () => openFlapEditor(s),
+      },
+      {
+        ic: 'staple',
+        t: s.staple ? '拆开订书钉' : '把这张钉到另一张…',
+        d: s.staple ? '两张纸分开，钉眼留在纸上' : '钉完一起动、一起翻；点钉子能拆开',
+        act: () => (s.staple ? unstable(s) : setStapleMode(s.id)),
+      },
     ];
-    if (s.kind === 'ref') items.push({ k: 'ref', ic: 'ref', t: '引用设置…', d: '原件 / 同步 / 断开', act: () => openRefMenu(s) });
+    if ((s.kind || 'text') === 'text' && String(s.text || '').trim()) {
+      items.push({ ic: 'scissors', t: '从中间撕成两半', d: '撕口起毛；靠在一起会自动拼回去', act: () => splitSticker(s) });
+    }
+    if (s.pair) {
+      items.push({ ic: 'notes', t: '拼回原样', d: '把另一半接回来', act: () => mergeHalves(s, true) });
+    }
+    if (s.kind === 'ref') items.push({ ic: 'ref', t: '引用设置…', d: '原件 / 同步 / 断开', act: () => openRefMenu(s) });
     if (s.kind === 'photo' && s.image) {
       items.push({
-        k: 'img', ic: 'image', t: '复制图片', d: '放进系统剪贴板',
+        ic: 'image', t: '复制图片', d: '放进系统剪贴板',
         act: async () => {
           const ok = await copyImage(s.image);
           toast(ok ? '图片已进系统剪贴板' : '浏览器不允许写图片，可以右键另存', ok ? 'ok' : 'err');
@@ -5086,22 +5786,28 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     }
     if (sel) {
       items.push({
-        k: 'sel', ic: 'copy', t: `复制选中的 ${sel.length} 个字`, d: '只把这段文字放进剪贴板',
+        ic: 'copy', t: `复制选中的 ${sel.length} 个字`, d: '只把这段文字放进剪贴板',
         act: async () => {
           try { await navigator.clipboard.writeText(sel); toast('已复制选中文字'); }
           catch (e) { toast('浏览器不允许写剪贴板', 'err'); }
         },
       });
     }
+    return items;
+  };
+
+  /* 触屏（没有悬停）时，这些动作还是弹成一张面板 */
+  const openStickerMore = (s) => {
+    const items = stickerExtras(s);
     openSheet({
       title: '更多操作',
       sub: `「${logName(s)}」`,
       narrow: true,
-      body: `<div class="ord-act">${items.map((it) => `<button type="button" class="tool-btn" data-mm="${it.k}">
+      body: `<div class="ord-act">${items.map((it, i) => `<button type="button" class="tool-btn" data-mm="${i}">
           ${icon(it.ic, 15)}<b>${esc(it.t)}</b><span>${esc(it.d)}</span></button>`).join('')}</div>`,
       onMount(sheet) {
         sheet.querySelectorAll('[data-mm]').forEach((b) => b.onclick = () => {
-          const it = items.find((x) => x.k === b.dataset.mm);
+          const it = items[Number(b.dataset.mm)];
           closeSheet(true);
           setTimeout(() => it && it.act(), 90);
         });
@@ -5133,6 +5839,14 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         },
       },
       '-',
+      /* 翻面是最常用的动作之一，必须第一页就看见、第一下就能点。
+         以前藏在「更多」里，等于把每天要翻几十次的动作埋了两层。 */
+      {
+        label: s.flip ? '翻回正面' : '翻到背面',
+        icon: 'flip',
+        key: 'F',
+        onClick: () => flipSticker(s),
+      },
       { label: '编辑文字', icon: 'edit', key: '双击', onClick: () => startEdit(s) },
       {
         label: '盖章',
@@ -5267,7 +5981,17 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         onClick: () => toggleLock(s),
       },
       { label: '复制一张', icon: 'notes', key: '⌘D', onClick: () => duplicate(s) },
-      { label: '更多…', icon: 'more', onClick: () => openStickerMore(s) },
+      /* 桌面端：指针停在「更多」上就展开，不用点。触屏没有悬停，还是点开面板。 */
+      ((typeof window !== 'undefined'
+        && (window.matchMedia?.('(pointer: coarse)')?.matches || window.matchMedia?.('(hover: none)')?.matches)))
+        ? { label: '更多…', icon: 'more', onClick: () => openStickerMore(s) }
+        : {
+          label: '更多',
+          icon: 'more',
+          submenu: () => stickerExtras(s).map((it) => ({
+            label: it.t, icon: it.ic, desc: it.d, onClick: it.act,
+          })),
+        },
       '-',
       { label: '撕掉', icon: 'trash', key: 'Del', danger: true, onClick: () => tearOff(s) },
     ];
@@ -5317,8 +6041,10 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         ] },
         { label: st.eraser ? '关掉橡皮擦' : '橡皮擦', icon: 'eraser', key: 'E', onClick: () => paintEraser(!st.eraser) },
         { label: '导出 PNG', icon: 'download', onClick: () => exportPng().catch(() => {}) },
-        { label: '导出只读分享页', icon: 'share', onClick: () => exportSharePage().catch(() => {}) },
+        { label: '导出只读分享页', icon: 'download', onClick: () => exportSharePage().catch(() => {}) },
+        { label: '生成加密分享链接…', icon: 'share', onClick: () => exportShareLink().catch(() => {}) },
         { label: '导出 Markdown', icon: 'download', onClick: exportMarkdown },
+        { label: '导出论证提纲', icon: 'notes', onClick: exportOutline },
         '-',
         {
           label: st.trash.length ? `回收站（${st.trash.length}）` : '回收站', icon: 'bin',
@@ -5491,6 +6217,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     if (on) { st.sel = null; st.multi = new Set(); }
     paintArchived();
     persist();
+    paintStaples();
     renderToolbar();
     SND.settle();
     toast(on ? `收进归档 ${list.length} 张` : `放回来 ${list.length} 张`);
@@ -5551,6 +6278,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     if (arch) bits.push(`<button type="button" class="tray-chip" data-tray="arch">${icon('archive', 13)} 归档 <b>${arch}</b></button>`);
     if (ord > 1 && st.orderOn) bits.push(`<button type="button" class="tray-chip" data-tray="order">${icon('order', 13)} 顺序 <b>${ord}</b></button>`);
     host.innerHTML = bits.join('');
+    paintTocBack();
     host.querySelectorAll('[data-tray]').forEach((b) => {
       b.onclick = (e) => {
         e.stopPropagation();
@@ -5573,6 +6301,16 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     set('bInboxR', !!st.inbox);
     set('bDoodleEye', !st.doodleShow);
     set('bAutoArch', st.autoArchive > 0);
+
+    const toc = btn('bToc');
+    if (toc) {
+      const n = tocCards().length;
+      toc.classList.toggle('has', n > 0);
+      toc.classList.toggle('on', !!st.tocBack);
+      const badge = toc.querySelector('.rib-n');
+      if (badge) { badge.hidden = n < 2; badge.textContent = String(n); }
+      toc.title = n ? `飞到目录卡（${n} 张）` : '这块板子还没有目录卡，点一下建一张';
+    }
 
     const marks = btn('bMarks');
     if (marks) marks.classList.toggle('has', st.marks.length > 0);
@@ -5874,34 +6612,72 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       host.setAttribute('preserveAspectRatio', 'none');
       faceEl.appendChild(host);
     }
-    const path = document.createElementNS(SVGNS, 'path');
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', inkColor(penInk()));
-    path.setAttribute('stroke-width', String(penW()));
-    path.setAttribute('stroke-linecap', 'round');
-    path.setAttribute('stroke-linejoin', 'round');
-    path.setAttribute('d', `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`);
-    host.appendChild(path);
-    const pts = [[pt.x, pt.y]];
+    // 一段一条路径：粗细跟着速度走（快 = 细，慢 = 粗）
+    const g = document.createElementNS(SVGNS, 'g');
+    host.appendChild(g);
+    const baseW = penW();
+    const pts = [[pt.x, pt.y, 1]];
+    let segPts = [pts[0]];
+    let segEl = null;
+    let pressure = 1;
     let last = pt;
+    let lastAt = performance.now();
     let moved = false;
     let tickAt = 0;
+
+    const flushSeg = () => {
+      if (segPts.length < 2) return;
+      const avg = segPts.reduce((n, q) => n + (q[2] || 1), 0) / segPts.length;
+      const path = document.createElementNS(SVGNS, 'path');
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', inkColor(penInk()));
+      path.setAttribute('stroke-width', (baseW * avg).toFixed(2));
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      path.setAttribute('d', doodlePath(segPts));
+      g.appendChild(path);
+      segEl = path;
+      // 下一段从上一个点接着画：圆头接圆头，看不出接缝
+      segPts = [segPts[segPts.length - 1]];
+    };
+
     const move = (ev) => {
       const rp = localPoint(el, s, ev.clientX, ev.clientY);
       const p = face === 'back' ? { x: s.w - rp.x, y: rp.y } : rp;
-      if (Math.hypot(p.x - last.x, p.y - last.y) < 1.5) return;
-      pts.push([p.x, p.y]);
+      const dist = Math.hypot(p.x - last.x, p.y - last.y);
+      if (dist < 1.5) return;
+      const now = performance.now();
+      const dt = Math.max(8, now - lastAt);
+      const speed = dist / dt;          // px / ms
+      const want = clamp(1.35 - speed * 0.5, 0.55, 1.45);
+      pressure = pressure * 0.68 + want * 0.32;
+      lastAt = now;
+      const q = [p.x, p.y, Math.round(pressure * 100) / 100];
+      pts.push(q);
+      segPts.push(q);
       last = p;
       moved = true;
-      path.setAttribute('d', doodlePath(pts));
-      const now = performance.now();
+      if (segPts.length >= 5) flushSeg();
+      else if (segEl) segEl.setAttribute('d', doodlePath(segPts));
+      else {
+        // 第一段还没成形：先画一条应急的短线，别让笔迹"消失"
+        const tmp = document.createElementNS(SVGNS, 'path');
+        tmp.setAttribute('fill', 'none');
+        tmp.setAttribute('stroke', inkColor(penInk()));
+        tmp.setAttribute('stroke-width', (baseW * pressure).toFixed(2));
+        tmp.setAttribute('stroke-linecap', 'round');
+        tmp.setAttribute('d', doodlePath(segPts));
+        g.appendChild(tmp);
+        segEl = tmp;
+      }
       if (now - tickAt > 140) { tickAt = now; SND.penStroke(); }
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
-      if (!moved) { path.remove(); return; }
+      flushSeg();
+      if (!moved) { g.remove(); return; }
       pushUndo('批注');
       if (!Array.isArray(s.doodles)) s.doodles = [];
       s.doodles.push({ id: uid(), ink: penInk(), w: penW(), face, pts });
@@ -6170,6 +6946,11 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     const group = (ids.length > 1 && ids.includes(s.id) ? ids : [s.id])
       .map((id) => byId(id)).filter((x) => x && !x.locked);
     if (!group.length) return;
+    // 钉在一起的另一张：物理上连着，拖这张它就跟过来（不是选中它）
+    if (group.length === 1) {
+      const p = staplePartner(group[0]);
+      if (p && !p.locked && !p.archivedAt && p.id !== group[0].id) group.push(p);
+    }
     const start = group.map((x) => ({ x: x.x, y: x.y }));
     const box0 = unionOf(group.map((x) => x.id));
     const moving = new Set(group.map((x) => x.id));
@@ -6200,8 +6981,11 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 2) return;
         moved = true;
         SND.lift();                       // 揭起来的那一下
-        group.forEach((x) => els.get(x.id)?.classList.add('dragging'));
+        group.forEach((x) => els.get(x.id)?.classList.add('dragging', 'bending'));
+        if (st.ambient && st.ambient !== 'off') SND.ambientSwell(1.4);
       }
+      // 纸面上那道光跟着手的横向走：像纸被带起来、透了一下光
+      el.style.setProperty('--sx', `${clamp((ev.clientX - sx) * 1.5, -70, 70).toFixed(0)}px`);
       // 整组一起夹在画布范围内，别把队形挤散
       let mx = clamp(rawX, -box0.x, st.world.w - (box0.x + box0.w));
       let my = clamp(rawY, -box0.y, st.world.h - (box0.y + box0.h));
@@ -6302,7 +7086,9 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       window.removeEventListener('pointerup', up, true);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
-      group.forEach((x) => els.get(x.id)?.classList.remove('dragging'));
+      group.forEach((x) => els.get(x.id)?.classList.remove('dragging', 'bending'));
+      el.style.removeProperty('--sx');
+      if (st.ambient && st.ambient !== 'off') SND.ambientSwell(1);
       group.forEach((x) => leaveGroups(x));
       el.style.cursor = '';
       showGuides([]);
@@ -6321,6 +7107,16 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         tearMany(group);
         return;
       }
+
+      // 两半贴到一起 = 拼回去（差 18px 以内算贴上）
+      if (s.pair && mergeHalves(s)) return;
+
+      // 拖过就算"摸过"一次：纸的旧，是这么攒出来的
+      group.forEach((x) => {
+        bumpWear(x, 'drag');
+        const g = els.get(x.id);
+        if (g) paintWear(g, x);
+      });
 
       SND.settle();       // 落回板子上
       settle();
@@ -6447,11 +7243,20 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       if (e.button !== 0) return;
       if (st.timeView) { exitTimeline(); return; }
       if (st.eraser) { startErase(e, el, s); return; }
+      // 折角：点那一角就展开 / 折回去，别把纸拖走
+      if (e.target.closest('[data-flap], [data-flap-note]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleFlap(s, el);
+        return;
+      }
       // 纸上的按钮/输入框（勾选、色块、二维码地址）自己处理，不要顺手把纸拖走
       if (e.target.closest('button, input, select')) {
         if (st.sel !== id) select(id);
         return;
       }
+      // 直接点到目录卡身上：人已经在目录了，那条"回到目录"就没用了
+      if (s.kind === 'toc' && st.tocBack) { st.tocBack = null; paintTocBack(); }
       if (st.pen) {
         e.preventDefault();
         e.stopPropagation();
@@ -6477,6 +7282,13 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
           }
         }
         clearBranch();
+        return;
+      }
+      if (stapleFrom) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (stapleFrom !== id) stapleTo(byId(stapleFrom), s);
+        setStapleMode(null);
         return;
       }
       if (linkFrom) {
@@ -6510,7 +7322,10 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       const inSel = st.sel === id || st.multi.has(id);
       if (e.shiftKey || e.metaKey || e.ctrlKey) select(id, { toggle: true });
       else select(id, { keep: inSel });
+      if (!st.multi.size) scheduleEcho(s);
       if (s.locked) { SND.tap(0.02); return; }   // 锁住了就只能选，不能拖
+      // 手机上：长按 0.46 秒 = 右键（不要再移动，移动就是在拖纸）
+      if (e.pointerType === 'touch') armStickerMenu(e, s);
       startDrag(e, el, s);
     });
 
@@ -6518,6 +7333,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     el.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      if (Date.now() - lastTouchMenu < 900) return;   // 长按已经开过了
       select(id, { keep: st.sel === id || st.multi.has(id) });
       if (linkFrom) { setLinkMode(null); return; }
       openStickerMenu(e.clientX, e.clientY, s);
@@ -6525,6 +7341,11 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
 
     el.addEventListener('dblclick', (e) => {
       e.preventDefault();
+      if (isTimeLocked(s)) {
+        toast(`这张锁到 ${lockLabel(s).replace('锁到 ', '').replace('还剩 ', '')}；真改了主意就撕掉重写`, 'err', 3600);
+        SND.tap(0.03);
+        return;
+      }
       st.sel = id;
       st.editing = id;
       els.forEach((x, key) => {
@@ -6580,6 +7401,8 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     else if (s.kind === 'progress') bindProgress(el, s);
     else if (s.kind === 'swatch') bindSwatch(el, s);
     else if (s.kind === 'toc') bindToc(el, s);
+    else if (s.kind === 'day') bindDay(el, s);
+    else if (s.kind === 'gantt') bindGantt(el, s);
     else {
       const ta = el.querySelector('.stk-text');
       ta.addEventListener('input', () => {
@@ -6627,11 +7450,140 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       flipBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
       flipBtn.addEventListener('click', (e) => { e.stopPropagation(); flipSticker(s); });
     }
+    // 复习角标：点一下就算复习过一次
+    const revBtn = el.querySelector('[data-rev]');
+    if (revBtn) {
+      revBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      revBtn.addEventListener('click', (e) => { e.stopPropagation(); advanceReview(s); });
+    }
+    const chainEl = el.querySelector('[data-chain]');
+    if (chainEl) {
+      chainEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toast(`时间锁：${lockLabel(s)}。到期自动解开，也可以撕掉重写`, 'ok', 3400);
+      });
+    }
   });
+
+  /* ==================== 手机：双指缩放 / 长按 = 右键 ====================
+     桌面上有 ⌘+滚轮和右键，手机上两样都没有：
+     所以这里补上"双指捏合缩放画布"和"长按一张纸呼出它的菜单"，
+     否则盖章、提醒、撕掉这些功能在手机上根本够不着。
+     ======================================================================= */
+  let pinching = false;
+  let lastTouchMenu = 0;
+  const pinchPts = new Map();
+  let pinch = null;
+
+  const pinchGeom = () => {
+    const [a, b] = [...pinchPts.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  };
+
+  function startPinch() {
+    const { d, mx, my } = pinchGeom();
+    const vr = view.getBoundingClientRect();
+    pinch = {
+      d0: Math.max(1, d),
+      z0: st.zoom,
+      wx: (view.scrollLeft + mx - vr.left) / st.zoom,
+      wy: (view.scrollTop + my - vr.top) / st.zoom,
+    };
+    pinching = true;
+    view.classList.add('pinching');
+    cancelAnimationFrame(panRaf);
+    showHud(st.zoom);
+  }
+
+  function updatePinch() {
+    if (!pinch) return;
+    const { d, mx, my } = pinchGeom();
+    const vr = view.getBoundingClientRect();
+    const z = clamp(pinch.z0 * (d / pinch.d0), 0.28, 2.4);
+    st.zoom = z;
+    paintStage();
+    surface.style.width = `${Math.round(st.world.w * z)}px`;
+    surface.style.height = `${Math.round(st.world.h * z)}px`;
+    view.scrollLeft = pinch.wx * z - (mx - vr.left);
+    view.scrollTop = pinch.wy * z - (my - vr.top);
+    setZoomLabel(z);
+  }
+
+  function endPinch() {
+    pinch = null;
+    if (pinchPts.size >= 2) return;
+    pinching = false;
+    view.classList.remove('pinching');
+    scheduleMini();
+    scheduleToolbar();
+    scheduleDraw();
+  }
+
+  view.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    // 新的一根主手指落下 = 新手势：把上一轮没清干净的点全丢掉
+    if (e.isPrimary && pinchPts.size) { pinchPts.clear(); pinch = null; pinching = false; }
+    pinchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinchPts.size === 2) startPinch();
+  }, true);
+  view.addEventListener('pointermove', (e) => {
+    if (!pinchPts.has(e.pointerId)) return;
+    pinchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!pinch) return;
+    if (e.cancelable) e.preventDefault();
+    updatePinch();
+  }, true);
+  const dropPinchPt = (e) => {
+    if (!pinchPts.has(e.pointerId)) return;
+    pinchPts.delete(e.pointerId);
+    if (pinchPts.size < 2) endPinch();
+  };
+  view.addEventListener('pointerup', dropPinchPt, true);
+  view.addEventListener('pointercancel', dropPinchPt, true);
+
+  /**
+   * 长按弹出的菜单正好在手指下面：抬手那一下会被浏览器算成"点了第一项"。
+   * 所以开菜单之后，短暂地把 click 吃掉，别让"长按"顺带执行了"撕掉"。
+   */
+  function swallowNextClick(ms = 380) {
+    const kill = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+    document.addEventListener('click', kill, true);
+    setTimeout(() => document.removeEventListener('click', kill, true), ms);
+  }
+
+  /** 长按一张纸 = 右键菜单（手机会自己发 contextmenu 的，就别开两次） */
+  function armStickerMenu(e, s) {
+    const x = e.clientX;
+    const y = e.clientY;
+    let fired = false;
+    const drop = () => {
+      clearTimeout(timer);
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', drop, true);
+      window.removeEventListener('pointercancel', drop, true);
+    };
+    const move = (ev) => { if (Math.hypot(ev.clientX - x, ev.clientY - y) > 9) drop(); };
+    const timer = setTimeout(() => {
+      if (fired) return;
+      fired = true;
+      drop();
+      lastTouchMenu = Date.now();
+      try { navigator.vibrate?.(12); } catch (err) { /* 不支持就算了 */ }
+      SND.latch();
+      swallowNextClick();
+      // 菜单往下挪一点，别正好压在指尖下面
+      openStickerMenu(x, y + 14, s);
+    }, 460);
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', drop, true);
+    window.addEventListener('pointercancel', drop, true);
+  }
 
   /* ==================== 画布：平移（惯性 + 边界回弹） ==================== */
   const paintStage = () => {
     stage.style.transform = `translate3d(${st.over.x.toFixed(2)}px,${st.over.y.toFixed(2)}px,0) scale(${st.zoom})`;
+    // 远看模式的字号靠它反算：屏幕上永远 12px 左右，不会缩成看不见的灰点
+    stage.style.setProperty('--z', st.zoom.toFixed(4));
   };
 
   let overRaf = 0;
@@ -6741,6 +7693,8 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       return;
     }
     deselect();
+    document.querySelectorAll('.stk.flap-open').forEach((x) => x.classList.remove('flap-open'));
+    if (stapleFrom) setStapleMode(null);
     const sx = e.clientX;
     const sy = e.clientY;
     const l0 = view.scrollLeft;
@@ -6770,6 +7724,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     }, 330);
 
     const move = (ev) => {
+      if (pinching) return;          // 两根手指在缩放，别同时滚动画布
       const now = performance.now();
       const dt = Math.max(8, now - last.t);
       vx = (ev.clientX - last.x) / dt;
@@ -7030,12 +7985,15 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   const bindRib = (id, fn) => { const b = root.querySelector(`#${id}`); if (b) b.onclick = fn; };
   bindRib('bTpl', () => openTemplates(ctx, view, surface, stage));
   bindRib('bOrder', openOrderMenu);
+  bindRib('bToc', () => flyToToc());
+  bindRib('bRel', () => openRelations());
+  bindRib('bEcho', () => openEchoSheet(byId(st.sel)));
   bindRib('bInboxR', () => (st.inbox ? openInboxMenu() : toggleInbox(true)));
   bindRib('bArchive', openArchive);
   bindRib('bSnaps', () => openSnaps());
   bindRib('bReplay', openReplay);
   bindRib('bMd', exportMarkdown);
-  bindRib('bShare', () => exportSharePage().catch(() => {}));
+  bindRib('bShare', (e) => openShareMenu(e.currentTarget));
 
   const openAutoArch = (anchor) => {
     const p = openPop(anchor, `
@@ -7128,9 +8086,57 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
 
   /* ---------- 显示偏好 ---------- */
   function paintFar() {
-    const on = viewOpt().sem && !st.timeView && st.zoom < 0.5;
+    const coarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
+    const th = coarse ? 0.62 : 0.5;
+    const on = viewOpt().sem && !st.timeView && st.zoom < th;
     bw.classList.toggle('bw-far', on);
   }
+
+  /* ---------- 提灯夜读 ----------
+     一盏灯跟着指针走，光圈外只留轮廓。切的是"看的方式"，不动纸本身。 */
+  const lampEl = root.querySelector('#bLamp');
+  let lampOn = false;
+  function paintLamp() {
+    const on = !!viewOpt().lamp;
+    lampOn = on;
+    bw.classList.toggle('bw-lamp', on);
+    if (!lampEl) return;
+    lampEl.hidden = !on;
+    if (on && !lampEl.dataset.placed) {
+      lampEl.dataset.placed = '1';
+      const r = lampEl.getBoundingClientRect();
+      lampEl.style.setProperty('--lx', `${Math.round(r.width * 0.5)}px`);
+      lampEl.style.setProperty('--ly', `${Math.round(r.height * 0.42)}px`);
+    }
+  }
+  const moveLamp = (e) => {
+    if (!lampOn || !lampEl) return;
+    const r = lampEl.getBoundingClientRect();
+    lampEl.style.setProperty('--lx', `${Math.round(e.clientX - r.left)}px`);
+    lampEl.style.setProperty('--ly', `${Math.round(e.clientY - r.top)}px`);
+  };
+  bw.addEventListener('pointermove', moveLamp, { passive: true });
+  bw.addEventListener('pointerdown', moveLamp, { passive: true });
+
+  /* ---------- 影随日移 ----------
+     6 点日出、18 点日落：早上影子长而偏西，正午最短，傍晚长而偏东。 */
+  function paintSun() {
+    if (!viewOpt().sun) { bw.style.setProperty('--sun-a', '0'); return; }
+    const d = new Date();
+    const h = d.getHours() + d.getMinutes() / 60;
+    const day = h >= 6 && h <= 18;
+    const c = day ? Math.cos(clamp((h - 6) / 12, 0, 1) * Math.PI) : 0;
+    const long = Math.abs(c);
+    const len = day ? 11 + 8 * long : 13;
+    bw.style.setProperty('--sun-a', (day ? 0.14 + 0.05 * long : 0.09).toFixed(3));
+    bw.style.setProperty('--sun-x', `${(-c * len).toFixed(1)}px`);
+    bw.style.setProperty('--sun-y', `${(day ? 7 + 3 * long : 9).toFixed(1)}px`);
+    bw.style.setProperty('--sun-b', `${(day ? 15 + 9 * long : 22).toFixed(1)}px`);
+  }
+  paintSun();
+  clearInterval(SUN_TIMER);
+  SUN_TIMER = setInterval(() => { if (bw.isConnected) paintSun(); }, 60000);
+  paintLamp();
 
   const openViewOpt = (anchor) => {
     const o = viewOpt();
@@ -7139,11 +8145,29 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       ['magnet', '磁吸成行', '拖到另一张纸旁边，"啪"地贴成一排'],
       ['flow', '连线流光', '线上有一颗光点在慢慢走'],
       ['fiber', '纸张纹理', '纸面多一层很轻的纤维'],
+      ['rings', '板子的年轮', '越久没动的纸越泛黄，一眼看出哪几张凉着'],
+      ['sun', '影随日移', '纸影按当前时刻投：早上偏西、正午最短、傍晚偏东'],
+      ['lamp', '提灯夜读', '板子暗下来，只有灯圈里那张清楚；灯跟着指针走'],
     ];
     const p = openPop(anchor, `<div class="po-h">显示</div>
       ${rows.map(([k, t, d]) => `<button type="button" class="po-switch${o[k] ? ' on' : ''}" data-vo="${k}">
         <span><b>${t}</b><em>${d}</em></span><i></i></button>`).join('')}
+      <div class="po-sect"><b>环境声</b>
+        <div class="po-seg-row" data-amb>
+          ${[['off', '关'], ['rain', '雨'], ['paper', '纸'], ['clock', '钟']].map(([k, t]) =>
+            `<button type="button" class="po-seg${(st.ambient || 'off') === k ? ' on' : ''}" data-ambk="${k}">${t}</button>`).join('')}
+        </div>
+        <p class="po-tip">只在有动作时响一点，停手就退回去；默认关。</p>
+      </div>
       <p class="po-tip">这些只影响你自己怎么看，不会写进板子，也不影响导出。</p>`, 'wide view-pop');
+    p.querySelectorAll('[data-ambk]').forEach((b) => b.onclick = () => {
+      const k = b.dataset.ambk;
+      st.ambient = k;
+      try { localStorage.setItem('inksime.ambient', k); } catch (e) { /* 隐私模式 */ }
+      p.querySelectorAll('[data-ambk]').forEach((x) => x.classList.toggle('on', x === b));
+      SND.ambient(k);
+      SND.tap(0.02);
+    });
     p.querySelectorAll('[data-vo]').forEach((b) => b.onclick = () => {
       const k = b.dataset.vo;
       o[k] = !o[k];
@@ -7152,6 +8176,9 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       if (k === 'fiber') bw.classList.toggle('fiber-off', !o[k]);
       if (k === 'flow') drawLinks();
       if (k === 'sem') paintFar();
+      if (k === 'rings') { saveScroll(); ctx.rerender(); }
+      if (k === 'lamp') paintLamp();
+      if (k === 'sun') paintSun();
       SND.tap(0.02);
     });
   };
@@ -7358,14 +8385,702 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       e.stopPropagation();
       const target = byId(b.dataset.toc);
       if (!target) return;
-      select(target.id);
-      const box = rectOf(target);
-      animateView(Math.max(st.zoom, 0.72),
-        (box.x + box.w / 2) * st.zoom - view.clientWidth / 2,
-        (box.y + box.h / 2) * st.zoom - view.clientHeight / 2, 380);
+      // 从这张目录跳出去的：把来的路记住，左下角就会亮一条"回到目录"
+      st.tocBack = s.id;
+      flyTo(target, { zoom: 0.82 });
+      paintTocBack();
       SND.linkTick();
     }));
   };
+
+  /* ---------- 目录卡：一条能来回的路 ----------
+     点了目录里的某一行 → 飞过去，并在左下角留一枚"回到目录"；
+     工具栏上的「目录」永远能把你送回去（没有目录卡的时候，它就建一张）。
+     ------------------------------------------------------------ */
+  const tocCards = () => st.stickers.filter((s) => s.kind === 'toc' && !isArchived(s));
+
+  /** 飞过去：先选中，再动画，落定后给这张纸一圈"落地"的光 */
+  function flyTo(s, { zoom = 0.86 } = {}) {
+    if (!s) return;
+    select(s.id);
+    const zT = clamp(Math.max(st.zoom, zoom), 0.3, 2.5);
+    const box = rectOf(s);
+    animateView(zT,
+      (box.x + box.w / 2) * zT - view.clientWidth / 2,
+      (box.y + box.h / 2) * zT - view.clientHeight / 2, 460);
+    setTimeout(() => {
+      const el = els.get(s.id);
+      if (!el) return;
+      el.classList.remove('landed');
+      void el.offsetWidth;
+      el.classList.add('landed');
+      setTimeout(() => el.classList.remove('landed'), 1200);
+    }, 470);
+  }
+
+  function paintTocBack() {
+    const host = root.querySelector('#bTocBack');
+    if (!host) return;
+    const src = st.tocBack ? byId(st.tocBack) : null;
+    if (!src || st.timeView || isArchived(src)) {
+      host.hidden = true;
+      host.innerHTML = '';
+      return;
+    }
+    host.hidden = false;
+    // 副标题别写"目录 / 目录"这种重复话：给它一个真正有用的数字
+    const n = st.stickers.filter((o) => o.id !== src.id && !isArchived(o)).length;
+    host.innerHTML = `<button type="button" class="tb-btn" data-tb title="回到目录卡">
+      <span class="tb-ico">${icon('chevL', 12)}</span>
+      <span class="tb-main"><b>回到目录</b><em>${n ? `板上 ${n} 张纸` : '板上还没有别的纸'}</em></span></button>`;
+    host.querySelector('[data-tb]').onclick = (e) => {
+      e.stopPropagation();
+      flyToToc(src.id);
+    };
+  }
+
+  /** 目录卡没有就现建一张：放在当前看得见的中间偏上 */
+  function addTocCard() {
+    const w = 272;
+    const h = 300;
+    const x = Math.round((view.scrollLeft + view.clientWidth / 2) / st.zoom - w / 2);
+    const y = Math.round((view.scrollTop + view.clientHeight / 2) / st.zoom - h / 2);
+    const s = {
+      id: uid(), x: Math.max(8, x), y: Math.max(8, y), w, h,
+      rot: 0,
+      z: st.stickers.reduce((m, o) => Math.max(m, o.z || 1), 0) + 1,
+      kind: 'toc', paper: 'index', pin: 'tape', font: 'sans', edge: 'round',
+      createdAt: Date.now(), updatedAt: Date.now(),
+    };
+    pushUndo('贴一张目录');
+    st.stickers.push(s);
+    st.sel = s.id;
+    st.fresh = s.id;
+    SND.stick('index');
+    saveScroll();
+    persist();
+    ctx.rerender();
+    toast('目录卡贴好了：它会自己列出板上的每一张纸');
+  }
+
+  function flyToToc(id) {
+    const list = tocCards();
+    if (!list.length) { addTocCard(); return; }
+    if (id) {
+      const one = byId(id);
+      st.tocBack = null;
+      if (one) flyTo(one, { zoom: 0.9 });
+      paintTocBack();
+      return;
+    }
+    // 好几张目录卡：让用户挑一张，别默默飞去错的
+    if (list.length > 1) {
+      const anchor = root.querySelector('#bToc') || bw;
+      const p = openPop(anchor, `<div class="po-h">去哪张目录</div>
+        <div class="toc-pick">${list.map((o) => `<button type="button" class="toc-pick-row" data-tp="${o.id}">
+          <i>${icon('notes', 13)}</i><b>${esc(logName(o, '目录'))}</b>
+          <em>${o.x}, ${o.y}</em></button>`).join('')}</div>`, 'pen-pop');
+      p.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => {
+        closePop();
+        flyToToc(b.dataset.tp);
+      });
+      return;
+    }
+    st.tocBack = null;
+    flyTo(list[0], { zoom: 0.9 });
+    paintTocBack();
+  }
+
+  /* ---------- 回声：本地词频，帮你找回"我好像写过这个" ---------- */
+  let echoTimer = 0;
+  function paintEcho() {
+    const host = root.querySelector('#bEchoLn');
+    if (!host) return;
+    host.innerHTML = '';
+    const base = byId(st.sel);
+    if (!base || !st.echo.length || st.timeView) return;
+    const a = { x: base.x + base.w / 2, y: base.y + base.h / 2 };
+    st.echo.forEach((id, i) => {
+      const b = byId(id);
+      if (!b) return;
+      const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+      const mx = (a.x + c.x) / 2 - (c.y - a.y) * 0.09;
+      const my = (a.y + c.y) / 2 + (c.x - a.x) * 0.09;
+      host.insertAdjacentHTML('beforeend',
+        `<path class="echo-ln" style="animation-delay:${i * 90}ms"
+           d="M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${c.x.toFixed(1)} ${c.y.toFixed(1)}"></path>`);
+    });
+  }
+
+  function scheduleEcho(s) {
+    clearTimeout(echoTimer);
+    st.echo = [];
+    paintEcho();
+    echoTimer = setTimeout(() => {
+      if (!s || st.sel !== s.id || st.timeView) return;
+      const found = echoOf(s, st.stickers);
+      st.echo = found.map((r) => r.s.id);
+      paintEcho();
+      if (found.length) SND.tap(0.012);
+    }, 320);
+  }
+
+  function openEchoSheet(s) {
+    if (!s) { toast('先选一张纸，再听它的回声'); return; }
+    const list = echoOf(s, st.stickers);
+    const row = (r) => `<button type="button" class="echo-row" data-echo="${r.s.id}">
+        <i style="background:${PAPER_TINT[safePaper(r.s.paper)] || '#f6e6a4'}"></i>
+        <span><b>${esc(logName(r.s, '一张纸'))}</b>
+          <em>${Math.round(r.score * 100)}% 像 · ${r.shared.slice(0, 4).map((t) => esc(t)).join(' ')}</em></span>
+        ${icon('spark', 13)}
+      </button>`;
+    openSheet({
+      title: '回声',
+      sub: `「${logName(s, '这张纸')}」和谁的词最像`,
+      body: list.length
+        ? `<p class="hist-cap">只在<b>这块板子里</b>比对词，不联网、不调用任何服务。
+            点一张就把它连过来——像听见自己写过的话。</p>
+            <div class="echo-list">${list.map(row).join('')}</div>`
+        : `<p class="hist-cap">这块板子里还没有和它写得像的纸。
+            <br>再贴几张、写长一点，回声就会出现。</p>`,
+      onMount(sheet) {
+        sheet.querySelectorAll('[data-echo]').forEach((b) => b.onclick = () => {
+          const other = byId(b.dataset.echo);
+          closeSheet(true);
+          if (!other) return;
+          const exists = st.links.some((l) => (l.from === s.id && targetsOf(l).includes(other.id))
+            || (l.from === other.id && targetsOf(l).includes(s.id)));
+          if (!exists) {
+            pushUndo('顺着回声连一张');
+            st.links.push({ id: uid(), from: s.id, to: other.id, tone: undefined });
+            drawLinks();
+            persist();
+            SND.linkTick();
+          }
+          flyTo(other, { zoom: 0.86 });
+          toast('连上了 · 两张说得上是同一件事', 'ok', 3000);
+        });
+      },
+    });
+  }
+
+  /* ---------- 关联面板：连线多了以后，别在画布上顺藤摸瓜 ---------- */
+  function openRelations() {
+    const live = st.stickers.filter((s) => !isArchived(s));
+    const links = (st.links || []).filter((l) => byId(l.from));
+    const targets = (l) => targetsOf(l).filter((id) => byId(id));
+    const sel = byId(st.sel);
+    const row = (o, extra = '') => `<button type="button" class="rel-row" data-rel="${o.id}">
+        <i style="background:${PAPER_TINT[safePaper(o.paper)] || '#f6e6a4'}"></i>
+        <span><b>${esc(logName(o, '一张纸'))}</b>${extra ? `<em>${esc(extra)}</em>` : ''}</span>
+        ${icon('chevR', 12)}
+      </button>`;
+
+    let body = '';
+    if (!sel) {
+      // 没选纸：按"关系数"排个榜，谁是最热的枢纽一目了然
+      const deg = new Map();
+      links.forEach((l) => {
+        deg.set(l.from, (deg.get(l.from) || 0) + 1);
+        targets(l).forEach((id) => deg.set(id, (deg.get(id) || 0) + 1));
+      });
+      const top = live.filter((o) => deg.get(o.id)).sort((a, b) => deg.get(b.id) - deg.get(a.id)).slice(0, 8);
+      body = top.length
+        ? `<p class="hist-cap">没有选中哪一张。下面是关系最多的几张——点一张就能跳过去。</p>
+           <div class="rel-grp">${top.map((o) => row(o, `${deg.get(o.id)} 条线`)).join('')}</div>`
+        : `<p class="hist-cap">这块板子上还没有连线。选中一张纸再点这里，或者右键一张纸 →「连到另一张」。</p>`;
+    } else {
+      const out = [];
+      const inn = [];
+      links.forEach((l) => {
+        const ts = targets(l);
+        if (l.from === sel.id) ts.forEach((id) => { if (id !== sel.id) out.push({ id, l }); });
+        if (ts.includes(sel.id) && l.from !== sel.id) inn.push({ id: l.from, l });
+      });
+      const seen = new Set([sel.id, ...out.map((x) => x.id), ...inn.map((x) => x.id)]);
+      const second = [];
+      [...out, ...inn].forEach(({ id }) => {
+        links.forEach((l) => {
+          const ts = targets(l);
+          if (l.from === id) ts.forEach((x) => second.push(x));
+          if (ts.includes(id)) second.push(l.from);
+        });
+      });
+      const secondUniq = [...new Set(second)].filter((id) => !seen.has(id) && byId(id) && !isArchived(byId(id)));
+      const grp = (title, list, hint) => (list.length
+        ? `<div class="rel-grp"><h4>${title}<span>${list.length}</span></h4>
+           ${list.map((x) => row(byId(x.id), x.l.label || hint)).join('')}</div>`
+        : '');
+      body = `<p class="hist-cap">「${esc(logName(sel, '这张纸'))}」的关系网。点名字就飞过去，画布不用自己找。</p>
+        ${grp('它指向', out, '有连线')}
+        ${grp('指向它', inn, '有连线')}
+        ${grp('再隔一层', secondUniq.map((id) => ({ id, l: {} })), '隔一层')}
+        ${(!out.length && !inn.length) ? `<p class="hint" style="margin:12px 0 0">这张还没有连接。右键它 →「连到另一张…」，或者先选中它再点这里的「连」。</p>` : ''}`;
+    }
+
+    openSheet({
+      title: '关联',
+      sub: sel ? `围绕「${logName(sel, '这张纸')}」` : '这块板子的关系网',
+      body,
+      onMount(sheet) {
+        sheet.querySelectorAll('[data-rel]').forEach((b) => b.onclick = () => {
+          const target = byId(b.dataset.rel);
+          closeSheet(true);
+          if (!target) return;
+          setTimeout(() => flyTo(target, { zoom: 0.86 }), 80);
+        });
+      },
+    });
+  }
+
+  /* ---------- 倒计时 / 纪念日 ---------- */
+  function bindDay(el, s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s.date || ''))) {
+      s.date = addDays(todayISO(), 30);
+      const inp = el.querySelector('[data-ddate]');
+      if (inp) inp.value = s.date;
+      persist();
+    }
+    const paint = () => {
+      const info = dayInfo(s);
+      const num = el.querySelector('[data-dnum]');
+      const em = el.querySelector('.day-face em');
+      const cap = el.querySelector('[data-dcap]');
+      const face = el.querySelector('.day-face');
+      if (!info) return;
+      const since = s.mode === 'since';
+      num.textContent = String(info.abs);
+      em.textContent = info.abs === 0 ? '就是今天' : '天';
+      cap.textContent = since ? `从 ${dayFmt(info.target)} 起` : `距离 ${dayFmt(info.target)}`;
+      face.classList.toggle('late', !since && info.diff < 0);
+    };
+    el.querySelector('[data-dtitle]')?.addEventListener('input', (e) => {
+      s.text = e.target.value;
+      persist();
+    });
+    el.querySelectorAll('[data-dmode]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pushUndo('切换倒数 / 正数');
+      s.mode = b.dataset.dmode === 'since' ? 'since' : 'countdown';
+      el.querySelectorAll('[data-dmode]').forEach((x) => x.classList.toggle('on', x === b));
+      paint();
+      persist();
+      SND.tick();
+    }));
+    el.querySelector('[data-dannual]')?.addEventListener('change', (e) => {
+      pushUndo('每年重复');
+      s.annual = !!e.target.checked;
+      paint();
+      persist();
+      SND.tick();
+    });
+    el.querySelector('[data-ddate]')?.addEventListener('change', (e) => {
+      const v = e.target.value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+      pushUndo('改了个日子');
+      s.date = v;
+      paint();
+      persist();
+      SND.stick(s.paper);
+    });
+    paint();
+  }
+
+  /* ---------- 迷你甘特 ---------- */
+  function bindGantt(el, s) {
+    if (!Array.isArray(s.tasks)) s.tasks = [];
+    let fixed = false;
+    s.tasks = s.tasks.map((t, i) => {
+      const f = ganttTaskFix(t, i);
+      if (f.from !== t.from || f.to !== t.to || f.id !== t.id) fixed = true;
+      return f;
+    });
+    if (fixed) persist();
+
+    const paintBars = () => {
+      const rg = ganttRange(s.tasks.length ? s.tasks : [{ from: todayISO(), to: todayISO() }]);
+      el.querySelectorAll('[data-gbar]').forEach((bar) => {
+        const t = s.tasks.find((x) => x.id === bar.dataset.gbar);
+        if (!t) return;
+        const l = ganttPct(t.from, rg);
+        const w = Math.max(1.6, ganttPct(t.to, rg) - l);
+        bar.style.left = `${l.toFixed(2)}%`;
+        bar.style.width = `${w.toFixed(2)}%`;
+        bar.title = `${t.from} → ${t.to}`;
+        const lab = el.querySelector(`[data-gr="${t.id}"] .g-lab`);
+        if (lab) lab.textContent = t.text || '一段';
+      });
+      const today = el.querySelector('.g-today');
+      if (today) {
+        const pct = ((new Date().setHours(0, 0, 0, 0) - rg.lo) / rg.span) * 100;
+        today.style.left = `${pct.toFixed(2)}%`;
+      }
+    };
+
+    el.querySelector('[data-gtitle]')?.addEventListener('input', (e) => {
+      s.text = e.target.value;
+      persist();
+    });
+
+    const editRow = (task) => {
+      if (!task) return;
+      openSheet({
+        title: '这一段',
+        sub: '拖条能整体挪；拖右端改结束。想改细一点就在这里填。',
+        narrow: true,
+        body: `<label class="field"><span class="lab">做什么</span>
+            <input class="input" id="gText" value="${esc(task.text || '')}" placeholder="一段事" data-autofocus></label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+            <label class="field"><span class="lab">开始</span><input class="input" type="date" id="gFrom" value="${task.from}"></label>
+            <label class="field"><span class="lab">结束</span><input class="input" type="date" id="gTo" value="${task.to}"></label>
+          </div>`,
+        footer: `<button type="button" class="btn ghost sm" data-gdel>删掉这段</button>
+          <button type="button" class="btn sm" data-gok style="margin-left:auto">好</button>`,
+        onMount(sheet) {
+          const read = () => {
+            const from = sheet.querySelector('#gFrom').value || task.from;
+            let to = sheet.querySelector('#gTo').value || task.to;
+            if (to < from) to = from;
+            return { text: sheet.querySelector('#gText').value.trim(), from, to };
+          };
+          sheet.querySelector('[data-gok]').onclick = () => {
+            const v = read();
+            closeSheet(true);
+            pushUndo('改一段工期');
+            Object.assign(task, v);
+            s.updatedAt = Date.now();
+            paintBars();
+            saveScroll();
+            persist();
+            ctx.rerender();
+            SND.tick();
+          };
+          sheet.querySelector('[data-gdel]').onclick = () => {
+            closeSheet(true);
+            pushUndo('删掉一段工期');
+            s.tasks = s.tasks.filter((x) => x.id !== task.id);
+            saveScroll();
+            persist();
+            ctx.rerender();
+          };
+        },
+      });
+    };
+
+    el.querySelectorAll('[data-gbar]').forEach((bar) => {
+      const task = s.tasks.find((x) => x.id === bar.dataset.gbar);
+      if (!task) return;
+      bar.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        e.preventDefault();
+        // 右端 10px = 改结束，其余地方 = 整体挪
+        const edge = e.clientX > bar.getBoundingClientRect().right - 10;
+        const track = bar.parentElement.getBoundingClientRect();
+        const rg = ganttRange(s.tasks.length ? s.tasks : [task]);
+        const perPx = rg.span / Math.max(1, track.width);
+        const x0 = e.clientX;
+        const f0 = task.from;
+        const t0 = task.to;
+        let moved = false;
+        pushUndo(edge ? '改结束' : '挪一段工期');
+        const mv = (ev) => {
+          const dd = Math.round(((ev.clientX - x0) * perPx) / DUE_DAY);
+          if (Math.abs(ev.clientX - x0) > 2) moved = true;
+          if (!moved) return;
+          if (edge) {
+            const to = addDays(t0, dd);
+            task.to = to < task.from ? task.from : to;
+          } else {
+            task.from = addDays(f0, dd);
+            task.to = addDays(t0, dd);
+            if (task.to < task.from) task.to = task.from;
+          }
+          paintBars();
+        };
+        const up = () => {
+          window.removeEventListener('pointermove', mv);
+          window.removeEventListener('pointerup', up);
+          if (!moved) { st.undo.pop(); paintUndo(); return; }
+          saveScroll();
+          persist();
+          scheduleDraw();
+          SND.settle();
+        };
+        window.addEventListener('pointermove', mv);
+        window.addEventListener('pointerup', up);
+      });
+      bar.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        editRow(task);
+      });
+    });
+
+    el.querySelector('[data-gadd]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      pushUndo('加一段工期');
+      const last = s.tasks[s.tasks.length - 1];
+      const from = last ? addDays(last.to, 1) : todayISO();
+      s.tasks.push({ id: uid(), text: '', from, to: addDays(from, 3) });
+      saveScroll();
+      persist();
+      ctx.rerender();
+      SND.tick();
+    });
+
+    paintBars();
+  }
+
+  /* ---------- 时间锁 / 复习 / 镇纸 / 撕成两半 ---------- */
+  function setTimeLock(s, hours) {
+    pushUndo(hours ? '锁住这张纸' : '提前解锁');
+    if (hours) s.lockUntil = Date.now() + hours * 3600e3;
+    else delete s.lockUntil;
+    s.updatedAt = Date.now();
+    persist();
+    ctx.rerender();
+    SND.latch();
+    toast(hours ? `锁住了：${LOCK_PRESETS.find((p) => p.h === hours)?.t || hours + ' 小时'}内改不了` : '提前解锁了');
+  }
+
+  /* ---------- 折角暗记 ----------
+     真纸上折一个角，把一句话压在下面；想看就掀开，看完折回去。
+     这句话不进导出、不进分享页、不进远看模式——它只在这张纸上。 */
+  function toggleFlap(s, el) {
+    const open = el.classList.contains('flap-open');
+    els.forEach((x) => x.classList.remove('flap-open'));
+    if (!open) {
+      el.classList.add('flap-open');
+      st.flapOpen = s.id;
+      SND.tick();
+      // 打开的那一下轻轻带出一点纸声
+      setTimeout(() => SND.pageTurn?.(), 60);
+    } else {
+      st.flapOpen = null;
+      SND.tick();
+    }
+  }
+
+  function openFlapEditor(s) {
+    const cur = (s.flap && s.flap.t) || '';
+    openSheet({
+      title: cur ? '改折角里那句' : '折一角，藏一句话',
+      sub: '把这一角折起来，那句话就压在下面了',
+      narrow: true,
+      body: `<p class="hist-cap">像在真纸上折个角，把一句话压在下面。点纸角那一折才看得见；
+        它不进导出、不进分享页，也不进远看模式。</p>
+        <label class="field" style="margin:10px 0 0"><span class="lab">折角里那句</span>
+          <textarea class="input" id="flapT" rows="3" maxlength="90" data-autofocus
+            placeholder="只有自己知道的那句…">${esc(cur)}</textarea></label>`,
+      footer: `${cur ? '<button type="button" class="btn ghost sm" data-flapdel>连折角一起展开</button>' : ''}
+        <button type="button" class="btn sm" data-flapsave style="margin-left:auto">${cur ? '改掉' : '折起来'}</button>`,
+      onMount(sheet) {
+        const ta = sheet.querySelector('#flapT');
+        const commit = () => {
+          const t = String(ta.value || '').trim().slice(0, 90);
+          if (!t) { toast('还没写东西', 'err'); return; }
+          closeSheet(true);
+          pushUndo(cur ? '改折角里那句' : '折角藏话');
+          s.flap = { t };
+          s.updatedAt = Date.now();
+          saveScroll();
+          persist();
+          ctx.rerender();
+          SND.tick();
+          toast('折好了 · 点纸角那一折能看', 'ok', 3200);
+        };
+        sheet.querySelector('[data-flapsave]').onclick = commit;
+        ta.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); commit(); }
+        });
+        sheet.querySelector('[data-flapdel]')?.addEventListener('click', () => {
+          closeSheet(true);
+          pushUndo('展开折角');
+          delete s.flap;
+          s.updatedAt = Date.now();
+          saveScroll();
+          persist();
+          ctx.rerender();
+          SND.pageTurn?.();
+          toast('展开成一张平纸了');
+        });
+      },
+    });
+  }
+
+  function openLockSheet(s) {
+    const locked = isTimeLocked(s);
+    const left = lockLabel(s);
+    openSheet({
+      title: '时间锁',
+      sub: locked ? `现在是：${left}` : '锁住之后，到期之前改不了',
+      narrow: true,
+      body: `<p class="hist-cap">给冲动按下暂停：锁住期间双击不进编辑、勾选也不响应；
+        真改了主意只能<b>撕掉重写</b>——撕掉会留在改动记录里，看得见你反悔过。</p>
+        <div class="ord-act">
+          ${LOCK_PRESETS.map((p) => `<button type="button" class="tool-btn" data-lk="${p.h}">
+            ${icon('lock', 15)}<b>锁 ${p.t}</b><span>${esc(p.d)}</span></button>`).join('')}
+          ${locked ? `<button type="button" class="tool-btn danger" data-lk="0">
+            ${icon('unlock', 15)}<b>提前解锁</b><span>算了，我要现在改</span></button>` : ''}
+        </div>`,
+      onMount(sheet) {
+        sheet.querySelectorAll('[data-lk]').forEach((b) => b.onclick = () => {
+          const h = Number(b.dataset.lk);
+          closeSheet(true);
+          setTimeout(() => setTimeLock(s, h), 80);
+        });
+      },
+    });
+  }
+
+  function advanceReview(s) {
+    if (!s.review) s.review = { on: true, step: 0, count: 0, next: todayISO() };
+    pushUndo('复习了一次');
+    s.review.on = true;
+    s.review.count = (Number(s.review.count) || 0) + 1;
+    const step = Math.min(REVIEW_STEPS.length - 1, Number(s.review.step) || 0);
+    s.review.next = addDays(todayISO(), REVIEW_STEPS[step]);
+    s.review.step = Math.min(REVIEW_STEPS.length - 1, step + 1);
+    s.updatedAt = Date.now();
+    saveScroll();
+    persist();
+    ctx.rerender();
+    SND.tick();
+    toast(`第 ${s.review.count} 次复习 · 下次 ${String(s.review.next).slice(5).replace('-', '.')}`, 'ok');
+  }
+
+  function toggleReview(s) {
+    pushUndo(s.review && s.review.on ? '取消复习' : '标记为要复习');
+    if (s.review && s.review.on) {
+      s.review.on = false;
+      toast('不再提醒复习');
+    } else {
+      s.review = { on: true, step: 0, count: Number(s.review?.count) || 0, next: todayISO() };
+      toast('挂上了：到期那天纸角会亮一下，点一下算复习', 'ok', 3200);
+    }
+    s.updatedAt = Date.now();
+    persist();
+    ctx.rerender();
+    SND.tick();
+  }
+
+  function toggleHeavy(s) {
+    pushUndo(s.heavy ? '恢复重量' : '压上镇纸');
+    s.heavy = !s.heavy;
+    s.updatedAt = Date.now();
+    persist();
+    ctx.rerender();
+    SND.settle();
+    toast(s.heavy ? '压上镇纸：这张更稳、更压得住' : '拿掉镇纸，轻了');
+  }
+
+  /** 从中间撕成两半：文字按比例断开，各带走一半，撕口起毛 */
+  function splitSticker(s) {
+    const text = String(s.text || '');
+    if (!text.trim()) { toast('这张是空的，撕开也没内容'); return; }
+    let cut = Math.max(1, Math.round(text.length * 0.5));
+    for (let d = 0; d < 14; d++) {
+      const a = cut - d;
+      const b = cut + d;
+      if (text[a] && /[\s，。！？；：、,.!?;:]/.test(text[a])) { cut = a + 1; break; }
+      if (text[b] && /[\s，。！？；：、,.!?;:]/.test(text[b])) { cut = b + 1; break; }
+    }
+    const pair = uid();
+    const half = Math.max(70, Math.floor((s.w - 8) / 2));
+    pushUndo('撕成两半');
+    const left = { ...s, id: uid(), text: text.slice(0, cut), w: half, x: s.x, edge: 'torn', pair, side: 'l' };
+    const right = { ...s, id: uid(), text: text.slice(cut), w: half, x: s.x + half + 8, y: s.y, edge: 'torn', pair, side: 'r', z: (s.z || 1) + 1 };
+    st.stickers = st.stickers.filter((x) => x.id !== s.id);
+    st.stickers.push(left, right);
+    st.links.forEach((l) => {
+      if (l.from === s.id) l.from = right.id;
+      if (l.to === s.id) l.to = right.id;
+      if (Array.isArray(l.tos)) l.tos = l.tos.map((t) => (t === s.id ? right.id : t));
+    });
+    st.sel = right.id;
+    st.multi = new Set();
+    saveScroll();
+    persist();
+    ctx.rerender();
+    SND.tear(0.42);
+    setTimeout(() => {
+      [left, right].forEach((x, i) => {
+        const el = els.get(x.id);
+        if (!el) return;
+        el.classList.add('tear-apart');
+        el.style.setProperty('--tx', i ? '14px' : '-14px');
+        setTimeout(() => el.classList.remove('tear-apart'), 460);
+      });
+    }, 40);
+    toast('撕成两半 · 靠在一起会自己拼回去');
+  }
+
+  /** 拼回去：两半贴到一起（或菜单里点一下），文字接回一张 */
+  function mergeHalves(s, force = false) {
+    if (!s.pair) return false;
+    const other = st.stickers.find((x) => x.pair === s.pair && x.id !== s.id);
+    if (!other) return false;
+    if (!force) {
+      const gap = other.x > s.x ? other.x - (s.x + s.w) : s.x - (other.x + other.w);
+      if (Math.abs(gap) > 18 || Math.abs(other.y - s.y) > 26) return false;
+    }
+    const left = s.side === 'l' ? s : other;
+    const right = s.side === 'l' ? other : s;
+    const merged = {
+      ...left,
+      id: uid(),
+      text: `${left.text || ''}${right.text || ''}`,
+      w: Math.min(1200, left.w + right.w + 8),
+      x: Math.min(left.x, right.x),
+      y: left.y,
+      z: Math.max(left.z || 1, right.z || 1),
+    };
+    delete merged.pair;
+    delete merged.side;
+    if (merged.edge === 'torn') merged.edge = 'round';
+    pushUndo('拼回原样');
+    st.stickers = st.stickers.filter((x) => x.id !== left.id && x.id !== right.id);
+    st.stickers.push(merged);
+    st.links.forEach((l) => {
+      if (l.from === left.id || l.from === right.id) l.from = merged.id;
+      if (l.to === left.id || l.to === right.id) l.to = merged.id;
+      if (Array.isArray(l.tos)) l.tos = l.tos.map((t) => (t === left.id || t === right.id ? merged.id : t));
+    });
+    st.sel = merged.id;
+    st.multi = new Set();
+    saveScroll();
+    persist();
+    ctx.rerender();
+    SND.stick(merged.paper);
+    toast('拼回原样了');
+    return true;
+  }
+
+  /** 论证提纲：带语气的连线按"谁 → 怎么 → 谁"整理成一段 Markdown */
+  function exportOutline() {
+    const links = st.links.filter((l) => l.tone && byId(l.from));
+    if (!links.length) { toast('还没有带语气的连线：右键一条线 →「这条线表示」', 'err', 3600); return; }
+    const nameOf = (id) => logName(byId(id), '一张纸');
+    const out = ['# 论证提纲', ''];
+    const byFrom = new Map();
+    links.forEach((l) => targetsOf(l).forEach((t) => {
+      if (!byId(t)) return;
+      if (!byFrom.has(l.from)) byFrom.set(l.from, []);
+      byFrom.get(l.from).push({ t, tone: l.tone, label: l.label });
+    }));
+    byFrom.forEach((list, from) => {
+      out.push(`## ${nameOf(from)}`);
+      list.forEach(({ t, tone, label }) => {
+        const k = LINK_TONES.find((x) => x.id === tone);
+        out.push(`- **${k ? k.label : '关联'}**${label ? `（${label}）` : ''} → ${nameOf(t)}`);
+      });
+      out.push('');
+    });
+    const text = out.join('\n');
+    window.__lastOutline = text;   // 给自动化留个把手
+    copyText(text, '提纲已复制到剪贴板');
+  }
 
   const openTagEditor = (s) => {
     const all = [...new Set(st.stickers.flatMap((x) => tagsOf(x)))].sort((a, b) => a.localeCompare(b, 'zh'));
@@ -7676,11 +9391,18 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     const pad = 56;
     const W = Math.ceil(box.w + pad * 2);
     const H = Math.ceil(box.h + pad * 2);
-    const k = 2;
+    // iOS Safari 的画布面积上限大约 1700 万像素：一块大板子按 2 倍导出，
+    // 会直接把标签页顶死——系统重载之后看起来就像"被踢回登录页"。
+    // 所以按面积反算倍率：宁可像素少一点，也不能让整页崩掉。
+    const touch = navigator.maxTouchPoints > 1;
+    const MAX_PIX = touch ? 9e6 : 18e6;
+    let k = 2;
+    while (k > 0.8 && W * H * k * k > MAX_PIX) k = Math.round((k - 0.2) * 100) / 100;
     const cv = document.createElement('canvas');
-    cv.width = W * k;
-    cv.height = H * k;
+    cv.width = Math.max(1, Math.round(W * k));
+    cv.height = Math.max(1, Math.round(H * k));
     const g = cv.getContext('2d');
+    if (!g) { toast('这个浏览器分不出画布，可以改用「分享页」', 'err'); return; }
     g.scale(k, k);
     g.fillStyle = st.bg === 'wood' ? '#c8a97e' : st.bg === 'linen' ? '#eae4d8' : st.bg === 'plain' ? '#efeae0' : '#f2ede3';
     g.fillRect(0, 0, W, H);
@@ -7866,6 +9588,50 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
           g.fillStyle = c;
           g.fillRect(x + 14 + k * (cw + gap), y + 14 + r * (ch + gap), cw, ch);
         });
+      } else if (s.kind === 'day') {
+        const info = dayInfo(s);
+        const since = s.mode === 'since';
+        g.textAlign = 'left';
+        g.textBaseline = 'top';
+        g.font = fontOf(s, fs - 1);
+        g.fillStyle = 'rgba(60,50,40,.72)';
+        g.fillText(String(s.text || '').slice(0, 14), x + 14, y + 12);
+        g.fillStyle = '#2a251e';
+        g.font = `400 ${Math.round(Math.min(56, s.h * 0.42))}px "Songti SC",Georgia,serif`;
+        g.fillText(info ? String(info.abs) : '—', x + 14, y + s.h * 0.3);
+        const wNum = g.measureText(info ? String(info.abs) : '—').width;
+        g.fillStyle = 'rgba(60,50,40,.5)';
+        g.font = fontOf(s, 10);
+        g.fillText(info && info.abs === 0 ? '就是今天' : '天', x + 18 + wNum, y + s.h * 0.62);
+        g.font = '9px "SF Mono",Consolas,monospace';
+        g.fillStyle = 'rgba(60,50,40,.5)';
+        if (info) g.fillText(`${since ? '从' : '距离'} ${info.target.getFullYear()}.${String(info.target.getMonth() + 1).padStart(2, '0')}.${String(info.target.getDate()).padStart(2, '0')}`, x + 14, y + s.h - 22);
+      } else if (s.kind === 'gantt') {
+        const tasks = (Array.isArray(s.tasks) ? s.tasks : []).map((t, i) => ganttTaskFix(t, i));
+        const rg = ganttRange(tasks.length ? tasks : [{ from: todayISO(), to: todayISO() }]);
+        g.textAlign = 'left';
+        g.textBaseline = 'top';
+        g.font = fontOf(s, fs);
+        g.fillStyle = 'rgba(40,35,28,.9)';
+        g.fillText(String(s.text || '工期').slice(0, 16), x + 14, y + 10);
+        const gx = x + 14 + Math.min(88, s.w * 0.3);
+        const gw = s.w - 28 - Math.min(88, s.w * 0.3);
+        let gy = y + 34;
+        tasks.slice(0, 5).forEach((t) => {
+          const l = gx + (ganttPct(t.from, rg) / 100) * gw;
+          const w = Math.max(4, (ganttPct(t.to, rg) / 100) * gw - (ganttPct(t.from, rg) / 100) * gw);
+          g.fillStyle = 'rgba(40,35,28,.55)';
+          g.font = fontOf(s, 8.5);
+          g.textAlign = 'right';
+          g.fillText(String(t.text || '一段').slice(0, 6), gx - 6, gy + 1);
+          g.textAlign = 'left';
+          g.fillStyle = 'rgba(168,56,42,.62)';
+          g.fillRect(l, gy, w, 9);
+          gy += 15;
+        });
+        const tPct = ((new Date().setHours(0, 0, 0, 0) - rg.lo) / rg.span);
+        g.fillStyle = 'rgba(40,35,28,.45)';
+        g.fillRect(gx + tPct * gw, y + 30, 1, Math.max(10, gy - y - 34));
       } else if (s.kind === 'toc') {
         g.textAlign = 'left';
         g.textBaseline = 'top';
@@ -7938,6 +9704,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   paintUndo();
 
   drawLinks();
+  paintStaples();
   paintGroups();
   paintStage();
   scheduleMini();
@@ -7945,9 +9712,17 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   paintOrder();
   paintInbox();
   paintDue();
+  // 环境声：先记住上次的选择，等第一次手势再把 AudioContext 拉起来
+  try { st.ambient = localStorage.getItem('inksime.ambient') || 'off'; } catch (e) { st.ambient = 'off'; }
+  if (st.ambient !== 'off') {
+    const kick = () => { SND.ambient(st.ambient); window.removeEventListener('pointerdown', kick); };
+    window.addEventListener('pointerdown', kick, { once: true });
+  }
+
   paintTrays();
   paintPenBtn();
   paintRibbon();
+  paintTocBack();
   if (!st.doodleShow) bw.classList.add('doodle-off');
   if (st.focusId) {
     const target = byId(st.focusId);
@@ -7982,6 +9757,13 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   const onKey = (e) => {
     if (e.target.closest('input, textarea, [contenteditable]')) return;
     if (contextMenuOpen()) return;
+    // 折角是最上面那一层：Esc 先把折角折回去
+    if (e.key === 'Escape' && document.querySelector('.stk.flap-open')) {
+      document.querySelectorAll('.stk.flap-open').forEach((x) => x.classList.remove('flap-open'));
+      st.flapOpen = null;
+      e.preventDefault();
+      return;
+    }
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
 
@@ -8011,6 +9793,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       if (e.key === 'Escape') {
         if (st.timeView) exitTimeline();
         if (linkFrom) setLinkMode(null);
+        if (stapleFrom) setStapleMode(null);
         if (branchFrom) clearBranch();
         if (st.eraser) paintEraser(false);
         if (st.pen) togglePen(false);
@@ -8041,6 +9824,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     } else if (e.key === 'Escape') {
       if (st.timeView) { exitTimeline(); return; }
       if (linkFrom) setLinkMode(null);
+      if (stapleFrom) setStapleMode(null);
       if (st.pen) { togglePen(false); return; }
       if (st.eraser) { paintEraser(false); return; }
       deselect();
@@ -8177,7 +9961,10 @@ function openTemplates(ctx, view, surface, stage) {
             ...(tpl.sub ? { sub: tpl.sub } : {}),
             ...(tpl.days ? { days: tpl.days.slice() } : {}),
             ...(tpl.rows ? { rows: tpl.rows.map((r) => r.slice()) } : {}),
-            ...(tpl.tasks ? { tasks: tpl.tasks.map((t) => ({ id: uid(), text: t.text, done: !!t.done })) } : {}),
+            ...(tpl.tasks ? { tasks: tpl.tasks.map((t) => ({ ...t, id: uid() })) } : {}),
+            ...(tpl.date ? { date: tpl.date } : {}),
+            ...(tpl.mode ? { mode: tpl.mode } : {}),
+            ...(tpl.annual ? { annual: tpl.annual } : {}),
             ...(tpl.colors ? { colors: tpl.colors.slice() } : {}),
             ...(tpl.lang ? { lang: tpl.lang } : {}),
             ...(tpl.title ? { title: tpl.title } : {}),

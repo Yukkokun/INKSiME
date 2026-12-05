@@ -672,11 +672,14 @@ html[data-theme="dark"] .gate-left{background:#0b0a09;border-right:1px solid #24
 #bCount{white-space:nowrap}
 .board-view{
   flex:1;overflow:auto;position:relative;cursor:grab;
+  /* 手机上自己接管手势：双指捏合是"缩放画布"，不是"缩放网页" */
+  touch-action:none;-webkit-user-select:none;user-select:none;
   background-color:var(--paper-3);
   background-image:radial-gradient(var(--line) 1px, transparent 1px);
   background-size:20px 20px;
 }
 .board-view.panning{cursor:grabbing}
+.board-view.pinching{cursor:zoom-in}
 .board-surface{position:relative}
 .board-stage{position:relative;transform-origin:0 0}
 .board-loading{
@@ -3282,6 +3285,18 @@ body.stamp-mode .stk *{cursor:none}
 .ct-sub.out{animation:ctOut .1s ease both}
 .ct-sub .ct-head{padding-top:5px}
 
+/* 带一行说明的条目：标题在上、解释在下，两行也读得清 */
+.ct.wide,.ct-sub.wide{min-width:238px}
+.ct-item.has-desc{align-items:flex-start;padding:6px 8px 7px}
+.ct-item.has-desc .ct-ic{margin-top:1px}
+.ct-item.has-desc .ct-caret{margin-top:1px}
+.ct-item.has-desc .ct-lab{display:flex;flex-direction:column;gap:1px;white-space:normal;overflow:visible}
+.ct-desc{
+  font-size:10.5px;line-height:1.34;color:var(--ink-4);
+  letter-spacing:.01em;white-space:normal;
+}
+.ct-item:hover .ct-desc,.ct-item.focus .ct-desc,.ct-item.open .ct-desc{color:var(--ink-3)}
+
 @media (prefers-reduced-motion: reduce){
   .ct-sub{animation:none}
 }
@@ -3312,7 +3327,7 @@ body.stamp-mode .stk *{cursor:none}
 .code-copy.done{opacity:.95;color:#7fae7a}
 .code-body{flex:1;min-height:0;display:flex;font-family:var(--f-mono)}
 .code-nums{
-  margin:0;padding:9px 7px 12px 8px;text-align:right;user-select:none;
+  margin:0 0 0 9px;padding:9px 7px 12px 6px;text-align:right;user-select:none;
   font-size:11px;line-height:1.6;opacity:.28;overflow:hidden;
   border-right:1px solid color-mix(in srgb,currentColor 11%,transparent);
 }
@@ -4033,16 +4048,24 @@ body.branching .board-view{cursor:cell}
 }
 .fiber-off .stk-fiber{display:none}
 
-/* ---------- 语义缩放：离得远了，只留纸色和标题 ---------- */
+/* ---------- 语义缩放：离得远了，只留纸色和内容 ----------
+   字号 = 12px / --z：纸被缩到 30% 时，字在屏幕上仍然是 12px。
+   否则手机上就是一排纯色块（上一版正是如此）。 */
 .stk-far{
-  position:absolute;inset:0;display:none;align-items:center;justify-content:center;
-  padding:10px;text-align:center;pointer-events:none;
-  font-family:var(--f-serif);font-size:13px;line-height:1.35;color:var(--ink-2);
-  background:color-mix(in srgb,var(--paper) 12%,transparent);
+  position:absolute;inset:0;display:none;
+  padding:calc(10px / var(--z,1));
+  text-align:left;pointer-events:none;
+  font-family:var(--f-serif);
+  font-size:calc(12px / var(--z,1));
+  line-height:1.4;color:var(--ink-2);
   border-radius:inherit;overflow:hidden;
   word-break:break-word;
+  box-sizing:border-box;
+  z-index:5;
 }
-.bw-far .stk-far{display:flex}
+.bw-far .stk-far{display:block}
+/* 纸本身是 3D 上下文，压在上面；远看时把它降下去，摘要才看得见 */
+.bw-far .stk-3d{z-index:0}
 .bw-far .stk-face > *:not(.stk-fiber){opacity:0}
 .bw-far .stk-h{display:none !important}
 .bw-far .stk-due,.bw-far .stk-tags{display:none}
@@ -4252,3 +4275,542 @@ body.branching .board-view{cursor:cell}
 .pick-photo:hover{border-color:var(--ink-4)}
 .pick-photo img{width:100%;height:86px;object-fit:cover;border-radius:3px;display:block}
 .pick-photo b{font-size:10px;font-weight:400;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+
+/* ==========================================================================
+   35. 目录卡回程 / 落地光 / 手机上的板子
+   ========================================================================== */
+
+/* 从目录跳出去以后，左下角留一条"回到目录" */
+.toc-back{
+  position:absolute;left:20px;bottom:58px;z-index:9360;max-width:min(280px,52vw);
+  animation:popIn .22s var(--ease-spring);
+}
+.toc-back[hidden]{display:none}
+.tb-btn{
+  display:flex;align-items:center;gap:7px;width:100%;
+  border:1px solid color-mix(in srgb,var(--ink) 16%,transparent);
+  background:color-mix(in srgb,var(--paper) 94%,transparent);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border-radius:999px;padding:5px 12px 5px 8px;cursor:pointer;font:inherit;color:var(--ink);
+  box-shadow:0 10px 24px -18px rgba(25,23,19,.75),0 1px 0 rgba(255,255,255,.5) inset;
+  transition:transform .16s var(--ease-spring),border-color .16s;
+}
+.tb-btn:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--ink) 34%,transparent)}
+.tb-ico{
+  width:20px;height:20px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink-2);
+}
+.tb-main{display:flex;flex-direction:column;gap:0;min-width:0;text-align:left}
+.tb-main b{font-size:11px;font-weight:500;line-height:1.3}
+.tb-main em{font-style:normal;font-family:var(--f-mono);font-size:9px;color:var(--ink-4);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+
+/* 飞到某张纸时，落定的一圈光 */
+.stk.landed .stk-3d::after{
+  content:"";position:absolute;inset:-6px;border-radius:6px;pointer-events:none;
+  border:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent);
+  animation:landPulse 1s var(--ease) forwards;
+}
+@keyframes landPulse{
+  0%{opacity:0;transform:scale(.9)}
+  22%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(1.06)}
+}
+@media (prefers-reduced-motion:reduce){.stk.landed .stk-3d::after{animation:none;opacity:.6}}
+
+/* 多张目录卡时的选择 */
+.toc-pick{display:flex;flex-direction:column;gap:1px;max-height:44vh;overflow:auto}
+.toc-pick-row{
+  display:flex;align-items:center;gap:8px;border:0;background:none;border-radius:5px;
+  padding:6px 6px;font:inherit;cursor:pointer;text-align:left;color:var(--ink);
+}
+.toc-pick-row:hover{background:var(--paper-3)}
+.toc-pick-row i{display:flex;color:var(--ink-3);flex:none}
+.toc-pick-row b{flex:1;min-width:0;font-size:11.5px;font-weight:400;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toc-pick-row em{font-style:normal;font-family:var(--f-mono);font-size:9px;color:var(--ink-4)}
+
+/* ---------- 手机上的板子：信息栏瘦一点，别把画布挤没了 ---------- */
+@media (max-width:760px){
+  .board-bar{height:44px;gap:6px;padding:0 8px}
+  .board-name{font-size:13.5px;max-width:44vw}
+  .board-bar #bAdd{padding:0 9px;height:28px;font-size:11px}
+  .board-bar .bar-sep{display:none}
+  .board-bar .board-tools{gap:2px}
+  .toc-back{left:12px;bottom:54px;max-width:64vw}
+  .b-trays{left:12px;bottom:12px}
+  /* 游客提示条：一行放下，别占两行把内容顶下去 */
+  .guest-bar{font-size:10.5px;gap:6px;padding:7px 12px;flex-wrap:nowrap;line-height:1.4}
+  .guest-bar .gb-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .guest-bar .gb-text b{display:none}
+  .guest-bar .gb-cta{font-size:10.5px;white-space:nowrap;border:0;padding:0;flex:none}
+  .stk-far{font-size:calc(12.5px / var(--z,1))}
+}
+
+/* ==========================================================================
+   36. 倒计时 / 纪念日 / 迷你甘特
+   ========================================================================== */
+/* 这几种卡是"整块画在纸上"的，必须自己留出纸边——
+   以前它们直接贴在边缘上，字和纸的边界粘在一起，很难看。 */
+.qr-card,.prog-card,.sw-card,.toc-card,.day-card,.gantt-card{
+  padding:13px 14px 12px;box-sizing:border-box;
+}
+.day-card{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;gap:2px}
+.day-title{
+  border:0;background:none;font-family:var(--f-serif);font-size:13px;color:inherit;
+  padding:0;outline:none;width:100%;opacity:.86;line-height:1.35;
+}
+.day-face{display:flex;align-items:baseline;gap:5px;flex:1;min-height:0;align-items:flex-end;padding:2px 0 3px}
+.day-face b{
+  font-family:var(--f-serif);font-weight:400;font-size:44px;line-height:.92;
+  letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+}
+.day-face em{font-style:normal;font-size:11px;color:var(--ink-3);padding-bottom:4px}
+.day-face.late b{color:var(--accent)}
+.day-cap{font-family:var(--f-mono);font-size:9px;color:var(--ink-4);letter-spacing:.02em;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day-tools{
+  display:flex;align-items:center;gap:4px;flex-wrap:wrap;
+  padding-top:7px;border-top:1px solid var(--line-2);margin-top:5px;
+}
+.day-seg{
+  border:1px solid var(--line);background:var(--paper-2);border-radius:3px;
+  font:inherit;font-size:9px;color:var(--ink-3);padding:1px 5px;cursor:pointer;
+}
+.day-seg.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.day-ann{display:inline-flex;align-items:center;gap:3px;font-size:9px;color:var(--ink-3);cursor:pointer}
+.day-ann input{width:10px;height:10px;margin:0}
+.day-date{
+  flex:1 1 100%;order:2;margin:1px 0 0;border:0;background:none;padding:0;
+  font-family:var(--f-mono);font-size:9px;color:var(--ink-4);outline:none;
+  max-width:none;min-width:0;
+}
+.day-date::-webkit-calendar-picker-indicator{opacity:.4;cursor:pointer;margin-left:2px}
+.day-date:hover{color:var(--ink-2)}
+
+/* ---------- 甘特 ---------- */
+.gantt-card{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;gap:4px}
+.gantt-title{
+  border:0;background:none;font-family:var(--f-serif);font-size:13px;color:inherit;
+  padding:0;outline:none;width:100%;
+}
+.gantt-body{position:relative;flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:5px}
+.g-row{display:flex;align-items:center;gap:6px;min-height:0}
+.g-lab{
+  width:34%;max-width:78px;flex:none;font-size:9.5px;color:var(--ink-3);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.g-track{position:relative;flex:1;height:11px;border-radius:3px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.g-bar{
+  position:absolute;top:0;height:100%;border-radius:3px;cursor:grab;
+  background:color-mix(in srgb,var(--accent) 62%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent);
+  transition:background-color .14s;
+}
+.g-bar:hover{background:color-mix(in srgb,var(--accent) 78%,transparent)}
+.g-bar:active{cursor:grabbing}
+.g-grip{
+  position:absolute;right:0;top:0;bottom:0;width:6px;border-radius:3px;
+  background:color-mix(in srgb,#fff 30%,transparent);cursor:ew-resize;
+}
+.g-today{
+  position:absolute;top:0;bottom:14px;width:1px;pointer-events:none;
+  background:color-mix(in srgb,var(--ink) 40%,transparent);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--paper) 60%,transparent);
+}
+.g-add{
+  align-self:flex-start;border:0;background:none;font:inherit;font-size:9px;
+  color:var(--ink-4);cursor:pointer;padding:0;
+}
+.g-add:hover{color:var(--ink)}
+
+/* ==========================================================================
+   37. 关联面板 / 加密分享
+   ========================================================================== */
+.rel-grp{margin:14px 0 2px}
+.rel-grp h4{
+  display:flex;align-items:baseline;gap:7px;margin:0 2px 4px;
+  font-family:var(--f-mono);font-size:9.5px;font-weight:400;letter-spacing:.1em;color:var(--ink-4);
+}
+.rel-grp h4 span{
+  font-size:8.5px;padding:0 4px;border-radius:999px;
+  background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink-3);
+}
+.rel-row{
+  display:flex;align-items:center;gap:9px;width:100%;text-align:left;
+  border:0;background:none;border-radius:5px;padding:6px 7px;cursor:pointer;font:inherit;color:var(--ink);
+}
+.rel-row:hover{background:var(--paper-3)}
+.rel-row > i{width:13px;height:16px;border-radius:2px;border:1px solid rgba(25,23,19,.12);flex:none}
+.rel-row > span{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.rel-row b{font-size:12.5px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rel-row em{font-style:normal;font-size:9.5px;color:var(--ink-4)}
+.rel-row svg{color:var(--ink-4);flex:none}
+
+/* 倒计时卡：日期单独一行（布局在 section 36 里定义） */
+
+/* 甘特条：再实一点，缩小时也看得见 */
+.g-bar{background:color-mix(in srgb,var(--accent) 72%,transparent)}
+.g-bar:hover{background:color-mix(in srgb,var(--accent) 88%,transparent)}
+
+/* 生成加密链接的浮层 */
+.share-pop{width:330px}
+.share-opt{
+  display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;
+  border:1px solid var(--line);background:var(--paper-2);border-radius:6px;
+  padding:9px 10px;font:inherit;cursor:pointer;color:var(--ink);margin-bottom:6px;
+}
+.share-opt:hover{border-color:var(--ink-4);background:var(--paper)}
+.share-opt svg{flex:none;color:var(--ink-3);margin-top:1px}
+.share-opt b{display:block;font-size:11.5px;font-weight:500}
+.share-opt em{display:block;font-style:normal;font-size:9.5px;color:var(--ink-4);line-height:1.5;margin-top:1px}
+.lk-pw{
+  font-family:var(--f-mono);font-size:15px;letter-spacing:.1em;text-align:center;
+  padding:9px 0;border:1px dashed var(--ink-4);border-radius:5px;background:var(--paper-3);
+  user-select:all;
+}
+.lk-row{display:flex;gap:5px;margin-top:8px}
+.lk-row .input{flex:1;min-width:0;font-family:var(--f-mono);font-size:10px}
+.lk-tip{font-size:10px;line-height:1.7;color:var(--ink-3);margin:9px 0 0}
+.lk-tip b{font-weight:500;color:var(--ink-2)}
+
+/* 打开加密链接时的整页壳 */
+.look-shell{
+  position:fixed;inset:0;z-index:300;overflow:auto;
+  background:var(--paper);color:var(--ink);font-family:var(--f-sans);
+  display:flex;align-items:center;justify-content:center;padding:24px;
+}
+.look-shell.is-open{display:block;padding:0;background:#eae4d8}
+.look-card{
+  width:min(430px,100%);background:var(--paper-2);border:1px solid var(--line);border-radius:9px;
+  padding:26px 24px 22px;box-shadow:0 30px 70px -50px rgba(25,23,19,.8);
+}
+.look-brand{
+  font-family:var(--f-mono);font-size:9px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--ink-4);margin-bottom:10px;
+}
+.look-card h1{font-family:var(--f-serif);font-size:21px;font-weight:400;margin:0 0 8px;line-height:1.35}
+.look-card p{font-size:12px;line-height:1.75;color:var(--ink-3);margin:0 0 16px}
+.look-card .input{width:100%;font-family:var(--f-mono);letter-spacing:.08em}
+.look-err{
+  margin-top:10px;font-size:11px;color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 8%,transparent);
+  border-left:2px solid var(--accent);padding:6px 9px;
+}
+.look-err[hidden]{display:none}
+.look-go{
+  margin-top:16px;width:100%;height:36px;border:0;border-radius:5px;cursor:pointer;
+  background:var(--ink);color:var(--paper);font:inherit;font-size:12.5px;
+  transition:opacity .15s;
+}
+.look-go:hover{opacity:.88}
+.look-go[disabled]{opacity:.5;cursor:default}
+.look-frame{display:block;width:100%;height:calc(100vh - 34px);border:0;background:#eae4d8}
+.look-bar{
+  position:absolute;left:0;right:0;top:0;z-index:2;display:flex;align-items:center;gap:8px;
+  padding:7px 12px;background:rgba(25,23,19,.72);color:#f4efe0;
+  font-family:var(--f-mono);font-size:10px;letter-spacing:.06em;backdrop-filter:blur(6px);
+}
+.look-bar b{font-family:var(--f-serif);font-size:12px;font-weight:400;letter-spacing:0}
+.look-bar button{
+  margin-left:auto;border:0;background:rgba(255,255,255,.16);color:inherit;
+  font:inherit;font-size:10px;padding:3px 9px;border-radius:999px;cursor:pointer;
+}
+.look-frame-wrap{position:relative;height:100vh;padding-top:34px;box-sizing:border-box}
+
+/* ==========================================================================
+   38. 时间锁 / 遗忘曲线 / 镇纸 / 年轮 / 撕成两半 / 论证地图
+   ========================================================================== */
+
+/* ---------- 时间锁：纸角一条小封条 ---------- */
+.stk-chain{
+  /* 挂在纸的上沿外：像一枚封条，不压住第一行字 */
+  position:absolute;left:9px;top:-9px;z-index:8;display:inline-flex;align-items:center;gap:3px;
+  padding:1px 6px 1px 5px;border-radius:3px 3px 2px 2px;
+  font-family:var(--f-mono);font-size:8.5px;letter-spacing:.02em;
+  color:color-mix(in srgb,var(--accent) 82%,var(--ink));
+  background:color-mix(in srgb,var(--paper) 78%,#fff);
+  border:1px solid color-mix(in srgb,var(--accent) 34%,transparent);
+  box-shadow:0 1px 2px rgba(25,23,19,.06);
+  pointer-events:auto;cursor:default;
+}
+.stk-chain b{font-weight:400}
+
+/* 锁住期间：内容碰不得（位置还能拖） */
+.stk.timelock .stk-text,
+.stk.timelock .it,
+.stk.timelock input,
+.stk.timelock textarea,
+.stk.timelock button:not([data-rev]):not([data-chain]),
+.stk.timelock [contenteditable]{pointer-events:none !important}
+.stk.timelock .stk-front::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 12%,transparent);
+}
+
+/* ---------- 遗忘曲线：右下角一颗小圆点 ---------- */
+.stk-rev{
+  /* 挂在纸的下沿外：像贴了一枚小标签 */
+  position:absolute;right:9px;bottom:-10px;z-index:8;
+  display:inline-flex;align-items:center;gap:3px;
+  border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);
+  background:color-mix(in srgb,var(--paper) 80%,#fff);
+  border-radius:999px;padding:1px 5px 1px 3px;cursor:pointer;
+  font-family:var(--f-mono);font-size:8.5px;color:var(--ink-3);
+  opacity:.62;transition:opacity .16s,transform .16s var(--ease-spring),border-color .16s;
+}
+.stk-rev:hover{opacity:1;transform:translateY(-1px)}
+.stk-rev i{width:5px;height:5px;border-radius:50%;background:color-mix(in srgb,var(--ink) 30%,transparent)}
+.stk-rev b{font-weight:400}
+.stk-rev.due{
+  opacity:1;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 42%,transparent);
+  background:color-mix(in srgb,var(--accent) 8%,var(--paper));
+}
+.stk-rev.due i{background:var(--accent);animation:revPulse 1.9s infinite}
+/* 角上挂了东西时，标签条往上让一让 */
+.stk.hasRev .stk-tags,.stk.timelock .stk-tags{bottom:19px}
+@keyframes revPulse{
+  0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 50%,transparent)}
+  60%{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 0%,transparent)}
+}
+@media (prefers-reduced-motion:reduce){.stk-rev.due i{animation:none}}
+
+/* ---------- 镇纸：更实的影子、更稳的重心 ---------- */
+.stk.heavy{box-shadow:0 16px 30px -14px rgba(25,23,19,.65),0 3px 6px rgba(25,23,19,.2)}
+.stk.heavy .stk-face{box-shadow:inset 0 -10px 18px -14px rgba(25,23,19,.4)}
+.stk.heavy.dragging{box-shadow:0 30px 52px -20px rgba(25,23,19,.72)}
+.stk.heavy .stk-pin{transform:scale(1.08)}
+
+/* ---------- 年轮：越久越泛黄 ---------- */
+.stk.age-1 .stk-fiber{background-color:rgba(120,95,45,.035)}
+.stk.age-2 .stk-fiber{background-color:rgba(120,95,45,.07)}
+.stk.age-3 .stk-fiber{background-color:rgba(110,85,40,.11)}
+.stk.age-3 .stk-face{box-shadow:inset 0 0 22px -12px rgba(90,70,30,.45)}
+
+/* 远看时，锁和复习标记也得在 */
+.bw-far .stk-chain,.bw-far .stk-rev{opacity:1 !important}
+
+/* ---------- 撕成两半：飞开一下 ---------- */
+.stk.tear-apart .stk-3d{animation:tearApart .42s var(--ease) both}
+@keyframes tearApart{
+  0%{transform:translateX(0) rotate(0)}
+  45%{transform:translateX(var(--tx,10px)) rotate(1.6deg)}
+  100%{transform:translateX(0) rotate(0)}
+}
+
+/* ---------- 论证地图：四种语气 ---------- */
+.ln.tone-support{stroke:#3f6b4a;stroke-dasharray:none}
+.ln.tone-rebut{stroke:#a8382a;stroke-dasharray:6 4}
+.ln.tone-extend{stroke:#2f4f86;stroke-dasharray:2 5}
+.ln.tone-example{stroke:#8a5a2b;stroke-dasharray:1 4;stroke-width:1.6}
+.ln.tone-support + .ln-dot,.ln.tone-rebut + .ln-dot,
+.ln.tone-extend + .ln-dot,.ln.tone-example + .ln-dot{fill:#fff}
+
+/* ==========================================================================
+   39. 回声 / 笔压 / 纸的触感 / 环境声
+   ========================================================================== */
+
+/* ---------- 回声：极淡的虚线，像纸上浮起来的记忆 ---------- */
+.board-echo{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:0}
+.echo-ln{
+  fill:none;stroke:color-mix(in srgb,var(--ink-2) 20%,transparent);
+  stroke-width:.9;stroke-dasharray:1 8;stroke-linecap:round;
+  animation:echoIn .5s var(--ease) both;
+}
+@keyframes echoIn{
+  0%{opacity:0;stroke-dashoffset:24}
+  60%{opacity:.55}
+  100%{opacity:.42;stroke-dashoffset:0}
+}
+@media (prefers-reduced-motion:reduce){.echo-ln{animation:none;opacity:.6}}
+
+.echo-list{display:flex;flex-direction:column;gap:1px}
+.echo-row{
+  display:flex;align-items:center;gap:9px;width:100%;text-align:left;
+  border:0;background:none;border-radius:5px;padding:7px;cursor:pointer;font:inherit;color:var(--ink);
+}
+.echo-row:hover{background:var(--paper-3)}
+.echo-row > i{width:13px;height:16px;border-radius:2px;border:1px solid rgba(25,23,19,.12);flex:none}
+.echo-row > span{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.echo-row b{font-size:12.5px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.echo-row em{font-style:normal;font-size:9.5px;color:var(--ink-4);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--f-mono)}
+.echo-row svg{color:var(--ink-4);flex:none}
+
+/* ---------- 纸的触感：拖动时纸面过一道光 ---------- */
+.stk-sheen{
+  position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;
+  opacity:0;transform:translateX(var(--sx,0px));
+  background:linear-gradient(100deg,
+    transparent 26%, rgba(255,255,255,.34) 44%,
+    rgba(255,255,255,.5) 50%, rgba(255,255,255,.12) 57%, transparent 72%);
+  transition:opacity .34s var(--ease),transform .1s linear;
+}
+.stk.bending .stk-sheen{opacity:.9;transition:opacity .1s linear,transform .06s linear}
+.stk.dragging .stk-front{box-shadow:inset 0 0 30px -16px rgba(255,255,255,.95)}
+.stk.dragging.heavy .stk-sheen{opacity:.55}
+
+/* 显示浮层里的"环境声"一行 */
+.po-sect{margin:10px 0 2px;padding-top:10px;border-top:1px solid var(--line-2)}
+.po-sect > b{display:block;font-size:10.5px;font-weight:400;color:var(--ink-2);margin-bottom:5px}
+.po-sect .po-seg-row{padding:0;margin:0}
+
+/* ==========================================================================
+   40. 纸的器物：提灯 / 背面透印 / 影随日移 / 磨损 / 折角暗记 / 订书钉
+   ========================================================================== */
+
+/* ---------- 40.1 提灯夜读 ----------
+   不是"遮罩式专注"，是"拿一盏灯照纸"：光跟着指针走，圈外的纸只剩轮廓。 */
+.lamp{
+  position:absolute;left:0;right:var(--rib);top:0;bottom:0;z-index:60;
+  pointer-events:none;opacity:1;transition:opacity .3s var(--ease);
+  background:
+    radial-gradient(circle 210px at var(--lx,50%) var(--ly,40%),
+      rgba(12,10,8,0) 0 52%,
+      rgba(12,10,8,.26) 74%,
+      rgba(10,8,7,.84) 96%);
+}
+.lamp[hidden]{display:none}
+.lamp-glow{
+  position:absolute;left:var(--lx,50%);top:var(--ly,40%);
+  width:560px;height:560px;margin:-280px 0 0 -280px;border-radius:50%;
+  background:radial-gradient(circle, rgba(255,194,112,.18), rgba(255,182,92,.06) 46%, transparent 68%);
+  mix-blend-mode:screen;
+}
+/* 灯亮着的时候，墙上那层暗角就别再叠一层了 */
+.bw-lamp .board-wrap::after{opacity:.2}
+.bw-lamp .board-bar .board-name{color:var(--ink-2)}
+
+/* ---------- 40.2 背面的透印 ---------- */
+.stk-ghost{
+  position:absolute;inset:0;z-index:0;padding:14px 13px;overflow:hidden;
+  transform:scaleX(-1);opacity:.085;filter:blur(.45px);
+  font-size:14px;line-height:1.6;color:currentColor;
+  white-space:pre-wrap;word-break:break-word;pointer-events:none;
+  -webkit-mask-image:linear-gradient(100deg, rgba(0,0,0,1), rgba(0,0,0,.3));
+  mask-image:linear-gradient(100deg, rgba(0,0,0,1), rgba(0,0,0,.3));
+}
+.stk-back > .bk-top,.stk-back > .stk-note,.stk-back > .bk-foot{position:relative;z-index:1}
+.stk.flipping .stk-ghost{filter:none}
+
+/* ---------- 40.3 磨损 ----------
+   年轮是"放旧了"，磨损是"摸旧了"：摩擦痕在四角，褶子宽而软，最后边也磨出小口子。
+   用 normal 混合而不是 multiply——磨白的地方要真的变白，不能只会变深。 */
+.stk-front::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;
+  opacity:0;transition:opacity .6s var(--ease);
+  background:
+    radial-gradient(26% 22% at 1% 1%, rgba(92,74,50,.12), transparent 72%),
+    radial-gradient(24% 20% at 99% 99%, rgba(92,74,50,.14), transparent 72%);
+}
+.stk.wear-1 .stk-front::before{opacity:1}
+.stk.wear-2 .stk-front::before,
+.stk.wear-3 .stk-front::before{opacity:1}
+/* 细褶：宽而软的一道，不是一条画上去的线 */
+.stk.wear-2 .stk-front::before{
+  background:
+    radial-gradient(14% 12% at 0% 0%, rgba(255,255,255,.3), transparent 76%),
+    radial-gradient(15% 13% at 100% 100%, rgba(255,255,255,.26), transparent 76%),
+    radial-gradient(32% 26% at 1% 1%, rgba(92,74,50,.16), transparent 74%),
+    radial-gradient(30% 24% at 99% 99%, rgba(92,74,50,.18), transparent 74%),
+    linear-gradient(118deg, transparent 42%, rgba(255,255,255,.14) 46.5%,
+      rgba(255,255,255,.2) 48.4%, rgba(88,70,46,.08) 51.5%, transparent 56%);
+}
+.stk.wear-3 .stk-front::before{
+  background:
+    radial-gradient(17% 14% at 0% 0%, rgba(255,255,255,.34), transparent 76%),
+    radial-gradient(18% 15% at 100% 100%, rgba(255,255,255,.3), transparent 76%),
+    radial-gradient(36% 28% at 0% 0%, rgba(88,70,46,.2), transparent 74%),
+    radial-gradient(34% 26% at 100% 100%, rgba(88,70,46,.22), transparent 74%),
+    linear-gradient(118deg, transparent 42%, rgba(255,255,255,.12) 46.5%,
+      rgba(255,255,255,.17) 48.4%, rgba(88,70,46,.07) 51.5%, transparent 56%),
+    radial-gradient(7px 4px at 9% 0%, rgba(88,70,46,.2), transparent 72%),
+    radial-gradient(6px 4px at 34% 100%, rgba(88,70,46,.17), transparent 72%),
+    radial-gradient(6px 4px at 63% 0%, rgba(88,70,46,.18), transparent 72%),
+    radial-gradient(6px 3px at 88% 100%, rgba(88,70,46,.16), transparent 72%),
+    radial-gradient(5px 3px at 20% 100%, rgba(88,70,46,.15), transparent 72%),
+    radial-gradient(5px 3px at 76% 0%, rgba(88,70,46,.14), transparent 72%);
+}
+
+/* ---------- 40.4 折角暗记 ---------- */
+.stk-flap{
+  position:absolute;right:0;bottom:0;width:26px;height:26px;z-index:6;
+  padding:0;border:0;background:transparent;cursor:pointer;
+  clip-path:polygon(100% 0, 100% 100%, 0 100%);
+  -webkit-clip-path:polygon(100% 0, 100% 100%, 0 100%);
+}
+.stk-flap .fl-tip{
+  position:absolute;inset:0;display:block;
+  background:linear-gradient(315deg,
+    rgba(255,255,255,.96) 0 45%, rgba(0,0,0,.14) 51%, rgba(0,0,0,.03) 100%);
+  box-shadow:-1px -1px 3px rgba(25,23,19,.18);
+  transition:transform .18s var(--ease), opacity .18s;
+}
+.stk-flap:hover .fl-tip{transform:scale(1.12) translate(-1px,-1px)}
+.stk-flap:active .fl-tip{transform:scale(.96)}
+.stk-flap-note{
+  position:absolute;right:0;bottom:0;z-index:5;
+  /* 画布缩到 52% 时，12px 只剩 6px——按 --z 反算，屏幕上至少 9px 才看得清 */
+  max-width:min(240px, calc(200px / var(--z,1)));min-width:118px;
+  padding:8px 10px 9px;border:1px solid var(--line);border-radius:2px;
+  background:var(--paper-2);color:var(--ink);text-align:left;
+  font-family:inherit;font-size:max(12px, calc(9px / var(--z,1)));
+  line-height:1.5;letter-spacing:.01em;
+  box-shadow:0 9px 20px -9px rgba(25,23,19,.55);
+  transform-origin:100% 100%;transform:rotate(2deg) scale(.18);opacity:0;
+  pointer-events:none;cursor:pointer;
+  transition:transform .22s var(--ease-spring), opacity .14s var(--ease);
+}
+.stk-flap-note::after{
+  content:"";position:absolute;right:0;bottom:0;width:0;height:0;
+  border-left:9px solid transparent;
+  border-bottom:9px solid color-mix(in srgb,var(--ink) 14%,transparent);
+}
+.stk.flap-open .stk-flap-note{transform:rotate(-1.2deg) scale(1);opacity:1;pointer-events:auto}
+.stk.flap-open .stk-flap{opacity:0;pointer-events:none}
+.stk.flap-open .stk-flap-note{white-space:pre-wrap;word-break:break-word}
+
+/* ---------- 40.5 订书钉 ---------- */
+.bstaples{position:absolute;inset:0;z-index:900;pointer-events:none}
+.stp{
+  position:absolute;width:27px;height:9.5px;margin:-4.75px 0 0 -13.5px;
+  padding:0;border:0;border-radius:4.75px;pointer-events:auto;cursor:pointer;
+  background:linear-gradient(180deg,#f4f2ec,#c2c5c9 40%,#8e9298 62%,#dcdde0);
+  box-shadow:0 1.5px 2.5px rgba(20,18,14,.45), inset 0 1px 0 rgba(255,255,255,.9),
+    inset 0 -1px 1px rgba(0,0,0,.22);
+  transition:filter .12s var(--ease);
+}
+.stp::after{
+  content:"";position:absolute;left:5px;right:5px;top:3.4px;height:2.2px;border-radius:2px;
+  background:rgba(58,56,52,.42);box-shadow:0 1px 0 rgba(255,255,255,.55);
+}
+.stp:hover{filter:brightness(1.07)}
+.stp-wire{
+  position:absolute;height:1px;margin-top:-.5px;pointer-events:none;
+  background:repeating-linear-gradient(90deg, rgba(88,78,62,.42) 0 5px, transparent 5px 10px);
+}
+.stk-hole{
+  position:absolute;width:3.4px;height:3.4px;margin:-1.7px 0 0 -1.7px;border-radius:50%;z-index:5;
+  background:rgba(38,33,26,.6);box-shadow:0 0 0 1px rgba(255,255,255,.55);pointer-events:none;
+}
+/* 钉住的纸会被"扯"一下：选中时给一点点位移感，不真的动 */
+.bw-stapling .stk{cursor:copy}
+
+/* ---------- 40.6 影随日移 ----------
+   影子按当前时刻投：早上偏西、正午最短、傍晚偏东。--sun 定义在纸上，
+   这样 .sh-flat / .is-stamp 把 --sun-a 归零就能各自"没有影子"。 */
+.board-wrap{--sun-x:0px;--sun-y:7px;--sun-b:16px;--sun-a:.16}
+.stk{
+  --sun:var(--sun-x,0px) var(--sun-y,7px) var(--sun-b,16px) rgba(25,23,19,var(--sun-a,.16));
+  box-shadow:var(--sun), 0 7px 18px -9px rgba(25,23,19,.55), 0 1px 2px rgba(25,23,19,.14);
+}
+.stk:hover{box-shadow:var(--sun), 0 10px 24px -10px rgba(25,23,19,.6), 0 1px 2px rgba(25,23,19,.18)}
+.stk.sel{box-shadow:var(--sun), 0 16px 34px -16px rgba(25,23,19,.62), 0 2px 4px rgba(25,23,19,.16)}
+.stk.dragging{box-shadow:var(--sun), 0 26px 48px -20px rgba(25,23,19,.7)}
+.sh-lift{box-shadow:var(--sun), 0 18px 34px -14px rgba(25,23,19,.5), 0 4px 10px -4px rgba(25,23,19,.22)}
+/* 平纸和印章本来就不该有影子 */
+.sh-flat,.is-stamp{--sun-a:0}
+@media (prefers-reduced-motion: reduce){
+  .lamp,.stk-flap-note,.stk-flap .fl-tip{transition:none}
+}

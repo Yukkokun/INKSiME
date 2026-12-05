@@ -589,6 +589,74 @@ export function settle() {
   burst({ filter: 'lowpass', freq: 2600, q: 0.7, dur: 0.08, gain: 0.08, attack: 0.003 });
 }
 
+/* ---------- 环境底噪：雨 / 纸 / 钟 ----------
+   默认关。开了以后只是在"动的时候"轻轻响一点，停手就退回去，
+   不占带宽、不落盘，全用已有噪声 + 滤波器现搭。
+   ---------------------------------------------- */
+let amb = null;      // { kind, src, gain, timer }
+let ambKind = 'off';
+
+export const ambientKind = () => ambKind;
+
+export function ambient(kind = 'off', { level = 1 } = {}) {
+  if (!supported()) return;
+  const c = ensure();
+  if (!c) return;
+  if (amb) {
+    try { amb.src.stop(); } catch (e) { /* 已经停了 */ }
+    if (amb.timer) clearInterval(amb.timer);
+    amb = null;
+  }
+  ambKind = kind || 'off';
+  if (ambKind === 'off') return;
+
+  const g = c.createGain();
+  g.gain.value = 0.0001;
+  g.connect(master);
+
+  if (ambKind === 'clock') {
+    // 钟：不铺底噪，只每两秒轻轻"嗒"一下
+    amb = { kind: ambKind, src: { stop() {} }, gain: g, timer: 0 };
+    amb.timer = setInterval(() => {
+      if (!ambKind || ambKind !== 'clock' || !enabled) return;
+      const cc = ensure();
+      if (!cc) return;
+      burst({ filter: 'bandpass', freq: 2400, q: 9, dur: 0.02, gain: 0.045 * level, attack: 0.001 });
+    }, 2000);
+    return;
+  }
+
+  const src = c.createBufferSource();
+  src.buffer = ambKind === 'rain' ? noiseW : noiseB;
+  src.loop = true;
+  const f = c.createBiquadFilter();
+  if (ambKind === 'rain') {
+    f.type = 'bandpass';
+    f.frequency.value = 1500;
+    f.Q.value = 0.5;
+  } else {
+    f.type = 'lowpass';
+    f.frequency.value = 620;
+    f.Q.value = 0.3;
+  }
+  src.connect(f);
+  f.connect(g);
+  src.start();
+  const base = (ambKind === 'rain' ? 0.075 : 0.06) * level;
+  g.gain.setTargetAtTime(base, c.currentTime, 0.9);
+  amb = { kind: ambKind, src, gain: g, timer: 0, base };
+}
+
+/** 有动作的时候稍微响一点，松手再退回去 */
+export function ambientSwell(x = 1) {
+  if (!amb || !acx || amb.kind === 'clock') return;
+  const base = amb.base || 0.06;
+  amb.gain.gain.setTargetAtTime(base * clamp01(x), acx.currentTime, 0.12);
+}
+function clamp01(x) {
+  return Math.max(0.55, Math.min(1.7, Number(x) || 1));
+}
+
 /** 拖到回收站上方：桶"张了一下嘴" */
 export function hoverBin() {
   if (!on()) return;
@@ -801,4 +869,5 @@ export const SND = {
   key, stick, tear, fling, drop, pickup, tap, whoosh, tick, unlock, configure, state, preload, hasSamples,
   lift, settle, hoverBin, linkTick, latch, snip, penStroke,
   pageTurn, drawerOpen, drawerClose, saveDone, unseal, spread,
+  ambient, ambientSwell, ambientKind,
 };
