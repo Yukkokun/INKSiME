@@ -117,7 +117,8 @@ export function openSheet({ title, sub = '', body, footer = '', narrow = false, 
   const sheet = ov.querySelector('.sheet');
   onMount?.(sheet);
   // focus synchronously, and never steal focus from something the user already touched
-  if (!sheet.contains(document.activeElement)) {
+  const ae = document.activeElement;
+  if (!ae || !sheet.contains(ae)) {
     const target = sheet.querySelector('[data-autofocus]') ||
       sheet.querySelector('input:not([type="hidden"]):not([type="checkbox"]), textarea, select');
     target?.focus();
@@ -569,9 +570,23 @@ export function contextMenu({ x, y, items, onClose } = {}) {
     if (ctSub && ctSub.contains(e.target)) return;
     closeContextMenu();
   };
-  const onScroll = () => closeContextMenu();
+  /* 菜单自己可以滚（条目多的时候）：在里面滚、拖它自己的滚动条，都不该把菜单关掉。
+     只有"页面/画布"在滚，菜单才会飘走——那时候才关。 */
+  const onScroll = (e) => {
+    const t = e && e.target;
+    if (t && t.nodeType === 1 && (el.contains(t) || (ctSub && ctSub.contains(t)))) return;
+    closeContextMenu();
+  };
+  // 滚轮落在菜单里、菜单又滚不动时，别让页面跟着滚（否则菜单会被"外面的滚动"带走）
+  const onWheel = (e) => {
+    if (!e.target || !(el.contains(e.target) || (ctSub && ctSub.contains(e.target)))) return;
+    const host = ctSub && ctSub.contains(e.target) ? ctSub : el;
+    if (host.scrollHeight > host.clientHeight + 1) return;   // 里面能滚，交给它自己
+    e.preventDefault();
+  };
   document.addEventListener('pointerdown', onDown, true);
   window.addEventListener('scroll', onScroll, true);
+  el.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('resize', onScroll);
   window.addEventListener('blur', onScroll);
 
@@ -581,6 +596,7 @@ export function contextMenu({ x, y, items, onClose } = {}) {
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('pointerdown', onDown, true);
     window.removeEventListener('scroll', onScroll, true);
+    el.removeEventListener('wheel', onWheel);
     window.removeEventListener('resize', onScroll);
     window.removeEventListener('blur', onScroll);
   };

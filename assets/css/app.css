@@ -2425,7 +2425,9 @@ html[data-theme="dark"] .d-c{background:#b79fc6}
 .pinat-tr .stk-pin{left:auto;right:20px}
 .pinat-tl .stk-pin,.pinat-tr .stk-pin{transform:translateX(-50%) rotate(-4deg)}
 .pinat-tr .stk-pin{transform:translateX(50%) rotate(4deg)}
-.stk-fold{
+/* 老式的"只折个角、没有字"的标记（s.fold）：留它一个小狗耳朵；
+   带字的折角是 [data-fold]，样式在 §40.4。别再互相盖了。 */
+.stk-fold:not([data-fold]){
   position:absolute;right:0;bottom:0;width:22px;height:22px;z-index:3;pointer-events:none;
   background:linear-gradient(315deg, rgba(255,255,255,.9) 0 46%, rgba(0,0,0,.12) 50%, rgba(0,0,0,.02) 100%);
   border-bottom-right-radius:3px;
@@ -2621,22 +2623,22 @@ html[data-theme="dark"] .po-bg.bg-wood{background:repeating-linear-gradient(92de
    ========================================================================== */
 
 /* ---------- 纸的颜色搬到正反两面：外层只负责位置、阴影、翻转 ---------- */
-.paper-cream{--pbg:#fffdf6;--pbc:#1f1c17;--pbd:#e6ddc9}
-.paper-kraft{--pbg:repeating-linear-gradient(90deg, rgba(255,255,255,.09) 0 1px, transparent 1px 5px),#d9c2a0;--pbc:#2b241a;--pbd:#c6a982}
-.paper-yellow{--pbg:#f6e6a4;--pbc:#332c14;--pbd:#e3cf86}
-.paper-rose{--pbg:#f3d8d3;--pbc:#3a2622;--pbd:#e0c0b9}
-.paper-sky{--pbg:#d6e7ec;--pbc:#1f2f36;--pbd:#b9d3da}
-.paper-grid{--pbg:linear-gradient(#e3dcc9 1px, transparent 1px) -1px -1px/17px 17px,linear-gradient(90deg,#e3dcc9 1px, transparent 1px) -1px -1px/17px 17px,#fffdf6;--pbc:#1f1c17;--pbd:#e6ddc9}
-.paper-dots{--pbg:radial-gradient(#d8cfba 1.1px, transparent 1.1px) 0 0/15px 15px,#fffdf6;--pbc:#1f1c17;--pbd:#e6ddc9}
-.paper-mint{--pbg:#e2eee4;--pbc:#22302a;--pbd:#c9dbcd}
-.paper-lilac{--pbg:#e7dff0;--pbc:#2f2839;--pbd:#d6cbe4}
-.paper-line{--pbg:repeating-linear-gradient(to bottom, transparent 0 22px, #e3dcc9 22px 23px) 0 6px,#fffdf6;--pbc:#241f19;--pbd:#e6ddc9}
-.paper-watercolor{--pbg:radial-gradient(90% 70% at 18% 14%, #f2f7f6 0%, transparent 60%),radial-gradient(80% 60% at 82% 88%, #c9dade 0%, transparent 60%),linear-gradient(160deg,#e6eef0,#d9e3e6);--pbc:#1f2f36;--pbd:#c8d6d9}
-.paper-news{--pbg:repeating-linear-gradient(90deg, rgba(70,58,44,.05) 0 1px, transparent 1px 4px),#e9e3d3;--pbc:#2a2622;--pbd:#d5cdb8}
-.paper-index{--pbg:#fffdf7;--pbc:#232019;--pbd:#e4dcc9}
-.paper-label{--pbg:linear-gradient(180deg,#f9f2df,#f0e6cd);--pbc:#3a3226;--pbd:#dccfb2}
-.paper-ink{--pbg:#211f1b;--pbc:#f2ece0;--pbd:#35312a}
-.paper-none{--pbg:transparent;--pbc:var(--ink);--pbd:transparent}
+.paper-cream{--pbg:#fffdf6;--pbc:#1f1c17;--pbd:#e6ddc9;--fl-base:#fffdf6}
+.paper-kraft{--pbg:repeating-linear-gradient(90deg, rgba(255,255,255,.09) 0 1px, transparent 1px 5px),#d9c2a0;--pbc:#2b241a;--pbd:#c6a982;--fl-base:#d9c2a0}
+.paper-yellow{--pbg:#f6e6a4;--pbc:#332c14;--pbd:#e3cf86;--fl-base:#f6e6a4}
+.paper-rose{--pbg:#f3d8d3;--pbc:#3a2622;--pbd:#e0c0b9;--fl-base:#f3d8d3}
+.paper-sky{--pbg:#d6e7ec;--pbc:#1f2f36;--pbd:#b9d3da;--fl-base:#d6e7ec}
+.paper-grid{--pbg:linear-gradient(#e3dcc9 1px, transparent 1px) -1px -1px/17px 17px,linear-gradient(90deg,#e3dcc9 1px, transparent 1px) -1px -1px/17px 17px,#fffdf6;--pbc:#1f1c17;--pbd:#e6ddc9;--fl-base:#fffdf6}
+.paper-dots{--pbg:radial-gradient(#d8cfba 1.1px, transparent 1.1px) 0 0/15px 15px,#fffdf6;--pbc:#1f1c17;--pbd:#e6ddc9;--fl-base:#fffdf6}
+.paper-mint{--pbg:#e2eee4;--pbc:#22302a;--pbd:#c9dbcd;--fl-base:#e2eee4}
+.paper-lilac{--pbg:#e7dff0;--pbc:#2f2839;--pbd:#d6cbe4;--fl-base:#e7dff0}
+.paper-line{--pbg:repeating-linear-gradient(to bottom, transparent 0 22px, #e3dcc9 22px 23px) 0 6px,#fffdf6;--pbc:#241f19;--pbd:#e6ddc9;--fl-base:#fffdf6}
+.paper-watercolor{--pbg:radial-gradient(90% 70% at 18% 14%, #f2f7f6 0%, transparent 60%),radial-gradient(80% 60% at 82% 88%, #c9dade 0%, transparent 60%),linear-gradient(160deg,#e6eef0,#d9e3e6);--pbc:#1f2f36;--pbd:#c8d6d9;--fl-base:#e2eaec}
+.paper-news{--pbg:repeating-linear-gradient(90deg, rgba(70,58,44,.05) 0 1px, transparent 1px 4px),#e9e3d3;--pbc:#2a2622;--pbd:#d5cdb8;--fl-base:#e9e3d3}
+.paper-index{--pbg:#fffdf7;--pbc:#232019;--pbd:#e4dcc9;--fl-base:#fffdf7}
+.paper-label{--pbg:linear-gradient(180deg,#f9f2df,#f0e6cd);--pbc:#3a3226;--pbd:#dccfb2;--fl-base:#f3ead6}
+.paper-ink{--pbg:#211f1b;--pbc:#f2ece0;--pbd:#35312a;--fl-base:#211f1b}
+.paper-none{--pbg:transparent;--pbc:var(--ink);--pbd:transparent;--fl-base:#fffdf6}
 
 .stk{
   background:none!important;border:0!important;padding:0;
@@ -4733,43 +4735,144 @@ body.branching .board-view{cursor:cell}
     radial-gradient(5px 3px at 76% 0%, rgba(88,70,46,.14), transparent 72%);
 }
 
-/* ---------- 40.4 折角暗记 ---------- */
-.stk-flap{
-  position:absolute;right:0;bottom:0;width:26px;height:26px;z-index:6;
-  padding:0;border:0;background:transparent;cursor:pointer;
+/* ---------- 40.4 折角暗记（一张纸真的折过来、再折回去）----------
+   实物上是这么两步：
+   ① 折过来：纸角翻到纸面上，缺口露出底板，折过来那一小角是这张纸的背面，字写在上面；
+   ② 折回去：这一角沿折痕翻回原位、摊平，字朝下压在纸里，缺口也补上——纸又完整了。
+   所以折面绕折痕转的是 **180°**，不是"抬一点点再把字淡出"。 */
+@property --fold-ang{syntax:"<angle>";inherits:false;initial-value:177deg}
+@property --fold-cut{syntax:"<length>";inherits:false;initial-value:0px}
+
+/* 缺口：折回去的时候是 0（纸是完整的），折过来时开到折角那么大。
+   裁切的框比纸大一圈（PAD）：别针、封条、复习角标、旁批小签都挂在纸外，
+   要是贴着纸边裁，它们会被一起裁掉。缺口仍然只在右下那个角上。 */
+.stk-front.has-fold{
+  --fold-pad:28px;
+  clip-path:polygon(
+    calc(-1 * var(--fold-pad)) calc(-1 * var(--fold-pad)),
+    calc(100% + var(--fold-pad)) calc(-1 * var(--fold-pad)),
+    calc(100% + var(--fold-pad)) calc(100% - var(--fold-cut, 0px)),
+    100% calc(100% - var(--fold-cut, 0px)),
+    calc(100% - var(--fold-cut, 0px)) 100%,
+    calc(100% + var(--fold-pad)) 100%,
+    calc(100% + var(--fold-pad)) calc(100% + var(--fold-pad)),
+    calc(-1 * var(--fold-pad)) calc(100% + var(--fold-pad))
+  );
+  -webkit-clip-path:polygon(
+    calc(-1 * var(--fold-pad)) calc(-1 * var(--fold-pad)),
+    calc(100% + var(--fold-pad)) calc(-1 * var(--fold-pad)),
+    calc(100% + var(--fold-pad)) calc(100% - var(--fold-cut, 0px)),
+    100% calc(100% - var(--fold-cut, 0px)),
+    calc(100% - var(--fold-cut, 0px)) 100%,
+    calc(100% + var(--fold-pad)) 100%,
+    calc(100% + var(--fold-pad)) calc(100% + var(--fold-pad)),
+    calc(-1 * var(--fold-pad)) calc(100% + var(--fold-pad))
+  );
+  transition:--fold-cut .38s var(--ease);
+}
+.stk.flap-open .stk-front.has-fold{--fold-cut:var(--F, 80px)}
+
+.stk-fold{
+  position:absolute;right:0;bottom:0;
+  width:var(--F, 80px);height:var(--F, 80px);
+  pointer-events:none;
+  transform-style:preserve-3d;
+  transition:opacity .2s var(--ease);
+}
+/* 纸翻到背面时，折角看不见（它在正面那一侧） */
+.stk.flipped .stk-fold{opacity:0}
+/* 折面＝方形里"折过来那一半"（左上三角）。
+   --fold-ang：3° = 折过来平摊在纸面上（读得到）；177° = 折回去（背面朝上 → 隐藏）。
+   90° 附近它是立起来的，正好看见纸边一翻而过。 */
+.fold-face{
+  position:absolute;inset:0;z-index:6;
+  transform-origin:50% 50%;
+  /* 177° = 折回原位（背朝上，看不见）；3° = 折过来平摊在纸面上 */
+  transform:rotate3d(-1, 1, 0, 177deg);
+  /* 折回去的那半程（过了 90°）看到的是纸的正面，这一块就不该再画了；
+     翻到 90° 时它是侧立的、几乎看不见，所以这一步的显隐看不出来。 */
+  opacity:0;
+  transition:transform .46s cubic-bezier(.34,.06,.2,1), opacity .12s linear .22s;
+  will-change:transform,opacity;
+  /* 折过来的是纸背：贴折痕那侧压深、往折过来的尖端略亮；49.7% 之后是缺口，透明 */
+  background:linear-gradient(135deg,
+    color-mix(in srgb, var(--fl-base, #fffdf6) 98%, #fff) 0%,
+    var(--fl-base, #fffdf6) 34%,
+    color-mix(in srgb, var(--fl-base, #fffdf6) 93%, #2b2318) 45%,
+    color-mix(in srgb, var(--fl-base, #fffdf6) 85%, #2b2318) 49.2%,
+    transparent 49.7%);
+  /* 上、左两条是这张纸的切边：一条极细的暗线，才不像是浮在上面的另一张纸 */
+  border-top:1px solid color-mix(in srgb, var(--pbc, #33291c) 7%, transparent);
+  border-left:1px solid color-mix(in srgb, var(--pbc, #33291c) 7%, transparent);
+}
+/* 折过来（读得到）：平摊在纸上，压在所有层上面 */
+.stk.flap-open .fold-face{transform:rotate3d(-1, 1, 0, 3deg);z-index:9;opacity:1}
+/* 折面投在纸上的影子：贴着折痕的一层软影，折过来才出现 */
+.stk-fold::before{
+  content:"";position:absolute;right:0;bottom:0;
+  width:var(--F, 80px);height:var(--F, 80px);
+  pointer-events:none;z-index:-1;
+  opacity:0;transition:opacity .3s var(--ease);
+  background:
+    linear-gradient(135deg,
+      transparent 42%, rgba(28,22,16,.05) 47%,
+      rgba(28,22,16,.16) 50%, rgba(28,22,16,.05) 56%, transparent 64%);
+  filter:blur(3px);
+}
+.stk.flap-open .stk-fold::before{opacity:1}
+/* 折角上的字：写在折过来那一小角里（右对齐贴着折痕）。
+   折回去时这一面朝下，浏览器按 backface 直接不画——不是把字淡出。 */
+.ff-in{
+  position:absolute;left:0;top:0;box-sizing:border-box;
+  width:56%;height:43%;padding-right:2%;
+  display:flex;align-items:flex-end;justify-content:flex-end;
+  text-align:right;white-space:pre-wrap;word-break:break-word;
+  font-family:var(--f-serif, serif);
+  font-size:clamp(8px, calc(var(--F, 80px) * var(--fk, .1)), 17px);
+  line-height:1.3;letter-spacing:.01em;overflow:hidden;
+  color:var(--pbc, #33291c);
+  pointer-events:none;
+}
+/* 折痕：一道压深的线 + 贴着它的一条亮边；折回去以后它就留在纸上 */
+.fold-crease{
+  position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:linear-gradient(135deg,
+    transparent 48.6%, rgba(255,255,255,.18) 49.5%,
+    rgba(28,22,16,.15) 50.2%, transparent 52%);
+}
+/* 折回去以后，角上留一点"折过"的痕迹：淡淡一层，是唯一的线索 */
+.stk-fold::after{
+  content:"";position:absolute;right:0;bottom:0;
+  width:var(--F, 80px);height:var(--F, 80px);
+  pointer-events:none;opacity:.32;transition:opacity .3s var(--ease);
+  background:linear-gradient(135deg, transparent 46%, rgba(28,22,16,.055) 50%, transparent 62%);
+}
+.stk.flap-open .stk-fold::after{opacity:0}
+/* 折角那块三角才是热区：折回去时点纸角，折过来时点折面 */
+.fold-hit{
+  position:absolute;right:0;bottom:0;
+  width:var(--F, 80px);height:var(--F, 80px);
+  pointer-events:auto;cursor:pointer;background:transparent;
   clip-path:polygon(100% 0, 100% 100%, 0 100%);
   -webkit-clip-path:polygon(100% 0, 100% 100%, 0 100%);
 }
-.stk-flap .fl-tip{
-  position:absolute;inset:0;display:block;
-  background:linear-gradient(315deg,
-    rgba(255,255,255,.96) 0 45%, rgba(0,0,0,.14) 51%, rgba(0,0,0,.03) 100%);
-  box-shadow:-1px -1px 3px rgba(25,23,19,.18);
-  transition:transform .18s var(--ease), opacity .18s;
+.stk.flap-open .fold-hit{
+  clip-path:polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  -webkit-clip-path:polygon(0 0, 100% 0, 100% 100%, 0 100%);
 }
-.stk-flap:hover .fl-tip{transform:scale(1.12) translate(-1px,-1px)}
-.stk-flap:active .fl-tip{transform:scale(.96)}
-.stk-flap-note{
-  position:absolute;right:0;bottom:0;z-index:5;
-  /* 画布缩到 52% 时，12px 只剩 6px——按 --z 反算，屏幕上至少 9px 才看得清 */
-  max-width:min(240px, calc(200px / var(--z,1)));min-width:118px;
-  padding:8px 10px 9px;border:1px solid var(--line);border-radius:2px;
-  background:var(--paper-2);color:var(--ink);text-align:left;
-  font-family:inherit;font-size:max(12px, calc(9px / var(--z,1)));
-  line-height:1.5;letter-spacing:.01em;
-  box-shadow:0 9px 20px -9px rgba(25,23,19,.55);
-  transform-origin:100% 100%;transform:rotate(2deg) scale(.18);opacity:0;
-  pointer-events:none;cursor:pointer;
-  transition:transform .22s var(--ease-spring), opacity .14s var(--ease);
+.fold-hit:focus-visible{outline:1px dashed var(--accent);outline-offset:-4px}
+/* 折起来以后又盖过章：折痕压在墨上 */
+.stk-crease{
+  position:absolute;right:0;bottom:0;width:var(--F, 80px);height:var(--F, 80px);
+  z-index:7;pointer-events:none;
+  background:linear-gradient(135deg,
+    transparent 49.2%, rgba(255,255,255,.32) 49.8%,
+    rgba(25,23,19,.26) 50.6%, transparent 51.8%);
+  filter:blur(.5px);
+  opacity:0;transition:opacity .3s var(--ease);
 }
-.stk-flap-note::after{
-  content:"";position:absolute;right:0;bottom:0;width:0;height:0;
-  border-left:9px solid transparent;
-  border-bottom:9px solid color-mix(in srgb,var(--ink) 14%,transparent);
-}
-.stk.flap-open .stk-flap-note{transform:rotate(-1.2deg) scale(1);opacity:1;pointer-events:auto}
-.stk.flap-open .stk-flap{opacity:0;pointer-events:none}
-.stk.flap-open .stk-flap-note{white-space:pre-wrap;word-break:break-word}
+.stk.flap-open .stk-crease{opacity:.6}
+
 
 /* ---------- 40.5 订书钉 ---------- */
 .bstaples{position:absolute;inset:0;z-index:900;pointer-events:none}
@@ -4812,5 +4915,81 @@ body.branching .board-view{cursor:cell}
 /* 平纸和印章本来就不该有影子 */
 .sh-flat,.is-stamp{--sun-a:0}
 @media (prefers-reduced-motion: reduce){
-  .lamp,.stk-flap-note,.stk-flap .fl-tip{transition:none}
+  .lamp{transition:none}
+}
+
+/* ==========================================================================
+   41. 边注 + 落款
+   ========================================================================== */
+
+/* ---------- 41.1 边注：右边距上的一条小注 ----------
+   位置按"第几行"算，不是像素：行高 = --fs × --sz × --ld，换字号/行距它都还贴着那一行。 */
+/* 旁批挂在纸的右缘外面，所以它不放在正面那一层（正面有缺口 clip-path，会把伸出去的小签裁掉），
+   而是和折角一样挂在纸外的另一层上。纸翻到背面时也跟着藏起来。 */
+.stk-margs{position:absolute;inset:0;pointer-events:none;z-index:6;
+  transition:opacity .2s var(--ease)}
+.stk.flipped .stk-margs{opacity:0}
+.stk-marg{
+  position:absolute;right:-1px;
+  top:calc(14px + var(--ln,0) * var(--fs,14px) * var(--sz,1) * var(--ld,1.6));
+  pointer-events:none;
+}
+.mg-tab{
+  position:absolute;right:0;top:-1px;transform:translateX(100%);
+  /* 画布缩到 52% 时，9.5px 只剩 5px：按 --z 反算，屏幕上至少 8px */
+  max-width:min(150px, calc(120px / var(--z,1)));
+  height:max(19px, calc(16px / var(--z,1)));
+  line-height:max(19px, calc(16px / var(--z,1)));
+  overflow:hidden;
+  padding:0 7px;border:1px solid color-mix(in srgb, currentColor 26%, transparent);
+  border-left:0;border-radius:0 3px 3px 0;
+  background:color-mix(in srgb, var(--fl-base,#fffdf6) 92%, #fff);
+  color:inherit;font-family:inherit;font-size:max(9.5px, calc(8px / var(--z,1)));
+  letter-spacing:.02em;white-space:nowrap;text-overflow:ellipsis;
+  pointer-events:auto;cursor:pointer;
+  box-shadow:1.5px 1px 3px rgba(25,23,19,.22);
+  transition:transform .16s var(--ease), box-shadow .16s var(--ease), opacity .14s var(--ease);
+}
+.mg-tab:hover{transform:translateX(100%) translateY(-1px);box-shadow:2px 2px 5px rgba(25,23,19,.28)}
+/* 点开：变成一张小纸条，挂在纸的右边 */
+.mg-card{
+  position:absolute;right:0;top:-3px;
+  width:176px;max-width:min(200px, 42vw);
+  padding:8px 10px 9px;border:1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius:2px;
+  background:
+    linear-gradient(158deg, color-mix(in srgb, var(--fl-base,#fffdf6) 86%, #fff), var(--fl-base,#fffdf6));
+  color:inherit;font-family:inherit;font-size:11.5px;line-height:1.5;text-align:left;
+  white-space:pre-wrap;word-break:break-word;
+  box-shadow:0 8px 18px -8px rgba(25,23,19,.55);
+  transform:translateX(100%) scaleX(.3);transform-origin:0 0;opacity:0;
+  pointer-events:none;cursor:pointer;
+  transition:transform .2s var(--ease-spring), opacity .12s var(--ease);
+}
+.stk-marg.open .mg-tab{opacity:0;pointer-events:none}
+.stk-marg.open .mg-card{transform:translateX(100%) scaleX(1);opacity:1;pointer-events:auto}
+.mg-card::before{
+  content:"";position:absolute;left:0;top:10px;width:3px;height:14px;
+  background:color-mix(in srgb, currentColor 30%, transparent);
+}
+
+/* ---------- 41.2 落款 ---------- */
+.stk-sign{
+  position:absolute;z-index:5;pointer-events:none;opacity:.86;
+  transform:rotate(-3deg);transform-origin:0 50%;
+  overflow:visible;
+}
+.stk-sign path{vector-effect:non-scaling-stroke}
+
+/* 手写板 */
+.sign-pad{
+  position:relative;width:100%;height:150px;border-radius:2px;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 36px, var(--line-2) 36px 37px),
+    color-mix(in srgb, var(--paper-2) 88%, #fff);
+  border:1px solid var(--line);cursor:crosshair;touch-action:none;
+}
+.sign-pad canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:2px}
+.sign-pad .sign-hint{
+  position:absolute;left:12px;bottom:8px;font-size:10.5px;color:var(--ink-4);pointer-events:none;
 }

@@ -10,6 +10,7 @@ import { pickImage, compressImage, approxBytes, kb } from './media.js';
 import * as SND from './audio.js';
 import { qrMatrix } from './qr.js';
 import { packShare } from './sharelink.js';
+import { foldSizeFor, FOLD_OPEN, FOLD_SHUT } from './fold3d.js';
 
 function boardHead(eyebrow, title, actions = '') {
   return `<div class="page-head"><div class="ph-main"><div class="eyebrow">${esc(eyebrow)}</div>` +
@@ -444,6 +445,11 @@ function shareStickerHtml(s, all = []) {
   const doodles = (frontDoodles.length && !s.doodleHide)
     ? `<svg class="doodle" viewBox="0 0 ${s.w} ${s.h}" preserveAspectRatio="none">${frontDoodles.map((o) => doodleStrokes(o).map((g) => `<path d="${g.d}" fill="none" stroke="${inkColor(safePenInk(o.ink))}" stroke-width="${clamp(g.w, 0.6, 14).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" opacity=".9"></path>`).join('')).join('')}</svg>`
     : '';
+  const sign = (s.sign && s.sign.d)
+    ? `<svg class="sign" viewBox="0 0 ${Math.round(s.sign.w)} ${Math.round(s.sign.h)}"
+        style="position:absolute;left:${Math.round(s.sign.x)}px;top:${Math.round(s.sign.y)}px;width:${Math.round(s.sign.w * (Number(s.sign.k) || 0.44))}px;height:${Math.round(s.sign.h * (Number(s.sign.k) || 0.44))}px;transform:rotate(-3deg)">
+        <path d="${s.sign.d}" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".86"></path></svg>`
+    : '';
   const hay = [
     s.text, s.sub, s.title,
     (s.items || []).map((i) => i.text).join(' '),
@@ -452,7 +458,7 @@ function shareStickerHtml(s, all = []) {
     (s.tags || []).map((t) => `#${t}`).join(' '),
   ].filter(Boolean).join(' ').toLowerCase();
   return `<div class="s" id="s-${esc(s.id)}" data-id="${esc(s.id)}" data-t="${esc(hay)}" style="left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;transform:rotate(${s.rot || 0}deg);background:${tint === 'transparent' ? 'rgba(255,255,255,.34)' : tint};border-radius:${radius};color:${color};font-family:${font};font-size:${fs}px;text-align:${align};box-shadow:${s.shadow === 'flat' ? 'none' : '0 6px 18px -10px rgba(25,23,19,.5)'}">
-    ${body}${stamps}${doodles}</div>`;
+    ${body}${stamps}${doodles}${sign}</div>`;
 }
 
 export function sharePageHtml(name, stickers, links) {
@@ -1448,10 +1454,18 @@ function holeMaskCss(holes) {
 function stampOverlayHtml(s, face = 'front') {
   const list = (Array.isArray(s.stamps) ? s.stamps : []).filter((o) => (o.face || 'front') === face);
   if (!list.length) return '';
-  return list.map((o) => `<span class="stk-stamp-ov ink-${safeStampInk(o.ink)} shape-${safeStampShape(o.shape)}${o.erased ? ' erased' : ''}${Array.isArray(o.holes) && o.holes.length ? ' worn' : ''}" data-ov="${o.id}"
-      style="left:${Number(o.x) || 0}px;top:${Number(o.y) || 0}px;--srot:${Number(o.rot) || -5}deg;--ssc:${Number(o.sc) || 1};--sw:${clamp(Number(o.worn) || 0, 0, 1).toFixed(2)};${holeMaskCss(o.holes)}">
+  /* 折角是一层"折过去的纸"，印章要按先后排：
+     折角之前盖的章被折角压住（z 4），折角之后再盖的章压在折角上面（z 7），
+     折痕会从墨上过一道（.stk-crease）——像真按在一块折起来的地方。 */
+  const flapAt = face === 'front' && s.flap && s.flap.t ? Number(s.flap.at) || 0 : 0;
+  return list.map((o) => {
+    const over = !!flapAt && (Number(o.at) || 0) > flapAt;
+    const z = flapAt ? (over ? 7 : 4) : 6;
+    return `<span class="stk-stamp-ov ink-${safeStampInk(o.ink)} shape-${safeStampShape(o.shape)}${o.erased ? ' erased' : ''}${Array.isArray(o.holes) && o.holes.length ? ' worn' : ''}" data-ov="${o.id}"
+      style="left:${Number(o.x) || 0}px;top:${Number(o.y) || 0}px;--srot:${Number(o.rot) || -5}deg;--ssc:${Number(o.sc) || 1};--sw:${clamp(Number(o.worn) || 0, 0, 1).toFixed(2)};z-index:${z};${holeMaskCss(o.holes)}">
       <b>${esc(o.text || '已完成')}</b>${o.sub ? `<i>${esc(o.sub)}</i>` : ''}
-    </span>`).join('');
+    </span>`;
+  }).join('');
 }
 
 const stampCount = (s) => (Array.isArray(s.stamps) ? s.stamps.length : 0);
@@ -1822,14 +1836,80 @@ const holesHtml = (s) => (s.holes || [])
   .map((h) => `<span class="stk-hole" style="left:${Math.round(h.x)}px;top:${Math.round(h.y)}px"></span>`)
   .join('');
 
-/* 折角暗记：折起来的那一角，点开才看得见下面写了什么 */
+/* 折角暗记：沿折痕折起来的一角。
+   不是盖一个三角形——纸面按"离折痕多远"参数化，折角角度沿纸面渐变（有卷曲），
+   每个顶点先转到三维再做透视投影；秘密文字画在同一张网格的 UV 上，跟着一起变形。
+   实现在 fold3d.js，这里只负责给参数和开合动画。 */
+/* 折角里的字号：字越多，相对折角越小，保证装得下 */
+function flapFk(text) {
+  const n = Math.max(1, String(text || '').length);
+  return Math.max(0.058, Math.min(0.125, 0.32 / Math.sqrt(n)));
+}
+
 function flapHtml(s) {
   const t = String((s.flap && s.flap.t) || '');
   if (!t) return '';
-  return `<button type="button" class="stk-flap" data-flap title="折角里藏了一句 · 点开看">
-      <span class="fl-tip"></span>
-    </button>
-    <button type="button" class="stk-flap-note" data-flap-note title="点一下折回去">${esc(t)}</button>`;
+  const flapAt = Number(s.flap.at) || 0;
+  // 折起来之后又盖过章：折痕要压在墨面上
+  const over = (Array.isArray(s.stamps) ? s.stamps : [])
+    .some((o) => (o.face || 'front') === 'front' && (Number(o.at) || 0) > flapAt);
+  const F = foldSizeFor(t, s.w, s.h, Number(s.flap.scale) || 1);
+  const fk = flapFk(t);
+  return `<div class="stk-fold" data-fold style="--F:${F}px;--fk:${fk.toFixed(3)}">
+      <div class="fold-face" aria-hidden="true"><span class="ff-in">${esc(t)}</span></div>
+      <span class="fold-crease" aria-hidden="true"></span>
+      ${over ? '<span class="stk-crease" aria-hidden="true"></span>' : ''}
+      <span class="fold-hit" data-flap role="button" tabindex="0" aria-label="掀开折角看里面的话"
+        title="点一下掀开折角"></span>
+    </div>`;
+}
+
+/* ---------- 边注：挂在右边距上的一条小注 ----------
+   跟着正文某一行走：正文改了，行号可能会挪，但位置是"第几行"而不是像素，
+   所以换字号、改行距、加删前面的行，它都还贴着那一行。 */
+function marginLines(s) {
+  if ((s.kind || 'text') !== 'text') return [];
+  return String(s.text || '').split('\n');
+}
+
+function marginsHtml(s) {
+  const list = Array.isArray(s.margins) ? s.margins : [];
+  if (!list.length) return '';
+  const n = Math.max(1, marginLines(s).length);
+  return `<div class="stk-margs">${list.map((m) => {
+    const ln = clamp(Math.round(Number(m.line) || 0), 0, n - 1);
+    const hint = String(m.text || '').replace(/\s+/g, ' ').trim().slice(0, 8);
+    return `<div class="stk-marg" data-marg="${esc(m.id)}" style="--ln:${ln}">
+        <button type="button" class="mg-tab" data-marg-tab title="边注：${esc(String(m.text || '').slice(0, 40))}">${esc(hint || '注')}</button>
+        <button type="button" class="mg-card" data-marg-card title="点一下收起来">${esc(m.text || '')}</button>
+      </div>`;
+  }).join('')}</div>`;
+}
+
+/* ---------- 落款：手写一次，之后每张纸一按就签上 ----------
+   签名存成一条 SVG path（几百个字符），贴在纸上就不再依赖"我的落款"，
+   换设备、导出、分享都还在。 */
+const SIGN_KEY = 'inksime.signature';
+function loadSignature() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SIGN_KEY) || 'null');
+    if (raw && raw.d && raw.w > 4 && raw.h > 4) return raw;
+  } catch (e) { /* 隐私模式 */ }
+  return null;
+}
+function saveSignature(sg) {
+  try { localStorage.setItem(SIGN_KEY, JSON.stringify(sg)); } catch (e) { /* ignore */ }
+}
+function signHtml(s) {
+  const g = s && s.sign;
+  if (!g || !g.d) return '';
+  const k = Number(g.k) || 0.44;
+  const W = Math.max(24, Math.round(g.w * k));
+  const H = Math.max(12, Math.round(g.h * k));
+  return `<svg class="stk-sign" viewBox="0 0 ${Math.round(g.w)} ${Math.round(g.h)}"
+      style="left:${Math.round(g.x)}px;top:${Math.round(g.y)}px;width:${W}px;height:${H}px"
+      aria-label="落款"><path d="${g.d}" fill="none" stroke="currentColor" stroke-width="1.7"
+      stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
 /* 回声：本地找"我好像写过这个"，纯词频，不联网 */
@@ -1928,11 +2008,14 @@ function stickerHtml(s) {
                               : kind === 'gantt' ? ganttInnerHtml(s)
                             : `<textarea class="stk-text" spellcheck="false" placeholder="写点什么">${esc(s.text || '')}</textarea>`;
   const torn = s.edge === 'torn' ? `--torn:${tornPolygon(s.w, s.h, s.id)};` : '';
+  /* 折角：纸角那块正方形的大小，正面要按它裁掉一个缺口 */
+  const flapTxt = String((s.flap && s.flap.t) || '');
+  const flapF = flapTxt ? foldSizeFor(flapTxt, s.w, s.h, Number(s.flap.scale) || 1) : 0;
   return `<div class="${stickerClasses(s)}"
       data-stk="${s.id}"
       style="width:${s.w}px;height:${s.h}px;transform:translate(${s.x}px,${s.y}px) rotate(${s.rot || 0}deg);z-index:${s.z || 1};${torn}">
       <div class="stk-3d">
-        <div class="stk-face stk-front">
+        <div class="stk-face stk-front${flapF ? ' has-fold' : ''}"${flapF ? ` style="--F:${flapF}px"` : ''}>
           <span class="stk-pin"></span>
           <span class="stk-fiber"></span>
           <span class="stk-sheen"></span>
@@ -1946,11 +2029,13 @@ function stickerHtml(s) {
           ${tagsHtml(s)}
           ${doodleSvg(s)}
           ${stampOverlayHtml(s)}
+          ${signHtml(s)}
           ${dueChipHtml(s)}
           ${holesHtml(s)}
-          ${s.flap && s.flap.t ? flapHtml(s) : s.fold ? '<span class="stk-fold"></span>' : ''}
         </div>
         <div class="stk-face stk-back" aria-hidden="${s.flip ? 'false' : 'true'}">${ghostHtml(s)}${backFaceHtml(s)}<span class="stk-fiber"></span>${doodleSvg(s, 'back')}</div>
+        ${s.flap && s.flap.t ? flapHtml(s) : s.fold ? '<span class="stk-fold"></span>' : ''}
+        ${marginsHtml(s)}
       </div>
       ${farLabelHtml(s)}
       <span class="stk-h rotate" data-h="rotate" title="旋转"></span>
@@ -2000,6 +2085,7 @@ function foldLooseStamps(list) {
       rot: Number(st.rot) || -6,
       sc: 0.92,
       holes: Array.isArray(st.holes) ? st.holes : [],
+      at: Number(st.createdAt || st.updatedAt) || 0,
     });
     eaten.add(st.id);
   });
@@ -2084,6 +2170,14 @@ export function renderBoard(ctx) {
       // 老版本可以把"印章"当成一张独立的纸放到别的纸上——现在折进那张纸里
       const folded = foldLooseStamps(st.stickers);
       if (folded) st.stickers = folded;
+      // 老数据的折角没记时间：补一个，后来的印章才知道自己该压在折角上面
+      let stamped2 = 0;
+      st.stickers.forEach((s) => {
+        if (s.flap && s.flap.t && !s.flap.at) {
+          s.flap.at = Number(s.updatedAt || s.createdAt) || Date.now();
+          stamped2 += 1;
+        }
+      });
       // 太久没动的纸自动收进归档区（只在打开时算一次，不打扰正在进行的事）
       let swept = 0;
       if (st.autoArchive > 0) {
@@ -2104,7 +2198,7 @@ export function renderBoard(ctx) {
       // 引用要先拉一遍再定基线，否则"原件同步过来的字"会被记成一次改动
       const refDirty = await pullRefs(st.stickers).catch(() => false);
       st.logBase = lightStickers(st.stickers);
-      if (migrated || folded || swept || refDirty) {
+      if (migrated || folded || swept || refDirty || stamped2) {
         scheduleBoardSave(id, {
           stickers: st.stickers.map((s) => ({ ...s })), links: st.links, trash: st.trash, log: st.log,
           order: st.order, orderOn: st.orderOn, inbox: st.inbox, autoArchive: st.autoArchive, rules: st.rules,
@@ -2753,6 +2847,21 @@ function bindCanvas(root, ctx) {
     persist();
     if (!silent) SND.tick();
     toast('拆开了 · 钉眼留在纸上');
+  }
+
+  /** 折起来之后又盖了章：把折痕那条线补到墨上面（不整张重绘） */
+  function syncCrease(el, s) {
+    const front = el && el.querySelector('.stk-fold');
+    if (!front) return;
+    const flapAt = Number(s.flap && s.flap.at) || 0;
+    const over = (Array.isArray(s.stamps) ? s.stamps : [])
+      .some((o) => (o.face || 'front') === 'front' && (Number(o.at) || 0) > flapAt);
+    const has = !!front.querySelector('.stk-crease');
+    if (over && !has) {
+      front.insertAdjacentHTML('beforeend', '<span class="stk-crease" aria-hidden="true"></span>');
+    } else if (!over && has) {
+      front.querySelector('.stk-crease')?.remove();
+    }
   }
 
   function setStapleMode(id) {
@@ -4705,6 +4814,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       rot: -8 + Math.random() * 10,
       sc: 1,
       holes: [],
+      at: Date.now(),
     };
     list.push(one);
     // 不整块重绘：把印章直接放进去，让它"落"下来
@@ -4712,12 +4822,14 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     const host = el && el.querySelector(face === 'back' ? '.stk-back' : '.stk-front');
     if (host) {
       const box = document.createElement('div');
-      box.innerHTML = stampOverlayHtml({ stamps: [one] }, face);
+      // 传整张贴纸：这样新章才知道折角在不在、该压在上面还是下面
+      box.innerHTML = stampOverlayHtml({ ...s, stamps: [one] }, face);
       const node = box.firstElementChild;
       if (node) {
         node.classList.add('land');
         host.appendChild(node);
         setTimeout(() => node.classList.remove('land'), 560);
+        syncCrease(el, s);
 
         // 章砸下去的那一下，纸面被压出一个小坑
         const dent = document.createElement('span');
@@ -5758,9 +5870,27 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       {
         ic: 'fold',
         t: s.flap && s.flap.t ? '改折角里那句…' : '折一角藏句话…',
-        d: '折起来压在下面，点那一角才看得见',
+        d: '折过来写在那一小角上，压平就看不见',
         act: () => openFlapEditor(s),
       },
+      {
+        ic: 'mark',
+        t: '右边挂一条旁批…',
+        d: '跟着正文某一行走，长笔记的页边小字',
+        act: () => openMarginEditor(s),
+      },
+      {
+        ic: 'edit',
+        t: s.sign ? '重新签个落款' : '签上我的落款',
+        d: '手写一次，以后每张纸一按就签上',
+        act: () => applySign(s),
+      },
+      ...(s.sign ? [{
+        ic: 'x', t: '擦掉落款', d: '把签名从这张纸上去掉', act: () => clearSign(s),
+      }] : []),
+      ...(loadSignature() ? [{
+        ic: 'pen', t: '重画我的落款…', d: '换一个签名，之后签的都换', act: () => openSignEditor(s),
+      }] : []),
       {
         ic: 'staple',
         t: s.staple ? '拆开订书钉' : '把这张钉到另一张…',
@@ -7250,6 +7380,13 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         toggleFlap(s, el);
         return;
       }
+      // 边注：点小注摊开，点纸条收回
+      if (e.target.closest('[data-marg-tab], [data-marg-card]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleMargin(e.target);
+        return;
+      }
       // 纸上的按钮/输入框（勾选、色块、二维码地址）自己处理，不要顺手把纸拖走
       if (e.target.closest('button, input, select')) {
         if (st.sel !== id) select(id);
@@ -7693,7 +7830,8 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       return;
     }
     deselect();
-    document.querySelectorAll('.stk.flap-open').forEach((x) => x.classList.remove('flap-open'));
+    closeAllFlaps();
+    document.querySelectorAll('.stk-marg.open').forEach((x) => x.classList.remove('open'));
     if (stapleFrom) setStapleMode(null);
     const sx = e.clientX;
     const sy = e.clientY;
@@ -8844,51 +8982,347 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     toast(hours ? `锁住了：${LOCK_PRESETS.find((p) => p.h === hours)?.t || hours + ' 小时'}内改不了` : '提前解锁了');
   }
 
-  /* ---------- 折角暗记 ----------
-     真纸上折一个角，把一句话压在下面；想看就掀开，看完折回去。
-     这句话不进导出、不进分享页、不进远看模式——它只在这张纸上。 */
-  function toggleFlap(s, el) {
-    const open = el.classList.contains('flap-open');
-    els.forEach((x) => x.classList.remove('flap-open'));
-    if (!open) {
-      el.classList.add('flap-open');
-      st.flapOpen = s.id;
-      SND.tick();
-      // 打开的那一下轻轻带出一点纸声
-      setTimeout(() => SND.pageTurn?.(), 60);
-    } else {
-      st.flapOpen = null;
-      SND.tick();
-    }
+  /* ---------- 边注 ----------
+     右边距上的一条小注，挂在正文的某一行旁边；点一下摊开，再点收回去。 */
+  function toggleMargin(hit) {
+    const host = hit.closest('.stk-marg');
+    if (!host) return;
+    const was = host.classList.contains('open');
+    root.querySelectorAll('.stk-marg.open').forEach((m) => m.classList.remove('open'));
+    if (!was) host.classList.add('open');
+    SND.tick();
   }
 
-  function openFlapEditor(s) {
-    const cur = (s.flap && s.flap.t) || '';
+  function openMarginEditor(s) {
+    const lines = marginLines(s);
+    if (!lines.length) { toast('这张纸上还没写字', 'err'); return; }
+    // 正在写的时候，默认挂到光标所在的那一行
+    let cur = 0;
+    const ae = document.activeElement;
+    const el = els.get(s.id);
+    if (ae && el && el.contains(ae) && typeof ae.selectionStart === 'number' && ae.tagName === 'TEXTAREA') {
+      cur = String(ae.value).slice(0, ae.selectionStart).split('\n').length - 1;
+    }
+    cur = clamp(cur, 0, lines.length - 1);
+    const at = (line) => (Array.isArray(s.margins) ? s.margins.find((m) => m.line === line) : null);
+    const first = at(cur);
     openSheet({
-      title: cur ? '改折角里那句' : '折一角，藏一句话',
-      sub: '把这一角折起来，那句话就压在下面了',
+      title: first ? '改这条旁批' : '右边挂一条旁批',
+      sub: '像真纸页边上的那行小字，跟着正文某一行走',
       narrow: true,
-      body: `<p class="hist-cap">像在真纸上折个角，把一句话压在下面。点纸角那一折才看得见；
-        它不进导出、不进分享页，也不进远看模式。</p>
-        <label class="field" style="margin:10px 0 0"><span class="lab">折角里那句</span>
-          <textarea class="input" id="flapT" rows="3" maxlength="90" data-autofocus
-            placeholder="只有自己知道的那句…">${esc(cur)}</textarea></label>`,
-      footer: `${cur ? '<button type="button" class="btn ghost sm" data-flapdel>连折角一起展开</button>' : ''}
-        <button type="button" class="btn sm" data-flapsave style="margin-left:auto">${cur ? '改掉' : '折起来'}</button>`,
+      body: `<label class="field"><span class="lab">挂在哪一行</span>
+          <select class="input" id="mgLine">${lines.map((t, i) => `<option value="${i}"${i === cur ? ' selected' : ''}>第 ${i + 1} 行 · ${esc(String(t).slice(0, 14) || '（空行）')}</option>`).join('')}</select>
+        </label>
+        <label class="field" style="margin-top:10px"><span class="lab">这条旁批</span>
+          <textarea class="input" id="mgText" rows="3" maxlength="120" placeholder="写在页边的那句话…">${esc(first ? first.text : '')}</textarea>
+        </label>`,
+      footer: `<button type="button" class="btn ghost sm" data-mgc>取消</button>
+        ${first ? '<button type="button" class="btn ghost sm" data-mgdel>拆掉这条</button>' : ''}
+        <button type="button" class="btn sm" data-mgok style="margin-left:auto">${first ? '改掉' : '挂上'}</button>`,
       onMount(sheet) {
-        const ta = sheet.querySelector('#flapT');
+        const sel = sheet.querySelector('#mgLine');
+        const ta = sheet.querySelector('#mgText');
+        sel.onchange = () => {
+          const m = at(Number(sel.value) || 0);
+          ta.value = m ? m.text : '';
+          sheet.querySelector('[data-mgok]').textContent = m ? '改掉' : '挂上';
+          const del = sheet.querySelector('[data-mgdel]');
+          if (del) del.hidden = !m;
+        };
         const commit = () => {
-          const t = String(ta.value || '').trim().slice(0, 90);
-          if (!t) { toast('还没写东西', 'err'); return; }
+          const line = clamp(Number(sel.value) || 0, 0, lines.length - 1);
+          const text = String(ta.value || '').trim().slice(0, 120);
+          if (!text) { toast('还没写东西', 'err'); return; }
           closeSheet(true);
-          pushUndo(cur ? '改折角里那句' : '折角藏话');
-          s.flap = { t };
+          pushUndo(at(line) ? '改旁批' : '挂一条旁批');
+          s.margins = (Array.isArray(s.margins) ? s.margins : []).filter((m) => m.line !== line);
+          s.margins.push({ id: uid(), line, text, at: Date.now() });
           s.updatedAt = Date.now();
           saveScroll();
           persist();
           ctx.rerender();
           SND.tick();
-          toast('折好了 · 点纸角那一折能看', 'ok', 3200);
+          toast('挂在右边了 · 点那条小注展开', 'ok', 3000);
+        };
+        sheet.querySelector('[data-mgok]').onclick = commit;
+        sheet.querySelector('[data-mgc]').onclick = () => closeSheet(true);
+        sheet.querySelector('[data-mgdel]')?.addEventListener('click', () => {
+          const line = clamp(Number(sel.value) || 0, 0, lines.length - 1);
+          closeSheet(true);
+          pushUndo('拆掉旁批');
+          s.margins = (s.margins || []).filter((m) => m.line !== line);
+          if (!s.margins.length) delete s.margins;
+          s.updatedAt = Date.now();
+          saveScroll();
+          persist();
+          ctx.rerender();
+          SND.tear(0.2);
+          toast('这条旁批拆掉了');
+        });
+        setTimeout(() => ta.focus(), 80);
+      },
+    });
+  }
+
+  /* ---------- 落款 ----------
+     手写一次，存成一条 path（几百个字符）；之后每张纸按一下就签上。 */
+  function signMetrics(sg) {
+    // 高度按 44px 左右，宽度封顶 170px：写得扁的签名不会拉成一条长龙
+    const k = Math.min(44 / Math.max(1, sg.h), 170 / Math.max(1, sg.w), 0.6);
+    const W = Math.max(36, Math.round(sg.w * k));
+    const H = Math.max(16, Math.round(sg.h * k));
+    return { W, H, k };
+  }
+
+  function applySign(s) {
+    const sg = loadSignature();
+    if (!sg) { openSignEditor(s); return; }
+    const { W, H, k } = signMetrics(sg);
+    pushUndo('落款');
+    s.sign = {
+      d: sg.d, w: sg.w, h: sg.h, k,
+      x: Math.max(6, Math.min(Math.round(s.w - W - 14), Math.max(6, s.w - W - 6))),
+      y: Math.max(6, Math.round(s.h - H - 10)),
+      at: Date.now(),
+    };
+    s.updatedAt = Date.now();
+    saveScroll();
+    persist();
+    ctx.rerender();
+    SND.pageTurn();
+    toast('签上了');
+  }
+
+  function clearSign(s) {
+    if (!s.sign) return;
+    pushUndo('擦掉落款');
+    delete s.sign;
+    s.updatedAt = Date.now();
+    saveScroll();
+    persist();
+    ctx.rerender();
+    SND.tear(0.2);
+    toast('落款擦掉了');
+  }
+
+  function openSignEditor(s) {
+    openSheet({
+      title: '写个落款',
+      sub: '写一次，之后每张纸都能按上；写得随意一点更像手写',
+      narrow: true,
+      body: `<div class="sign-pad" data-pad><canvas data-cv></canvas>
+          <span class="sign-hint">在这里写你的名字 / 缩写</span></div>`,
+      footer: `<button type="button" class="btn ghost sm" data-signclear>清掉</button>
+        <button type="button" class="btn sm" data-signok style="margin-left:auto">就用这个</button>`,
+      onMount(sheet) {
+        const pad = sheet.querySelector('[data-pad]');
+        const cv = sheet.querySelector('[data-cv]');
+        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        let W = 1;
+        let H = 1;
+        let strokes = [];
+        let cur = null;
+        const fit = () => {
+          const r = pad.getBoundingClientRect();
+          W = Math.max(120, Math.round(r.width));
+          H = Math.max(80, Math.round(r.height));
+          cv.width = Math.round(W * dpr);
+          cv.height = Math.round(H * dpr);
+          redraw();
+        };
+        const redraw = () => {
+          const g = cv.getContext('2d');
+          if (!g) return;
+          g.setTransform(dpr, 0, 0, dpr, 0, 0);
+          g.clearRect(0, 0, W, H);
+          g.strokeStyle = '#241f19';
+          g.fillStyle = '#241f19';
+          g.lineWidth = 2;
+          g.lineCap = 'round';
+          g.lineJoin = 'round';
+          strokes.forEach((st) => {
+            if (st.length === 1) {
+              g.beginPath();
+              g.arc(st[0][0], st[0][1], 1.1, 0, Math.PI * 2);
+              g.fill();
+              return;
+            }
+            g.beginPath();
+            g.moveTo(st[0][0], st[0][1]);
+            for (let i = 1; i < st.length - 1; i += 1) {
+              const mx = (st[i][0] + st[i + 1][0]) / 2;
+              const my = (st[i][1] + st[i + 1][1]) / 2;
+              g.quadraticCurveTo(st[i][0], st[i][1], mx, my);
+            }
+            const n = st.length - 1;
+            g.lineTo(st[n][0], st[n][1]);
+            g.stroke();
+          });
+        };
+        const at = (e) => {
+          const r = cv.getBoundingClientRect();
+          return [e.clientX - r.left, e.clientY - r.top];
+        };
+        pad.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          try { pad.setPointerCapture(e.pointerId); } catch (err) { /* 合成事件 */ }
+          cur = [at(e)];
+          strokes.push(cur);
+          redraw();
+          SND.tap?.(0.02);
+        });
+        pad.addEventListener('pointermove', (e) => {
+          if (!cur) return;
+          const p = at(e);
+          const last = cur[cur.length - 1];
+          if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.1) return;
+          cur.push(p);
+          redraw();
+        });
+        const stop = () => { cur = null; };
+        pad.addEventListener('pointerup', stop);
+        pad.addEventListener('pointercancel', stop);
+        pad.addEventListener('pointerleave', stop);
+        sheet.querySelector('[data-signclear]').onclick = () => {
+          strokes = [];
+          cur = null;
+          redraw();
+        };
+        sheet.querySelector('[data-signok]').onclick = () => {
+          const pts = strokes.flat();
+          if (pts.length < 4) { toast('还没写呢', 'err'); return; }
+          let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
+          pts.forEach(([x, y]) => {
+            x0 = Math.min(x0, x); y0 = Math.min(y0, y);
+            x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+          });
+          const bw = Math.max(10, x1 - x0);
+          const bh = Math.max(10, y1 - y0);
+          const sc = 100 / bh;
+          const ox = x0 - 5;
+          const oy = y0 - 5;
+          const fx = (v) => ((v - ox) * sc).toFixed(1);
+          const fy = (v) => ((v - oy) * sc).toFixed(1);
+          const d = strokes.map((st) => {
+            if (st.length === 1) return `M${fx(st[0][0])} ${fy(st[0][1])}l.1 0`;
+            let out = `M${fx(st[0][0])} ${fy(st[0][1])}`;
+            for (let i = 1; i < st.length - 1; i += 1) {
+              out += `Q${fx(st[i][0])} ${fy(st[i][1])} ${fx((st[i][0] + st[i + 1][0]) / 2)} ${fy((st[i][1] + st[i + 1][1]) / 2)}`;
+            }
+            const n = st.length - 1;
+            out += `L${fx(st[n][0])} ${fy(st[n][1])}`;
+            return out;
+          }).join('');
+          const sg = { d, w: Math.round(bw * sc) + 10, h: 110 };
+          saveSignature(sg);
+          closeSheet(true);
+          setTimeout(() => applySign(s), 90);
+        };
+        requestAnimationFrame(fit);
+      },
+    });
+  }
+
+  /* ---------- 折角：掀开 / 折回 ----------
+     折面是一块真的 3D 平面（CSS 3D 绕折痕转），开合交给 transition，全程 GPU。 */
+  function closeFlap(el) {
+    if (el && el.classList.contains('flap-open')) el.classList.remove('flap-open');
+  }
+
+  function closeAllFlaps() {
+    els.forEach((el) => closeFlap(el));
+    st.flapOpen = null;
+  }
+
+  /* ---------- 折角暗记 ----------
+     真纸上折一个角，把一句话压在下面；想看就掀开，看完折回去。
+     这句话不进导出、不进分享页、不进远看模式——它只在这张纸上。 */
+  function toggleFlap(s, el) {
+    const open = el.classList.contains('flap-open');
+    closeAllFlaps();
+    if (open) { SND.tick(); return; }
+    el.classList.add('flap-open');
+    st.flapOpen = s.id;
+    SND.tick();
+    setTimeout(() => SND.pageTurn?.(), 90);
+  }
+
+  function openFlapEditor(s) {
+    const cur = (s.flap && s.flap.t) || '';
+    let tmpFold = false;
+    openSheet({
+      title: cur ? '改折角里那句' : '折一角，藏一句话',
+      sub: '把这一角折起来，那句话就压在下面了',
+      narrow: true,
+      body: `<p class="hist-cap">真纸怎么折就怎么折：纸角折过来，字写在折过来那一小角上；
+        再折回去字就朝下、看不见了——点纸角那一折才读得到。
+        它不进导出、不进分享页，也不进远看模式。</p>
+        <label class="field" style="margin:10px 0 0"><span class="lab">折角里那句</span>
+          <textarea class="input" id="flapT" rows="3" maxlength="90" data-autofocus
+            placeholder="只有自己知道的那句…">${esc(cur)}</textarea></label>
+        <label class="field" style="margin:12px 0 0">
+          <span class="lab">折角大小 <b id="flapSv" style="font-weight:400;color:var(--ink-3)">按字算</b></span>
+          <input type="range" id="flapS" min="0.7" max="1.6" step="0.05"
+            value="${Number(s.flap && s.flap.scale) || 1}" style="width:100%">
+          <span class="hist-cap" style="margin:4px 0 0">默认跟着字数长：字越多折角越大；想再大 / 小一点就拖这里。</span>
+        </label>`,
+      footer: `${cur ? '<button type="button" class="btn ghost sm" data-flapdel>连折角一起展开</button>' : ''}
+        <button type="button" class="btn sm" data-flapsave style="margin-left:auto">${cur ? '改掉' : '折起来'}</button>`,
+      onMount(sheet) {
+        const ta = sheet.querySelector('#flapT');
+        const rg = sheet.querySelector('#flapS');
+        const lab = sheet.querySelector('#flapSv');
+        /* 边写边看：字和折角大小实时跟着变，不用存了才知道多大。
+           第一次折的时候纸上还没有折角，就临时插一个（取消时拆掉）。 */
+        const ensureFold = (t, k) => {
+          const el = els.get(s.id);
+          if (!el) return null;
+          const front = el.querySelector('.stk-front');
+          let fo = el.querySelector('.stk-fold');
+          if (!fo && t && front) {
+            const tmp = document.createElement('div');
+            tmp.innerHTML = flapHtml({ ...s, flap: { t, at: 0 } });
+            fo = tmp.firstElementChild;
+            front.appendChild(fo);
+            front.classList.add('has-fold');
+            tmpFold = true;
+          }
+          return fo;
+        };
+        const preview = () => {
+          const t = String(ta.value || '').trim();
+          const k = Number(rg.value) || 1;
+          lab.textContent = Math.abs(k - 1) < 0.03 ? '按字算' : `×${k.toFixed(2)}`;
+          const fo = ensureFold(t, k);
+          if (!fo || !t) return;
+          const el = els.get(s.id);
+          const F = foldSizeFor(t, s.w, s.h, k);
+          fo.style.setProperty('--F', `${F}px`);
+          fo.style.setProperty('--fk', String(flapFk(t)));
+          el.querySelector('.stk-front')?.style.setProperty('--F', `${F}px`);
+          const ff = fo.querySelector('.ff-in');
+          if (ff && ff.textContent !== t) ff.textContent = t;
+        };
+        ta.addEventListener('input', preview);
+        rg.addEventListener('input', preview);
+        const commit = () => {
+          const t = String(ta.value || '').trim().slice(0, 90);
+          if (!t) { toast('还没写东西', 'err'); return; }
+          closeSheet(true);
+          pushUndo(cur ? '改折角里那句' : '折角藏话');
+          const scale = Number(rg.value) || 1;
+          s.flap = {
+            t,
+            at: (s.flap && s.flap.at) || Date.now(),
+            ...(Math.abs(scale - 1) < 0.03 ? {} : { scale }),
+          };
+          s.updatedAt = Date.now();
+          saveScroll();
+          persist();
+          tmpFold = false;
+          ctx.rerender();
+          SND.tick();
+          toast('折好了 · 折过来那一角上写着，点它才看得见', 'ok', 3200);
         };
         sheet.querySelector('[data-flapsave]').onclick = commit;
         ta.addEventListener('keydown', (e) => {
@@ -8905,6 +9339,13 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
           SND.pageTurn?.();
           toast('展开成一张平纸了');
         });
+      },
+      onClose() {
+        if (!tmpFold) return;
+        const el = els.get(s.id);
+        el?.querySelector('.stk-fold[data-fold]')?.remove();
+        el?.querySelector('.stk-front')?.classList.remove('has-fold');
+        tmpFold = false;
       },
     });
   }
@@ -9758,9 +10199,13 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     if (e.target.closest('input, textarea, [contenteditable]')) return;
     if (contextMenuOpen()) return;
     // 折角是最上面那一层：Esc 先把折角折回去
+    if (e.key === 'Escape' && document.querySelector('.stk-marg.open')) {
+      document.querySelectorAll('.stk-marg.open').forEach((x) => x.classList.remove('open'));
+      e.preventDefault();
+      return;
+    }
     if (e.key === 'Escape' && document.querySelector('.stk.flap-open')) {
-      document.querySelectorAll('.stk.flap-open').forEach((x) => x.classList.remove('flap-open'));
-      st.flapOpen = null;
+      closeAllFlaps();
       e.preventDefault();
       return;
     }
