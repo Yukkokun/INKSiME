@@ -5539,6 +5539,275 @@ body.sheet-open .moment-panel,body.sheet-open .moment-ask{bottom:156px}
 .mention-edit input{width:100%;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-size:13px;color:var(--ink);padding:4px 1px;outline:none}
 .mention-edit .me-foot{display:flex;justify-content:flex-end;gap:6px;margin-top:9px}
 
+/* ==========================================================================
+   2026-12-07 · 引用悬停卡 / Instant Window / 贴纸里的引用 / 账目行
+   ========================================================================== */
+
+/* ---------- 账目：没有时间就不再占一列 ---------- */
+.led-t{
+  font-family:var(--f-mono);font-size:9.5px;color:var(--ink-4);
+  margin-right:7px;letter-spacing:.02em;vertical-align:1px;
+}
+
+/* ---------- 贴纸正文：textarea → 富文本 ---------- */
+.stk-text.rich-input{
+  display:block;white-space:pre-wrap;word-break:break-word;overflow:hidden;
+  min-height:1em;
+}
+.stk-text.rich-input:empty::before{
+  content:attr(data-ph);color:currentColor;opacity:.3;pointer-events:none;
+}
+.stk-text .mention{pointer-events:auto}
+.stk-text .rich-img{max-width:100%;margin:4px 0;border-radius:1px}
+
+/* ---------- 悬停卡片 ---------- */
+.mt-tip{
+  position:fixed;z-index:88;width:304px;padding:13px 15px 11px;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:3px;
+  box-shadow:0 18px 44px -26px rgba(20,16,10,.55),0 1px 0 rgba(255,255,255,.55) inset;
+  animation:mtIn .18s var(--ease);cursor:pointer;
+  transform-origin:var(--gx,50%) var(--gy,0%);
+}
+@keyframes mtIn{
+  from{opacity:0;transform:translateY(-4px) scale(.985)}
+  to{opacity:1;transform:none}
+}
+.mt-tip.out{
+  transition:transform .3s cubic-bezier(.42,0,.62,.28),opacity .28s ease,filter .3s ease;
+  transform:scale(.06) rotate(-2deg);opacity:0;filter:blur(1.4px);pointer-events:none;
+}
+.mt-h{display:flex;align-items:baseline;gap:7px;min-width:0}
+.mt-k{
+  flex:0 0 auto;font-family:var(--f-mono);font-size:8px;letter-spacing:.16em;
+  color:var(--ink-4);border:1px solid var(--line);border-radius:2px;padding:1px 4px;
+}
+.mt-h b{
+  font-family:var(--f-serif);font-size:14px;font-weight:500;line-height:1.35;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.mt-q{
+  font-family:var(--f-serif);font-size:12.5px;line-height:1.72;color:var(--ink-2);
+  margin:7px 0 0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+}
+.mt-m{
+  display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:9px;padding-top:8px;
+  border-top:1px solid var(--line-2);font-family:var(--f-mono);font-size:9px;color:var(--ink-4);
+}
+.mt-m span+span::before{content:'·';margin-right:8px;color:var(--ink-4);opacity:.6}
+.mt-f{
+  display:flex;align-items:center;gap:2px;margin-top:7px;
+  font-size:9px;color:var(--ink-4);letter-spacing:.02em;
+}
+.mt-f .ic{transition:transform .15s var(--ease)}
+.mt-tip:hover .mt-f .ic{transform:translateX(2px)}
+
+/* 收藏：会跟着鼠标转的 3D 封面卡 */
+.mt-tip.mt-card3d{
+  width:auto;padding:0;background:none;border:0;box-shadow:none;
+  perspective:900px;cursor:pointer;
+}
+.mt3d{
+  width:174px;height:261px;position:relative;transform-style:preserve-3d;
+  transition:transform .18s var(--ease);border-radius:4px;
+  box-shadow:0 20px 42px -22px rgba(20,16,10,.62),0 2px 6px rgba(20,16,10,.18);
+}
+.mt3d-face{
+  position:absolute;inset:0;border-radius:4px;overflow:hidden;
+  background:hsl(var(--cv-h,32) 24% 70%);
+  display:flex;align-items:center;justify-content:center;
+}
+.mt3d-face img{width:100%;height:100%;object-fit:cover;display:block}
+.mt3d-glyph{font-family:var(--f-serif);font-size:58px;line-height:1;color:rgba(255,255,255,.84)}
+.mt3d-shine{
+  position:absolute;inset:0;pointer-events:none;border-radius:4px;
+  background:radial-gradient(circle at 50% 0%,rgba(255,255,255,.28),transparent 60%);
+  mix-blend-mode:screen;transition:background .12s linear;
+}
+.mt3d-t{
+  position:absolute;left:9px;top:8px;font-family:var(--f-mono);font-size:8px;
+  letter-spacing:.14em;color:rgba(255,255,255,.82);text-shadow:0 1px 2px rgba(0,0,0,.35);
+}
+.mt3d-f{
+  position:absolute;left:0;right:0;bottom:0;padding:30px 10px 9px;
+  background:linear-gradient(transparent,rgba(14,11,8,.68));
+  color:#fff;
+}
+.mt3d-f b{
+  display:block;font-family:var(--f-serif);font-size:12.5px;font-weight:500;line-height:1.35;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+}
+.mt3d-f i{
+  display:block;font-family:var(--f-mono);font-size:8px;font-style:normal;
+  opacity:.72;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.mt3d-meta{
+  margin-top:8px;text-align:center;font-family:var(--f-mono);font-size:9px;color:var(--ink-4);
+}
+.mt3d-stars{color:var(--accent);letter-spacing:1px}
+
+/* ---------- Instant Window ---------- */
+.iw-wrap{
+  position:fixed;inset:0;z-index:86;display:flex;align-items:center;justify-content:center;
+  padding:26px;
+}
+.iw-bg{
+  position:absolute;inset:0;
+  background:color-mix(in srgb,var(--paper) 46%,rgba(18,16,13,.30));
+  backdrop-filter:blur(9px) saturate(.94);
+  -webkit-backdrop-filter:blur(9px) saturate(.94);
+  animation:fade .18s var(--ease);
+}
+.iw-card{
+  position:relative;width:min(680px,100%);max-height:min(78vh,760px);
+  display:flex;flex-direction:column;
+  background:var(--paper);border:1px solid var(--line);border-radius:4px;
+  box-shadow:0 30px 70px -30px rgba(20,16,10,.55),0 1px 0 rgba(255,255,255,.5) inset;
+  opacity:0;transform:translateY(10px) scale(.982);
+  transition:opacity .22s var(--ease),transform .26s var(--ease);
+}
+.iw-wrap.in .iw-card{opacity:1;transform:none}
+.iw-card:focus{outline:none}
+.iw-card.behind{transform:scale(.955) translateY(-8px);opacity:.5}
+.iw-wrap.out{pointer-events:none}
+.iw-wrap.out .iw-bg{opacity:0;transition:opacity .2s ease}
+.iw-wrap.out .iw-card{opacity:0;transform:translateY(6px) scale(.985);transition:opacity .18s ease,transform .18s ease}
+.iw-back{
+  position:absolute;left:-15px;top:-15px;z-index:2;width:34px;height:34px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  background:var(--paper);border:1px solid var(--line);color:var(--ink-2);
+  box-shadow:0 6px 16px -8px rgba(20,16,10,.4);transition:.15s var(--ease);
+}
+.iw-back:hover{color:var(--ink);border-color:var(--ink-4);transform:translateX(-1px)}
+.iw-head{padding:24px 32px 14px;border-bottom:1px solid var(--line-2);flex:0 0 auto}
+.iw-kind{font-family:var(--f-mono);font-size:8.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-4)}
+.iw-head h2{
+  font-family:var(--f-serif);font-size:25px;font-weight:400;letter-spacing:-.02em;
+  line-height:1.24;margin:6px 0 0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+}
+.iw-meta{
+  display:flex;flex-wrap:wrap;gap:2px 8px;margin:9px 0 0;
+  font-family:var(--f-mono);font-size:9.5px;color:var(--ink-4);
+}
+.iw-meta span+span::before{content:'·';margin-right:8px;opacity:.55}
+.iw-body{flex:1;overflow:auto;padding:20px 32px 22px;min-height:120px;font-size:14px}
+.iw-md{font-size:14px;line-height:1.92}
+.iw-none{font-size:12px;color:var(--ink-4);text-align:center;padding:40px 0;margin:0}
+.iw-sticker p{
+  font-family:var(--f-serif);font-size:15px;line-height:1.9;color:var(--ink);
+  margin:0;white-space:pre-wrap;word-break:break-word;
+}
+.iw-foot{
+  flex:0 0 auto;display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  padding:11px 20px 11px 32px;border:0;border-top:1px solid var(--line-2);
+  background:var(--paper-2);font:inherit;cursor:pointer;transition:background-color .15s;
+}
+.iw-foot:hover{background:var(--paper-3)}
+.iw-foot-t{
+  font-size:10.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+}
+.iw-go{
+  margin-left:auto;flex:0 0 auto;display:flex;align-items:center;gap:3px;
+  font-size:11px;color:var(--ink);letter-spacing:.02em;
+}
+.iw-go .ic{transition:transform .15s var(--ease)}
+.iw-foot:hover .iw-go .ic{transform:translateX(2px)}
+
+/* 收藏详情 */
+.iw-shelf{display:flex;gap:20px;align-items:flex-start}
+.iw-cover{
+  flex:0 0 auto;width:104px;aspect-ratio:2/3;border-radius:2px;overflow:hidden;
+  background:hsl(var(--cv-h,32) 24% 70%);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 10px 24px -16px rgba(20,16,10,.6);
+}
+.iw-cover img{width:100%;height:100%;object-fit:cover}
+.iw-cv-glyph{font-family:var(--f-serif);font-size:38px;color:rgba(255,255,255,.85)}
+.iw-shelf-main{flex:1;min-width:0}
+.iw-shelf-kind{font-family:var(--f-mono);font-size:8.5px;letter-spacing:.16em;color:var(--ink-4)}
+.iw-shelf-main h3{font-family:var(--f-serif);font-size:19px;font-weight:400;margin:4px 0 2px;line-height:1.3}
+.iw-shelf-cr{font-size:11.5px;color:var(--ink-3);margin:0}
+.iw-shelf-meta{font-size:10.5px;color:var(--ink-3);margin-top:8px;font-family:var(--f-mono)}
+.iw-stars{color:var(--accent);letter-spacing:1.5px}
+.iw-prog{height:3px;background:var(--line-2);border-radius:2px;margin-top:9px;overflow:hidden;max-width:220px}
+.iw-prog i{display:block;height:100%;background:var(--accent)}
+.iw-quote{margin-top:18px;padding-top:14px;border-top:1px solid var(--line-2)}
+.iw-quote span{font-family:var(--f-mono);font-size:8.5px;letter-spacing:.16em;color:var(--ink-4)}
+.iw-quote p{font-family:var(--f-serif);font-size:13.5px;line-height:1.85;color:var(--ink-2);margin:6px 0 0}
+.iw-logs{margin-top:14px}
+.iw-log{display:flex;gap:9px;align-items:baseline;padding:5px 0;border-top:1px dashed var(--line-2);font-size:11px}
+.iw-log .mono{font-size:9.5px;color:var(--ink-4);flex:0 0 auto}
+.iw-log-p{font-family:var(--f-mono);font-size:9.5px;color:var(--accent);flex:0 0 auto}
+.iw-log-t{flex:1;min-width:0;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 进入完整页面后，左下角那个回去的圆 */
+.iw-return{
+  position:fixed;left:22px;bottom:24px;z-index:72;
+  display:flex;align-items:center;gap:5px;padding:7px 13px 7px 10px;
+  border-radius:99px;border:1px solid var(--line);background:var(--paper-2);
+  color:var(--ink-2);font:inherit;font-size:11px;cursor:pointer;
+  box-shadow:0 8px 22px -14px rgba(20,16,10,.5);animation:viewIn .22s var(--ease);
+  transition:opacity .4s ease,transform .15s var(--ease);
+}
+.iw-return:hover{color:var(--ink);transform:translateX(-1px)}
+.iw-return.fade{opacity:.42}
+.iw-return.fade:hover{opacity:1}
+
+/* ---------- 引用"显示为"小框 ---------- */
+.mention-edit{
+  position:fixed;z-index:97;width:250px;padding:11px 12px 10px;background:var(--paper);
+  border:1px solid var(--line);border-radius:3px;box-shadow:var(--sh-lg);
+  animation:viewIn .14s var(--ease);
+}
+.me-h{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+.me-k{font-family:var(--f-mono);font-size:8px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-4)}
+.me-x{
+  margin-left:auto;border:0;background:none;color:var(--ink-4);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;padding:2px;
+}
+.me-x:hover{color:var(--ink)}
+.me-lab{display:block;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-bottom:3px}
+.me-input{
+  width:100%;border:0;border-bottom:1px solid var(--line);background:none;
+  font:inherit;font-size:13.5px;color:var(--ink);padding:5px 1px;outline:none;
+}
+.me-input:focus{border-bottom-color:var(--ink)}
+.me-hint{font-size:9.5px;line-height:1.5;color:var(--ink-4);margin:7px 0 0}
+.me-foot{display:flex;justify-content:flex-end;gap:6px;margin-top:9px}
+
+@media (max-width:640px){
+  .iw-wrap{padding:14px}
+  .iw-card{max-height:86vh;width:100%}
+  .iw-back{left:auto;right:12px;top:12px;width:30px;height:30px}
+  .iw-head{padding-right:52px}
+  .iw-head{padding:20px 18px 12px}
+  .iw-head h2{font-size:21px}
+  .iw-body{padding:16px 18px 18px}
+  .iw-foot{padding:11px 16px 11px 18px}
+  .mt-tip{width:min(280px,calc(100vw - 24px))}
+  .iw-shelf{gap:14px}
+  .iw-cover{width:82px}
+  .iw-return{left:14px;bottom:16px}
+  body.sheet-open .iw-return{bottom:82px}
+}
+
+/* 暗色 */
+[data-theme="dark"] .mt-tip{box-shadow:0 18px 44px -26px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.04) inset}
+[data-theme="dark"] .mt3d-face{background:hsl(var(--cv-h,32) 17% 34%)}
+[data-theme="dark"] .iw-bg{background:color-mix(in srgb,var(--paper) 42%,rgba(0,0,0,.5))}
+[data-theme="dark"] .iw-card{box-shadow:0 30px 70px -30px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.04) inset}
+[data-theme="dark"] .iw-cover{background:hsl(var(--cv-h,32) 17% 34%)}
+
+/* 插入引用后贴在旁边的小提示：不抢焦点，点一下才改显示文字 */
+.mention-hint{
+  position:fixed;z-index:93;display:flex;align-items:center;gap:3px;
+  padding:3px 7px 3px 6px;border-radius:99px;cursor:pointer;
+  background:var(--paper-2);border:1px solid var(--line);color:var(--ink-2);
+  font:inherit;font-size:9.5px;letter-spacing:.02em;
+  box-shadow:0 6px 16px -10px rgba(20,16,10,.5);
+  animation:viewIn .16s var(--ease);transition:color .15s,border-color .15s;
+}
+.mention-hint:hover{color:var(--ink);border-color:var(--ink-4)}
+.mention-hint .ic{opacity:.7}
+
 </style>
 </head>
 <body>
@@ -10187,6 +10456,502 @@ function lunarLabel(iso) {
 }
 
 
+/* ==================== preview.js ==================== */
+// preview.js — 引用 chip 的悬停卡片 + Instant Window（即看即走）
+//
+// 两件事：
+// 1) 鼠标停在一枚引用 chip 上，浮出一张纸片：来源、时间、字数、摘一句原文。
+//    引用的是收藏时，浮出的是一张会跟着鼠标转的 3D 封面卡，移开时像 macOS 一样缩回去。
+// 2) 点 chip 不再直接跳页，而是在屏幕中间开一扇小窗（后面的内容模糊），
+//    看完就关；真要过去，点窗底那行字进入完整页面，左下角留一个圆形「返回」。
+
+
+const PV_KIND = { note: '笔记', journal: '日记', shelf: '收藏', sticker: '贴纸' };
+const PV_ICON = { note: 'notes', journal: 'journal', shelf: 'shelf', sticker: 'board' };
+const PV_SHELF_KIND = { book: '书', film: '影', music: '音', link: '链', quote: '句' };
+const PV_MOOD = ['', '低落', '平淡', '还行', '不错', '雀跃'];
+
+let pvCtx = null;
+let hoverEl = null;
+let hoverTimer = 0;
+let hoverChip = null;
+let iwStack = [];
+let returnPill = null;
+
+const pvFlat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+
+/* ============================== 内容 ============================== */
+
+/** 一条引用指向的东西：标题、元信息、正文、一句原文。找不到时返回 null。 */
+function sourceInfo(kind, id) {
+  if (kind === 'note') {
+    const n = find('notes', id);
+    if (!n) return null;
+    const plain = stripMd(n.body || '');
+    return {
+      kind, id,
+      title: n.title || '无标题',
+      plain,
+      body: n.body || '',
+      quote: pvFlat(plain).slice(0, 180),
+      when: n.updatedAt || n.createdAt || 0,
+      meta: [
+        n.updatedAt ? `更新于 ${fmtWhen(n.updatedAt)}` : '',
+        plain ? `${plain.replace(/\s+/g, '').length} 字` : '空白',
+        ...(n.tags || []).slice(0, 2).map((t) => `#${t}`),
+      ].filter(Boolean),
+      tags: n.tags || [],
+    };
+  }
+  if (kind === 'journal') {
+    const j = list('journal').find((x) => x.date === id);
+    const d = parseISO(id);
+    const lun = lunarLabel(id);
+    if (!j) {
+      return { kind, id, title: `${id} 的日记`, plain: '', body: '', quote: '', missing: true,
+        meta: [fmtDateCN(id), '这一天的日记还没有字'] };
+    }
+    const plain = stripMd(j.body || '');
+    return {
+      kind, id,
+      title: fmtDateCN(id),
+      plain,
+      body: j.body || '',
+      quote: pvFlat(plain).slice(0, 180),
+      when: j.updatedAt || j.createdAt || 0,
+      meta: [
+        WEEK_FULL[d.getDay()],
+        lun?.text || '',
+        plain ? `${plain.replace(/\s+/g, '').length} 字` : '空白',
+        j.mood ? `心情 · ${PV_MOOD[j.mood] || ''}` : '',
+      ].filter(Boolean),
+    };
+  }
+  if (kind === 'shelf') {
+    const s = find('shelf', id);
+    if (!s) return null;
+    const note = String(s.note || '');
+    return {
+      kind, id,
+      title: s.title || '未命名',
+      plain: note,
+      body: note,
+      quote: pvFlat(stripMd(note)).slice(0, 180),
+      cover: s.cover || '',
+      glyph: (String(s.title || '?').trim()[0] || '?'),
+      hue: pvHue(s.title || s.id),
+      shelfKind: s.kind || 'book',
+      creator: s.creator || '',
+      rating: Number(s.rating) || 0,
+      progress: Math.max(0, Math.min(100, Number(s.progress) || 0)),
+      status: s.status || 'wish',
+      finishedAt: s.finishedAt || '',
+      logs: Array.isArray(s.log) ? s.log : [],
+      meta: [
+        [PV_SHELF_KIND[s.kind || 'book'], s.creator].filter(Boolean).join(' · '),
+        s.status === 'done' ? (s.finishedAt ? `完成于 ${s.finishedAt}` : '已完成') : s.progress ? `读到 ${s.progress}%` : '',
+        Array.isArray(s.log) && s.log.length ? `${s.log.length} 条阅读日志` : '',
+      ].filter(Boolean),
+    };
+  }
+  if (kind === 'sticker') {
+    const [bid] = String(id).split('/');
+    const b = boardList().find((x) => x.id === bid);
+    return {
+      kind, id,
+      title: b?.name || '一张贴纸',
+      plain: '', body: '', quote: '',
+      boardId: bid,
+      meta: ['来自剪贴板', b?.count ? `${b.count} 张贴纸` : ''].filter(Boolean),
+    };
+  }
+  return null;
+}
+
+function pvHue(s) {
+  let h = 0;
+  for (const ch of String(s || '')) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+
+/* ============================== 悬停卡片 ============================== */
+
+function tipHtml(info, chipText) {
+  if (!info) {
+    return `<div class="mt-h"><span class="mt-k">引用</span><b>这条不在了</b></div>
+      <p class="mt-q">原文可能已经被删除。</p>`;
+  }
+  const label = PV_KIND[info.kind] || '引用';
+  const quote = info.quote || (info.kind === 'sticker' ? pvFlat(chipText) : '');
+  const head = `
+    <div class="mt-h">
+      <span class="mt-k">${esc(label)}</span>
+      <b>${esc(info.title)}</b>
+    </div>
+    ${quote ? `<p class="mt-q">${esc(quote)}${quote.length >= 180 ? '…' : ''}</p>` : ''}
+    ${info.meta.length ? `<div class="mt-m">${info.meta.map((m) => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
+    <div class="mt-f">点击即看 ${icon('chevR', 10)}</div>`;
+  if (info.kind === 'shelf') {
+    const cover = info.cover
+      ? `<img src="${info.cover}" alt="">`
+      : `<span class="mt3d-glyph">${esc(info.glyph)}</span>`;
+    const stars = info.rating ? `<span class="mt3d-stars">${'★'.repeat(info.rating)}${'☆'.repeat(5 - info.rating)}</span>` : '';
+    return `<div class="mt3d" style="--cv-h:${info.hue}">
+        <div class="mt3d-face">${cover}
+          <span class="mt3d-shine"></span>
+          <span class="mt3d-t">${esc(PV_SHELF_KIND[info.shelfKind] || '书')}${info.progress ? ` · ${info.progress}%` : ''}</span>
+          <div class="mt3d-f">
+            <b>${esc(info.title)}</b>
+            <i>${esc([info.creator, info.finishedAt ? `完成 ${info.finishedAt}` : ''].filter(Boolean).join(' · ') || '')}</i>
+          </div>
+        </div>
+      </div>
+      <div class="mt3d-meta">${stars}${stars && info.logs.length ? ' · ' : ''}${info.logs.length ? `${info.logs.length} 条日志` : ''}</div>`;
+  }
+  return head;
+}
+
+function placeTip(tip, chip) {
+  const r = chip.getBoundingClientRect();
+  tip.style.visibility = 'hidden';
+  tip.style.left = '0px';
+  tip.style.top = '0px';
+  const w = tip.offsetWidth;
+  const h = tip.offsetHeight;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  let left = r.left;
+  if (left + w > vw - 10) left = vw - w - 10;
+  if (left < 10) left = 10;
+  let top = r.bottom + 9;
+  if (top + h > vh - 10) top = r.top - h - 9;
+  if (top < 8) top = Math.min(vh - h - 8, r.bottom + 9);
+  tip.style.left = `${Math.round(left)}px`;
+  tip.style.top = `${Math.round(top)}px`;
+  tip.dataset.anchor = `${Math.round(r.left + r.width / 2)},${Math.round(r.top)}`;
+  tip.style.visibility = '';
+}
+
+function hideTip(animate = true) {
+  clearTimeout(hoverTimer);
+  hoverChip = null;
+  if (!hoverEl) return;
+  const el = hoverEl;
+  hoverEl = null;
+  if (!animate) { el.remove(); return; }
+  const chip = el._chip;
+  if (chip && chip.isConnected) {
+    const c = chip.getBoundingClientRect();
+    const t = el.getBoundingClientRect();
+    const gx = ((c.left + c.width / 2 - t.left) / Math.max(1, t.width)) * 100;
+    const gy = ((c.top + c.height / 2 - t.top) / Math.max(1, t.height)) * 100;
+    el.style.setProperty('--gx', `${Math.max(-20, Math.min(120, gx))}%`);
+    el.style.setProperty('--gy', `${Math.max(-20, Math.min(120, gy))}%`);
+  }
+  el.classList.add('out');
+  setTimeout(() => el.remove(), 320);
+}
+
+function showTip(chip) {
+  hideTip(false);
+  const kind = chip.dataset.mk;
+  const id = chip.dataset.mid;
+  const info = sourceInfo(kind, id);
+  const tip = document.createElement('div');
+  tip.className = `mt-tip${kind === 'shelf' && info ? ' mt-card3d' : ''}`;
+  tip.dataset.k = kind || '';
+  tip._chip = chip;
+  tip.innerHTML = tipHtml(info, chip.dataset.display || chip.textContent);
+  document.body.appendChild(tip);
+  placeTip(tip, chip);
+  hoverEl = tip;
+  hoverChip = chip;
+
+  if (kind === 'shelf' && info) {
+    const card = tip.querySelector('.mt3d');
+    const shine = tip.querySelector('.mt3d-shine');
+    const move = (e) => {
+      const r = card.getBoundingClientRect();
+      const px = (e.clientX - r.left) / Math.max(1, r.width) - 0.5;
+      const py = (e.clientY - r.top) / Math.max(1, r.height) - 0.5;
+      card.style.transform = `rotateX(${(-py * 13).toFixed(2)}deg) rotateY(${(px * 17).toFixed(2)}deg) translateZ(12px)`;
+      if (shine) {
+        shine.style.background = `radial-gradient(circle at ${((px + 0.5) * 100).toFixed(1)}% ${((py + 0.5) * 100).toFixed(1)}%, rgba(255,255,255,.42), rgba(255,255,255,.06) 45%, transparent 62%)`;
+      }
+    };
+    tip.addEventListener('pointermove', move);
+    tip.addEventListener('pointerleave', () => { card.style.transform = ''; });
+    tip.addEventListener('click', () => openInstant(kind, id, pvCtx));
+  } else if (kind && id) {
+    tip.addEventListener('click', () => openInstant(kind, id, pvCtx));
+  }
+}
+
+function onOver(e) {
+  const chip = e.target.closest?.('.mention');
+  if (chip && chip === hoverChip) return;
+  if (e.pointerType === 'touch') return;
+  clearTimeout(hoverTimer);
+  if (hoverEl && chip && hoverEl.contains(e.target)) return;   // 移进卡片里了
+  if (!chip) {
+    if (hoverEl && hoverEl.contains(e.target)) return;
+    hoverChip = null;
+    if (hoverEl) hoverTimer = setTimeout(() => hideTip(), 160);
+    return;
+  }
+  if (!chip.isConnected) return;
+  hoverChip = chip;
+  hoverTimer = setTimeout(() => { if (hoverChip === chip) showTip(chip); }, 300);
+}
+
+function onOut(e) {
+  const chip = e.target.closest?.('.mention');
+  if (!chip || chip !== hoverChip) return;
+  const to = e.relatedTarget;
+  if (to && hoverEl && hoverEl.contains(to)) return;   // 正在移向卡片
+  clearTimeout(hoverTimer);
+  hoverTimer = setTimeout(() => { if (hoverChip === chip) hideTip(); }, 170);
+}
+
+/* ============================== Instant Window ============================== */
+
+function originSnapshot() {
+  const split = document.querySelector('#overlay .note-split[data-moment-kind="note"]');
+  const titleEl = document.querySelector('#overlay #nTitle');
+  return {
+    hash: location.hash || '#/',
+    scrollY: window.scrollY || 0,
+    noteId: split ? split.dataset.momentRef : '',
+    noteTitle: titleEl ? titleEl.value : '',
+  };
+}
+
+function iwBody(info) {
+  if (!info) return '<p class="iw-none">这条引用指向的内容已经不在了。</p>';
+  if (info.kind === 'note') {
+    return `<div class="md iw-md">${md(info.body || '')}</div>`;
+  }
+  if (info.kind === 'journal') {
+    return `<div class="md iw-md">${md(info.body || '')}</div>`;
+  }
+  if (info.kind === 'shelf') {
+    const cover = info.cover
+      ? `<img src="${info.cover}" alt="">`
+      : `<span class="iw-cv-glyph">${esc(info.glyph)}</span>`;
+    const stars = info.rating ? `<span class="iw-stars">${'★'.repeat(info.rating)}${'☆'.repeat(5 - info.rating)}</span>` : '';
+    const logs = info.logs.slice(-6).reverse();
+    return `
+      <div class="iw-shelf">
+        <div class="iw-cover" style="--cv-h:${info.hue}">${cover}</div>
+        <div class="iw-shelf-main">
+          <div class="iw-shelf-meta">${stars}${stars ? ' · ' : ''}${esc(info.status === 'done' ? '已完成' : info.progress ? `读到 ${info.progress}%` : '想读/看')}</div>
+          ${info.progress ? `<div class="iw-prog"><i style="width:${info.progress}%"></i></div>` : ''}
+          ${info.logs.length ? `<div class="iw-shelf-meta">${info.logs.length} 条阅读日志</div>` : ''}
+        </div>
+      </div>
+      ${info.plain ? `<div class="iw-quote"><span>摘录 / 想法</span><p>${esc(info.plain).replace(/\n/g, '<br>')}</p></div>` : ''}
+      ${logs.length ? `<div class="iw-logs">${logs.map((l) => `<div class="iw-log">
+        <span class="mono">${esc(String(l.at || '').slice(5, 10))}</span>
+        <span class="iw-log-p">${Number(l.progress) || 0}%</span>
+        <span class="iw-log-t">${esc(pvFlat(l.text) || '')}</span>
+      </div>`).join('')}</div>` : ''}`;
+  }
+  return `<p class="iw-none">正在读这张纸…</p>`;
+}
+
+async function stickerInstantBody(id) {
+  const [bid, sid] = String(id).split('/');
+  if (!bid || !sid) return null;
+  let data;
+  try { data = await loadBoard(bid); } catch { return null; }
+  const st = (data.stickers || []).find((x) => x.id === sid);
+  if (!st) return null;
+  const text = String(st.text || (st.items || []).map((i) => (typeof i === 'string' ? i : i.text)).filter(Boolean).join('\n') || '');
+  return {
+    boardName: (boardList().find((b) => b.id === bid) || {}).name || '剪贴板',
+    text,
+  };
+}
+
+function headHtml(info, kind) {
+  const label = PV_KIND[kind] || '引用';
+  return `<div class="iw-kind">${esc(label)}</div>
+    <h2>${esc(info?.title || '引用')}</h2>
+    ${info?.meta?.length ? `<p class="iw-meta">${info.meta.map((m) => `<span>${esc(m)}</span>`).join('')}</p>` : ''}`;
+}
+
+function pushInstant(kind, id, ctx) {
+  const prev = iwStack[iwStack.length - 1];
+  if (prev) prev.wrap.querySelector('.iw-card')?.classList.add('behind');
+
+  const wrap = document.createElement('div');
+  wrap.className = 'iw-wrap';
+  wrap.innerHTML = `
+    <div class="iw-bg"></div>
+    <section class="iw-card" role="dialog" aria-modal="true" aria-label="引用预览" tabindex="-1">
+      <button class="iw-back" aria-label="返回">${icon('chevL', 16)}</button>
+      <div class="iw-head"></div>
+      <div class="iw-body"></div>
+      <button class="iw-foot" type="button">
+        <span class="iw-foot-t"></span>
+        <span class="iw-go">进入完整页面 ${icon('chevR', 13)}</span>
+      </button>
+    </section>`;
+  document.body.appendChild(wrap);
+  const card = wrap.querySelector('.iw-card');
+  const head = wrap.querySelector('.iw-head');
+  const body = wrap.querySelector('.iw-body');
+  const foot = wrap.querySelector('.iw-foot');
+  const footT = wrap.querySelector('.iw-foot-t');
+  const info = sourceInfo(kind, id);
+  head.innerHTML = headHtml(info, kind);
+  body.innerHTML = iwBody(info);
+  footT.textContent = `${PV_KIND[kind] || '引用'} · ${info?.title || ''}`;
+  wrap.dataset.kind = kind;
+  wrap.dataset.id = id;
+
+  const rec = { wrap, kind, id, origin: originSnapshot() };
+  iwStack.push(rec);
+
+  const pop = () => closeInstant();
+  wrap.querySelector('.iw-back').onclick = pop;
+  wrap.querySelector('.iw-bg').onclick = pop;
+  foot.onclick = () => enterFull(rec);
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); pop(); } });
+
+  // 卡片里的引用、双链，都能继续往里看一层
+  body.addEventListener('click', (e) => {
+    const chip = e.target.closest('.mention');
+    if (chip) {
+      e.preventDefault();
+      e.stopPropagation();
+      openInstant(chip.dataset.mk, chip.dataset.mid, pvCtx, { hitText: chip.dataset.display || chip.textContent });
+      return;
+    }
+    const wiki = e.target.closest('[data-wiki]');
+    if (wiki) {
+      e.preventDefault();
+      e.stopPropagation();
+      const t = wiki.dataset.wiki;
+      const target = list('notes').find((n) => (n.title || '').trim() === String(t || '').trim());
+      if (target) openInstant('note', target.id, pvCtx);
+    }
+  });
+
+  if (kind === 'sticker') {
+    stickerInstantBody(id).then((d) => {
+      if (!d) return;
+      if (d.boardName) {
+        const m = head.querySelector('.iw-meta');
+        const extra = `<span>来自《${esc(d.boardName)}》</span>`;
+        if (m) m.insertAdjacentHTML('beforeend', extra);
+        else head.insertAdjacentHTML('beforeend', `<p class="iw-meta">${extra}</p>`);
+      }
+      body.innerHTML = `<div class="iw-sticker"><p>${esc(d.text).replace(/\n/g, '<br>')}</p></div>`;
+    });
+  }
+
+  setTimeout(() => wrap.classList.add('in'), 10);
+  // 焦点给卡片本身：esc 能收到，也不会在返回键上留一圈焦点框
+  card.focus({ preventScroll: true });
+  return rec;
+}
+
+function openInstant(kind, id, ctx, { hitText = '' } = {}) {
+  if (!kind || !id) return;
+  if (ctx) pvCtx = ctx;
+  hideTip(false);
+  const rec = pushInstant(kind, id, ctx);
+  if (hitText && rec) rec.hitText = hitText;
+  return rec;
+}
+
+/** 换页时把还开着的小窗全部收掉，别让上一页的东西压在新页面上。 */
+function closeAllInstant() {
+  while (iwStack.length) {
+    const { wrap } = iwStack.pop();
+    wrap.remove();
+  }
+}
+
+function closeInstant() {
+  const rec = iwStack.pop();
+  if (!rec) return;
+  const { wrap } = rec;
+  wrap.classList.add('out');
+  setTimeout(() => wrap.remove(), 200);
+  const prev = iwStack[iwStack.length - 1];
+  prev?.wrap.querySelector('.iw-card')?.classList.remove('behind');
+  prev?.wrap.querySelector('.iw-back')?.focus({ preventScroll: true });
+}
+
+/* ---------- 进入完整页面 / 回到原处 ---------- */
+
+function clearReturnPill() {
+  if (returnPill) { returnPill.remove(); returnPill = null; }
+}
+
+function showReturnPill(origin) {
+  clearReturnPill();
+  returnPill = document.createElement('button');
+  returnPill.className = 'iw-return';
+  returnPill.innerHTML = `${icon('chevL', 14)}<span>回到刚才</span>`;
+  returnPill.title = origin.noteTitle ? `回到《${origin.noteTitle}》` : '回到刚才的位置';
+  document.body.appendChild(returnPill);
+  returnPill.onclick = () => {
+    clearReturnPill();
+    const back = () => {
+      if (origin.noteId) pvCtx?.openNote?.(origin.noteId);
+      else window.scrollTo({ top: origin.scrollY || 0, behavior: 'auto' });
+    };
+    if ((location.hash || '#/') !== origin.hash) {
+      location.hash = origin.hash;
+      setTimeout(back, 180);
+    } else back();
+  };
+  setTimeout(() => {
+    if (!returnPill) return;
+    returnPill.classList.add('fade');
+  }, 6000);
+}
+
+function enterFull(rec) {
+  const origin = rec.origin;
+  closeInstant();
+  if (document.querySelector('#overlay.open')) closeSheet(true);
+  const { kind, id } = rec;
+  if (kind === 'note') pvCtx?.openNote?.(id, {
+    fromNote: origin.noteId ? { id: origin.noteId, title: origin.noteTitle } : null,
+    highlight: rec.hitText || '',
+  });
+  else if (kind === 'journal') pvCtx?.goJournal?.(id);
+  else if (kind === 'shelf') pvCtx?.openShelf?.(id);
+  else if (kind === 'sticker') {
+    const [bid, sid] = String(id).split('/');
+    if (bid && sid) pvCtx?.openSticker?.(bid, sid);
+  }
+  showReturnPill(origin);
+}
+
+/* ============================== 启动 ============================== */
+
+function initPreview(ctx) {
+  pvCtx = ctx;
+  if (initPreview.done) return;
+  initPreview.done = true;
+  document.addEventListener('pointerover', onOver, true);
+  document.addEventListener('pointerout', onOut, true);
+  window.addEventListener('scroll', () => hideTip(false), true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (iwStack.length) { e.stopPropagation(); closeInstant(); }
+      else hideTip(false);
+    }
+  }, true);
+  window.addEventListener('hashchange', () => { clearReturnPill(); closeAllInstant(); });
+}
+
+
 /* ==================== mentions.js ==================== */
 // mentions.js — 行内引用（@ / /n /d /c /s）与富文本小编辑器。
 //
@@ -10238,8 +11003,30 @@ function mentionEl(kind, id, display) {
   span.dataset.mid = id;
   span.dataset.display = display;
   span.textContent = display;
-  span.title = `引用 · ${KIND_LABEL[kind] || ''} · 点击打开`;
+  // 不用原生 title：那个白底黑框的提示既丑又只有一个词，悬停卡片在 preview.js 里
+  span.setAttribute('role', 'link');
+  span.setAttribute('tabindex', '0');
   return span;
+}
+
+/** 给贴纸这种一次性渲染 HTML 的地方用：把 token 直接拼成带 chip 的字符串。 */
+function richHtml(text) {
+  const src = String(text || '');
+  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\n]+)\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  let out = '';
+  let last = 0;
+  let m;
+  while ((m = re.exec(src))) {
+    if (m.index > last) out += esc(src.slice(last, m.index)).replace(/\n/g, '<br>');
+    if (m[0].startsWith('![')) {
+      out += `<img class="rich-img" src="${m[4]}" alt="">`;
+    } else {
+      out += `<span class="mention" contenteditable="false" role="link" tabindex="0" data-mk="${m[2]}" data-mid="${esc(m[3])}" data-display="${esc(m[1] || KIND_LABEL[m[2]])}">${esc(m[1] || KIND_LABEL[m[2]])}</span>`;
+    }
+    last = re.lastIndex;
+  }
+  if (last < src.length) out += esc(src.slice(last)).replace(/\n/g, '<br>');
+  return out;
 }
 
 function appendText(root, text) {
@@ -10340,8 +11127,8 @@ function caretAfter(el) {
   sel.addRange(r);
 }
 
-function insertRichMention(el, { kind, id, display }, { range = null } = {}) {
-  if (!el) return;
+function insertRichMention(el, { kind, id, display }, { range = null, ask = false } = {}) {
+  if (!el) return null;
   el.focus();
   const sel = window.getSelection();
   let use = range || savedRange;
@@ -10353,7 +11140,10 @@ function insertRichMention(el, { kind, id, display }, { range = null } = {}) {
     sel.removeAllRanges();
     sel.addRange(use);
   }
-  const r = sel.rangeCount ? sel.getRangeAt(0) : null;
+  // 光标可能还停在上一份（已经被换掉的）编辑器里：那种 range 插进去等于插到虚空，
+  // 所以只认落在这个容器里的 range，否则老老实实追加到末尾。
+  const cur = sel.rangeCount ? sel.getRangeAt(0) : null;
+  const r = cur && el.contains(cur.startContainer) ? cur : null;
   if (r) r.deleteContents();
   const chip = mentionEl(kind, id, display || mentionDisplay(kind, id));
   const space = document.createTextNode(' ');
@@ -10370,6 +11160,10 @@ function insertRichMention(el, { kind, id, display }, { range = null } = {}) {
   }
   savedRange = null;
   el.dispatchEvent(new Event('input', { bubbles: true }));
+  // 刚插进来的这一枚，旁边挂一个小小的「改显示」：
+  // 不抢焦点、不打断写字，想改再点它（双击 chip 也可以）
+  if (ask) setTimeout(() => { if (chip.isConnected) showRenameHint(chip); }, 30);
+  return chip;
 }
 
 function insertRichImage(el, src) {
@@ -10377,7 +11171,8 @@ function insertRichImage(el, src) {
   el.focus();
   const sel = window.getSelection();
   if (savedRange) { sel.removeAllRanges(); sel.addRange(savedRange); }
-  const r = sel.rangeCount ? sel.getRangeAt(0) : null;
+  const cur = sel.rangeCount ? sel.getRangeAt(0) : null;
+  const r = cur && el.contains(cur.startContainer) ? cur : null;
   const img = document.createElement('img');
   img.src = src;
   img.alt = '';
@@ -10610,41 +11405,108 @@ function flashText(root, text) {
   return false;
 }
 
+/* ---------- 插入后的「改显示」小提示 ---------- */
+let hintEl = null;
+let hintTimer = 0;
+let hintOff = null;
+function closeRenameHint() {
+  clearTimeout(hintTimer);
+  if (hintOff) { document.removeEventListener('pointerdown', hintOff, true); hintOff = null; }
+  if (hintEl) { hintEl.remove(); hintEl = null; }
+}
+
+function showRenameHint(chip) {
+  closeRenameHint();
+  const r = chip.getBoundingClientRect();
+  hintEl = document.createElement('button');
+  hintEl.type = 'button';
+  hintEl.className = 'mention-hint';
+  hintEl.innerHTML = `${icon('edit', 10)}<span>改显示</span>`;
+  document.body.appendChild(hintEl);
+  const w = hintEl.offsetWidth || 74;
+  const h = hintEl.offsetHeight || 22;
+  let left = r.right + 6;
+  if (left + w > window.innerWidth - 8) left = Math.max(8, r.left - w - 6);
+  let top = r.top + (r.height - h) / 2;
+  top = Math.max(8, Math.min(window.innerHeight - h - 8, top));
+  hintEl.style.left = `${Math.round(left)}px`;
+  hintEl.style.top = `${Math.round(top)}px`;
+  hintEl.onclick = () => { closeRenameHint(); editMentionDisplay(chip, { fresh: true }); };
+  hintOff = (ev) => { if (!hintEl || !hintEl.contains(ev.target)) closeRenameHint(); };
+  setTimeout(() => document.addEventListener('pointerdown', hintOff, true), 0);
+  hintTimer = setTimeout(closeRenameHint, 6000);
+}
+
 /* ---------- 绑定 ---------- */
 let mentionEditEl = null;
+let mentionEditOff = null;
 function closeMentionEdit() {
+  if (mentionEditOff) { document.removeEventListener('pointerdown', mentionEditOff, true); mentionEditOff = null; }
   if (mentionEditEl) { mentionEditEl.remove(); mentionEditEl = null; }
 }
 
-function editMentionDisplay(chip) {
+function editMentionDisplay(chip, { fresh = false } = {}) {
   closeMentionEdit();
+  const kind = chip.dataset.mk;
+  const id = chip.dataset.mid;
   const old = chip.dataset.display || chip.textContent || '';
+  const base = mentionDisplay(kind, id);
   const r = chip.getBoundingClientRect();
   mentionEditEl = document.createElement('div');
   mentionEditEl.className = 'mention-edit';
-  mentionEditEl.style.left = `${Math.min(window.innerWidth - 240, Math.max(8, r.left))}px`;
-  mentionEditEl.style.top = `${Math.min(window.innerHeight - 92, r.bottom + 6)}px`;
-  mentionEditEl.innerHTML = `<label>显示为</label><input value="${esc(old)}" maxlength="80">
-    <div class="me-foot"><button class="btn ghost sm" data-mecancel>取消</button><button class="btn sm" data-meok>改</button></div>`;
+  mentionEditEl.style.left = `${Math.min(window.innerWidth - 258, Math.max(8, r.left - 4))}px`;
+  mentionEditEl.style.top = `${Math.min(window.innerHeight - 168, r.bottom + 8)}px`;
+  mentionEditEl.innerHTML = `
+    <div class="me-h"><span class="me-k">${esc(KIND_LABEL[kind] || '引用')}</span>
+      <button type="button" class="me-x" aria-label="关闭">${icon('x', 11)}</button></div>
+    <label class="me-lab">显示为</label>
+    <input class="me-input" value="${esc(old)}" maxlength="80" spellcheck="false">
+    <div class="me-hint">回车就好；也可以写成一个短句，读起来更顺</div>
+    <div class="me-foot">
+      <button type="button" class="btn ghost sm" data-mebase>用原标题</button>
+      <button type="button" class="btn sm" data-meok>好了</button>
+    </div>`;
   document.body.appendChild(mentionEditEl);
-  const input = mentionEditEl.querySelector('input');
-  const done = (save) => {
-    if (save) {
-      const v = input.value.trim();
-      if (v) {
-        chip.dataset.display = v;
-        chip.textContent = v;
-        chip.closest('[contenteditable="true"]')?.dispatchEvent(new Event('input', { bubbles: true }));
+  const input = mentionEditEl.querySelector('.me-input');
+  const apply = (v) => {
+    const val = String(v || '').trim();
+    if (!val) return;
+    chip.dataset.display = val;
+    chip.textContent = val;
+    chip.closest('[contenteditable="true"]')?.dispatchEvent(new Event('input', { bubbles: true }));
+    if (chip.classList.contains('mention') && chip.closest('.stk-text')) {
+      chip.closest('.stk-text')?.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  };
+  const done = (save, val) => {
+    if (save) apply(val ?? input.value);
+    closeMentionEdit();
+    if (fresh) {
+      // 插完就改的，把光标送回正文末尾，接着写
+      const host = chip.closest('[contenteditable="true"]');
+      if (host) {
+        host.focus();
+        const sel = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(host);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
       }
     }
-    closeMentionEdit();
   };
-  mentionEditEl.querySelector('[data-mecancel]').onclick = () => done(false);
+  mentionEditEl.querySelector('.me-x').onclick = () => done(false);
   mentionEditEl.querySelector('[data-meok]').onclick = () => done(true);
+  mentionEditEl.querySelector('[data-mebase]').onclick = () => done(true, base);
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); done(true); }
-    if (e.key === 'Escape') { e.preventDefault(); done(false); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
   });
+  mentionEditOff = (ev) => {
+    if (mentionEditEl && mentionEditEl.contains(ev.target)) return;
+    done(false);
+  };
+  setTimeout(() => document.addEventListener('pointerdown', mentionEditOff, true), 0);
   setTimeout(() => { input.focus(); input.select(); }, 20);
 }
 
@@ -10659,6 +11521,15 @@ function bindMentionClicks(root, ctx, fromNote = null) {
     clearTimeout(clickTimer);
     clickTimer = setTimeout(() => openMentionTarget(a.dataset.mk, a.dataset.mid, ctx, fromNote, a.dataset.display || a.textContent), 210);
   });
+  // 键盘：tab 到 chip 上按回车，等于点它
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const a = e.target.closest?.('.mention');
+    if (!a || !root.contains(a)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openMentionTarget(a.dataset.mk, a.dataset.mid, ctx, fromNote, a.dataset.display || a.textContent);
+  });
   root.addEventListener('dblclick', (e) => {
     const a = e.target.closest('.mention');
     if (!a) return;
@@ -10670,18 +11541,13 @@ function bindMentionClicks(root, ctx, fromNote = null) {
   });
 }
 
+/** 点引用：不再直接换页，先开一扇"即看即走"的小窗。 */
 function openMentionTarget(kind, id, ctx, fromNote = null, hitText = '') {
   if (!kind || !id) return;
-  if (kind === 'note') ctx.openNote?.(id, { fromNote, highlight: hitText || mentionDisplay('note', id) });
-  else if (kind === 'journal') ctx.goJournal?.(id);
-  else if (kind === 'shelf') ctx.openShelf?.(id);
-  else if (kind === 'sticker') {
-    const [bid, sid] = String(id).split('/');
-    if (bid && sid) ctx.openSticker?.(bid, sid);
-  }
+  openInstant(kind, id, ctx, { hitText });
 }
 
-/** 在 contenteditable 里接住 @ 与 /：@ 只选笔记，/ 先选类型。 */
+/** 在 contenteditable 里接住 @ 与 /：@ 只选同类，/ 先选类型。 */
 function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = {}) {
   if (!el) return;
   const onSel = () => {
@@ -10698,7 +11564,7 @@ function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = 
       openRefPicker(atKind, {
         exclude: excludeNote,
         onPick: (it) => {
-          insertRichMention(el, it);
+          insertRichMention(el, it, { ask: true });
           onChange?.();
         },
       });
@@ -10708,7 +11574,7 @@ function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = 
       openSlashPalette({
         onPick: (kind) => openRefPicker(kind, {
           onPick: (it) => {
-            insertRichMention(el, it);
+            insertRichMention(el, it, { ask: true });
             onChange?.();
           },
         }),
@@ -10853,7 +11719,13 @@ function useMomentItem(it) {
   }
   askMomentDisplay(it).then((display) => {
     if (display == null) return;
-    insertHandler(it, display);
+    // 插入方可以拒绝（比如贴纸已经退出编辑）：那就退回"先看一眼"
+    const ok = insertHandler(it, display);
+    if (ok === false) {
+      openMentionTarget(it.kind, it.ref, ctxRef, null, it.display);
+      closeMomentPanel();
+      return;
+    }
     if (!it.pinned) removeMoment(it.id);
     else paintMoment();
     closeMomentPanel();
@@ -11036,6 +11908,9 @@ function initMoment(ctx) {
     <div class="mp-foot">点击插入 · 右键固定 · 插入后自动移出</div>`;
   document.body.appendChild(panel);
   panel.querySelector('[data-mpclose]').onclick = closeMomentPanel;
+  panel.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 && e.target.closest('.mp-item')) e.preventDefault();   // 左键别把光标从正文上抢走
+  });
 
   fab.onclick = () => { if (panel.hidden) openMomentPanel(); else closeMomentPanel(); };
   document.addEventListener('contextmenu', onContextMenu, true);
@@ -13049,7 +13924,7 @@ function stickerHtml(s) {
                           : kind === 'toc' ? tocInnerHtml(s)
                             : kind === 'day' ? dayInnerHtml(s)
                               : kind === 'gantt' ? ganttInnerHtml(s)
-                            : `<textarea class="stk-text" spellcheck="false" placeholder="写点什么">${esc(s.text || '')}</textarea>`;
+                            : `<div class="stk-text rich-input" contenteditable="false" spellcheck="false" data-ph="写点什么">${richHtml(s.text || '')}</div>`;
   const torn = s.edge === 'torn' ? `--torn:${tornPolygon(s.w, s.h, s.id)};` : '';
   /* 折角：纸角那块正方形的大小，正面要按它裁掉一个缺口 */
   const flapTxt = String((s.flap && s.flap.t) || '');
@@ -13544,6 +14419,32 @@ function bindCanvas(root, ctx) {
   };
 
   const saveScroll = () => { st.scroll = { l: view.scrollLeft, t: view.scrollTop }; };
+
+  /* ---------- 贴纸正文：富文本（引用 chip / @ / / / 此刻） ----------
+     普通贴纸的正文本事是 textarea，换成 contenteditable 之后才装得下 chip。
+     只在真正进入编辑时才挂监听，免得一百张贴纸挂一百个 selectionchange。 */
+  const armStickerText = (el, s) => {
+    const ta = el?.querySelector('.stk-text.rich-input');
+    if (!ta) return null;
+    if (!ta._richOn) {
+      ta._richOn = true;
+      attachRichTyping(ta, {
+        onChange: () => { s.text = richToText(ta); persist(); },
+        atKind: 'note',
+      });
+      bindMentionClicks(ta, ctx, { id: s.id, title: s.text || '一张贴纸' });
+    }
+    // 「此刻」里点一条：插进这张纸。不在编辑状态就交给 preview 开小窗
+    setMomentInsertHandler((item, display) => {
+      if (st.editing !== s.id) return false;
+      // 此刻已经问过"显示为"了，这里不要再弹一次
+      insertRichMention(ta, { kind: item.kind, id: item.ref, display });
+      s.text = richToText(ta);
+      persist();
+      return true;
+    });
+    return ta;
+  };
 
   /* ---------- auto arrange ---------- */
   const arrange = (mode) => {
@@ -16880,8 +17781,17 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     const el = els.get(s.id);
     const ta = el?.querySelector('.stk-text, .it, .todo-title, .code-ta, .quote-text, .link-title, .mt-cell, [data-stamp-text], [data-num-text]');
     if (ta && ta.hasAttribute('contenteditable')) ta.setAttribute('contenteditable', 'true');
+    armStickerText(el, s);
     ta?.focus();
     ta?.setSelectionRange?.(ta.value?.length ?? 0, ta.value?.length ?? 0);
+    if (ta?.isContentEditable) {
+      const r = document.createRange();
+      r.selectNodeContents(ta);
+      r.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
     renderToolbar();
   };
 
@@ -18052,7 +18962,9 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         if (o.ref && o.ref.boardId === s.ref.boardId && o.ref.stickerId === s.ref.stickerId) {
           o.text = s.text;
           const ta = els.get(o.id)?.querySelector('.stk-text');
-          if (ta && ta.value !== s.text) ta.value = s.text;
+          if (!ta) return;
+          if ('value' in ta) { if (ta.value !== s.text) ta.value = s.text; }
+          else if (richToText(ta) !== s.text) fillRich(ta, s.text);
         }
       });
       toast('原件也改好了');
@@ -18524,6 +19436,8 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       }
       // editing this sticker's text? let the caret work
       if (st.editing === id && e.target.classList.contains('stk-text')) return;
+      // 点的是正文里的引用 chip：不要顺手把整张纸拖走
+      if (e.target.closest('.mention')) return;
 
       const inSel = st.sel === id || st.multi.has(id);
       if (e.shiftKey || e.metaKey || e.ctrlKey) select(id, { toggle: true });
@@ -18566,6 +19480,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       let ta = under && el.contains(under) ? under.closest(SEL) : null;
       if (!ta) ta = el.querySelector(SEL);
       if (ta && ta.hasAttribute('contenteditable')) ta.setAttribute('contenteditable', 'true');
+      armStickerText(el, s);
       ta?.focus();
       if (ta && typeof ta.selectionStart === 'number') {
         ta.setSelectionRange(ta.value?.length ?? 0, ta.value?.length ?? 0);
@@ -18612,7 +19527,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     else {
       const ta = el.querySelector('.stk-text');
       ta.addEventListener('input', () => {
-        s.text = ta.value;
+        s.text = richToText(ta);
         persist();
         // 引用：停下来 0.9 秒再把字写回原件，别每敲一个字就存一次别的板子
         if (s.kind === 'ref') {
@@ -18623,11 +19538,14 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
           }, 900));
         }
       });
-      ta.addEventListener('blur', () => {
-        if (st.editing === id) {
-          st.editing = null;
-          el.classList.remove('editing');
-        }
+      // 焦点跑去「此刻」/引用选择器/改显示文字的小框时，不算退出编辑：
+      // 那几步之后还要把引用插回这张纸里。
+      ta.addEventListener('focusout', (e) => {
+        if (!(st.editing === id)) return;
+        const to = e.relatedTarget;
+        if (to && to.closest && to.closest('.moment-fab, .moment-ask, .moment-panel, .mention-edit, .ref-pop, .quote-menu')) return;
+        st.editing = null;
+        el.classList.remove('editing');
       });
     }
 
@@ -23874,7 +24792,11 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       mountSelects(sheet);
 
       sheet.querySelector('#nReturn')?.addEventListener('click', () => {
-        openNoteEditor(opts.fromNote, ctx);
+        // 不能拿打开这一页时的那份快照回去：中间可能刚插了引用，
+        // 快照里没有，一回去就"刚引用的东西没了"。按 id 重新读一次。
+        const back = opts.fromNote && find('notes', opts.fromNote.id);
+        if (back) openNoteEditor(back, ctx);
+        else closeSheet(true);
       });
 
       pinBtn.onclick = () => {
@@ -25234,9 +26156,8 @@ function renderLedger(ctx) {
           }
           const isTrans = e.type === 'transfer';
           out += `<div class="li ${isTrans ? 'trans' : ''}" data-e="${e.id}" style="cursor:pointer">
-            <span class="hint mono" style="width:54px;flex:0 0 auto;font-size:9.5px">${esc(e.time ? fmtClock(e.time) : '—')}</span>
             <div class="li-main">
-              <span class="li-title">${isTrans ? `转账 <span class="dim">${esc(accountName(e.from) || '—')} → ${esc(accountName(e.to) || '—')}</span>` : `${esc(e.category || '其他')}${e.note ? ` <span class="dim">· ${esc(e.note)}</span>` : ''}`}</span>
+              <span class="li-title">${e.time ? `<span class="led-t">${esc(fmtClock(e.time))}</span>` : ''}${isTrans ? `转账 <span class="dim">${esc(accountName(e.from) || '—')} → ${esc(accountName(e.to) || '—')}</span>` : `${esc(e.category || '其他')}${e.note ? ` <span class="dim">· ${esc(e.note)}</span>` : ''}`}</span>
               <span class="li-sub">${[isTrans ? '' : accountName(e.account), e.pay, e.place, e.people ? `与 ${e.people}` : '', isTrans ? e.note : ''].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</span>
             </div>
             <span class="amt ${isTrans ? 'trans' : e.type === 'income' ? 'inc' : 'exp'}">${isTrans ? '' : e.type === 'income' ? '+' : '−'}${num(e.amount)}</span>
@@ -27738,6 +28659,7 @@ function enterApp() {
   appEl.hidden = false;
   if (!renderShellOnce) { renderShell(); renderShellOnce = true; }
   paint({ scroll: true, animate: true });
+  initPreview(ctx);
   initMoment(ctx);
 }
 

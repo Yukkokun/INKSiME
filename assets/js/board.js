@@ -11,7 +11,8 @@ import * as SND from './audio.js';
 import { qrMatrix } from './qr.js';
 import { packShare } from './sharelink.js';
 import { foldSizeFor, FOLD_OPEN, FOLD_SHUT } from './fold3d.js';
-import { addMoment } from './moment.js';
+import { addMoment, setMomentInsertHandler } from './moment.js';
+import { richHtml, richToText, fillRich, attachRichTyping, bindMentionClicks, insertRichMention } from './mentions.js';
 
 function boardHead(eyebrow, title, actions = '') {
   return `<div class="page-head"><div class="ph-main"><div class="eyebrow">${esc(eyebrow)}</div>` +
@@ -2007,7 +2008,7 @@ function stickerHtml(s) {
                           : kind === 'toc' ? tocInnerHtml(s)
                             : kind === 'day' ? dayInnerHtml(s)
                               : kind === 'gantt' ? ganttInnerHtml(s)
-                            : `<textarea class="stk-text" spellcheck="false" placeholder="写点什么">${esc(s.text || '')}</textarea>`;
+                            : `<div class="stk-text rich-input" contenteditable="false" spellcheck="false" data-ph="写点什么">${richHtml(s.text || '')}</div>`;
   const torn = s.edge === 'torn' ? `--torn:${tornPolygon(s.w, s.h, s.id)};` : '';
   /* 折角：纸角那块正方形的大小，正面要按它裁掉一个缺口 */
   const flapTxt = String((s.flap && s.flap.t) || '');
@@ -2502,6 +2503,32 @@ function bindCanvas(root, ctx) {
   };
 
   const saveScroll = () => { st.scroll = { l: view.scrollLeft, t: view.scrollTop }; };
+
+  /* ---------- 贴纸正文：富文本（引用 chip / @ / / / 此刻） ----------
+     普通贴纸的正文本事是 textarea，换成 contenteditable 之后才装得下 chip。
+     只在真正进入编辑时才挂监听，免得一百张贴纸挂一百个 selectionchange。 */
+  const armStickerText = (el, s) => {
+    const ta = el?.querySelector('.stk-text.rich-input');
+    if (!ta) return null;
+    if (!ta._richOn) {
+      ta._richOn = true;
+      attachRichTyping(ta, {
+        onChange: () => { s.text = richToText(ta); persist(); },
+        atKind: 'note',
+      });
+      bindMentionClicks(ta, ctx, { id: s.id, title: s.text || '一张贴纸' });
+    }
+    // 「此刻」里点一条：插进这张纸。不在编辑状态就交给 preview 开小窗
+    setMomentInsertHandler((item, display) => {
+      if (st.editing !== s.id) return false;
+      // 此刻已经问过"显示为"了，这里不要再弹一次
+      insertRichMention(ta, { kind: item.kind, id: item.ref, display });
+      s.text = richToText(ta);
+      persist();
+      return true;
+    });
+    return ta;
+  };
 
   /* ---------- auto arrange ---------- */
   const arrange = (mode) => {
@@ -5838,8 +5865,17 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     const el = els.get(s.id);
     const ta = el?.querySelector('.stk-text, .it, .todo-title, .code-ta, .quote-text, .link-title, .mt-cell, [data-stamp-text], [data-num-text]');
     if (ta && ta.hasAttribute('contenteditable')) ta.setAttribute('contenteditable', 'true');
+    armStickerText(el, s);
     ta?.focus();
     ta?.setSelectionRange?.(ta.value?.length ?? 0, ta.value?.length ?? 0);
+    if (ta?.isContentEditable) {
+      const r = document.createRange();
+      r.selectNodeContents(ta);
+      r.collapse(false);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
     renderToolbar();
   };
 
@@ -7010,7 +7046,9 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         if (o.ref && o.ref.boardId === s.ref.boardId && o.ref.stickerId === s.ref.stickerId) {
           o.text = s.text;
           const ta = els.get(o.id)?.querySelector('.stk-text');
-          if (ta && ta.value !== s.text) ta.value = s.text;
+          if (!ta) return;
+          if ('value' in ta) { if (ta.value !== s.text) ta.value = s.text; }
+          else if (richToText(ta) !== s.text) fillRich(ta, s.text);
         }
       });
       toast('原件也改好了');
@@ -7482,6 +7520,8 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       }
       // editing this sticker's text? let the caret work
       if (st.editing === id && e.target.classList.contains('stk-text')) return;
+      // 点的是正文里的引用 chip：不要顺手把整张纸拖走
+      if (e.target.closest('.mention')) return;
 
       const inSel = st.sel === id || st.multi.has(id);
       if (e.shiftKey || e.metaKey || e.ctrlKey) select(id, { toggle: true });
@@ -7524,6 +7564,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       let ta = under && el.contains(under) ? under.closest(SEL) : null;
       if (!ta) ta = el.querySelector(SEL);
       if (ta && ta.hasAttribute('contenteditable')) ta.setAttribute('contenteditable', 'true');
+      armStickerText(el, s);
       ta?.focus();
       if (ta && typeof ta.selectionStart === 'number') {
         ta.setSelectionRange(ta.value?.length ?? 0, ta.value?.length ?? 0);
@@ -7570,7 +7611,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     else {
       const ta = el.querySelector('.stk-text');
       ta.addEventListener('input', () => {
-        s.text = ta.value;
+        s.text = richToText(ta);
         persist();
         // 引用：停下来 0.9 秒再把字写回原件，别每敲一个字就存一次别的板子
         if (s.kind === 'ref') {
@@ -7581,11 +7622,14 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
           }, 900));
         }
       });
-      ta.addEventListener('blur', () => {
-        if (st.editing === id) {
-          st.editing = null;
-          el.classList.remove('editing');
-        }
+      // 焦点跑去「此刻」/引用选择器/改显示文字的小框时，不算退出编辑：
+      // 那几步之后还要把引用插回这张纸里。
+      ta.addEventListener('focusout', (e) => {
+        if (!(st.editing === id)) return;
+        const to = e.relatedTarget;
+        if (to && to.closest && to.closest('.moment-fab, .moment-ask, .moment-panel, .mention-edit, .ref-pop, .quote-menu')) return;
+        st.editing = null;
+        el.classList.remove('editing');
       });
     }
 

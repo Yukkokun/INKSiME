@@ -129,7 +129,13 @@ function useMomentItem(it) {
   }
   askMomentDisplay(it).then((display) => {
     if (display == null) return;
-    insertHandler(it, display);
+    // 插入方可以拒绝（比如贴纸已经退出编辑）：那就退回"先看一眼"
+    const ok = insertHandler(it, display);
+    if (ok === false) {
+      openMentionTarget(it.kind, it.ref, ctxRef, null, it.display);
+      closeMomentPanel();
+      return;
+    }
     if (!it.pinned) removeMoment(it.id);
     else paintMoment();
     closeMomentPanel();
@@ -312,6 +318,9 @@ export function initMoment(ctx) {
     <div class="mp-foot">点击插入 · 右键固定 · 插入后自动移出</div>`;
   document.body.appendChild(panel);
   panel.querySelector('[data-mpclose]').onclick = closeMomentPanel;
+  panel.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 && e.target.closest('.mp-item')) e.preventDefault();   // 左键别把光标从正文上抢走
+  });
 
   fab.onclick = () => { if (panel.hidden) openMomentPanel(); else closeMomentPanel(); };
   document.addEventListener('contextmenu', onContextMenu, true);

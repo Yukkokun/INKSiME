@@ -10,6 +10,7 @@ import { idbGet } from './idb.js';
 import { VIEWS, setJournalDate, openNoteById } from './views.js';
 import { focusStickerOnBoard } from './board.js';
 import { initMoment, setMomentInsertHandler } from './moment.js';
+import { initPreview } from './preview.js';
 import { lookToken, openLook } from './look.js';
 import { icon } from './icons.js';
 import { $, $$, esc, initial, todayISO, debounce, withTimeout, isDataImage } from './utils.js';
@@ -878,6 +879,7 @@ function enterApp() {
   appEl.hidden = false;
   if (!renderShellOnce) { renderShell(); renderShellOnce = true; }
   paint({ scroll: true, animate: true });
+  initPreview(ctx);
   initMoment(ctx);
 }
 

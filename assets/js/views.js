@@ -1375,7 +1375,11 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       mountSelects(sheet);
 
       sheet.querySelector('#nReturn')?.addEventListener('click', () => {
-        openNoteEditor(opts.fromNote, ctx);
+        // 不能拿打开这一页时的那份快照回去：中间可能刚插了引用，
+        // 快照里没有，一回去就"刚引用的东西没了"。按 id 重新读一次。
+        const back = opts.fromNote && find('notes', opts.fromNote.id);
+        if (back) openNoteEditor(back, ctx);
+        else closeSheet(true);
       });
 
       pinBtn.onclick = () => {
@@ -2735,9 +2739,8 @@ export function renderLedger(ctx) {
           }
           const isTrans = e.type === 'transfer';
           out += `<div class="li ${isTrans ? 'trans' : ''}" data-e="${e.id}" style="cursor:pointer">
-            <span class="hint mono" style="width:54px;flex:0 0 auto;font-size:9.5px">${esc(e.time ? fmtClock(e.time) : '—')}</span>
             <div class="li-main">
-              <span class="li-title">${isTrans ? `转账 <span class="dim">${esc(accountName(e.from) || '—')} → ${esc(accountName(e.to) || '—')}</span>` : `${esc(e.category || '其他')}${e.note ? ` <span class="dim">· ${esc(e.note)}</span>` : ''}`}</span>
+              <span class="li-title">${e.time ? `<span class="led-t">${esc(fmtClock(e.time))}</span>` : ''}${isTrans ? `转账 <span class="dim">${esc(accountName(e.from) || '—')} → ${esc(accountName(e.to) || '—')}</span>` : `${esc(e.category || '其他')}${e.note ? ` <span class="dim">· ${esc(e.note)}</span>` : ''}`}</span>
               <span class="li-sub">${[isTrans ? '' : accountName(e.account), e.pay, e.place, e.people ? `与 ${e.people}` : '', isTrans ? e.note : ''].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</span>
             </div>
             <span class="amt ${isTrans ? 'trans' : e.type === 'income' ? 'inc' : 'exp'}">${isTrans ? '' : e.type === 'income' ? '+' : '−'}${num(e.amount)}</span>

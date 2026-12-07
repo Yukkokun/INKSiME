@@ -10,6 +10,7 @@
 import { list, visibleNotes, boardList, loadBoard, find } from './store.js';
 import { esc, stripMd } from './utils.js';
 import { icon } from './icons.js';
+import { openInstant } from './preview.js';
 
 const KIND_LABEL = { note: '笔记', journal: '日记', shelf: '收藏', sticker: '贴纸' };
 const TOKEN_RE = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\n]+)\)/g;
@@ -51,8 +52,30 @@ function mentionEl(kind, id, display) {
   span.dataset.mid = id;
   span.dataset.display = display;
   span.textContent = display;
-  span.title = `引用 · ${KIND_LABEL[kind] || ''} · 点击打开`;
+  // 不用原生 title：那个白底黑框的提示既丑又只有一个词，悬停卡片在 preview.js 里
+  span.setAttribute('role', 'link');
+  span.setAttribute('tabindex', '0');
   return span;
+}
+
+/** 给贴纸这种一次性渲染 HTML 的地方用：把 token 直接拼成带 chip 的字符串。 */
+export function richHtml(text) {
+  const src = String(text || '');
+  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\n]+)\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  let out = '';
+  let last = 0;
+  let m;
+  while ((m = re.exec(src))) {
+    if (m.index > last) out += esc(src.slice(last, m.index)).replace(/\n/g, '<br>');
+    if (m[0].startsWith('![')) {
+      out += `<img class="rich-img" src="${m[4]}" alt="">`;
+    } else {
+      out += `<span class="mention" contenteditable="false" role="link" tabindex="0" data-mk="${m[2]}" data-mid="${esc(m[3])}" data-display="${esc(m[1] || KIND_LABEL[m[2]])}">${esc(m[1] || KIND_LABEL[m[2]])}</span>`;
+    }
+    last = re.lastIndex;
+  }
+  if (last < src.length) out += esc(src.slice(last)).replace(/\n/g, '<br>');
+  return out;
 }
 
 function appendText(root, text) {
@@ -153,8 +176,8 @@ function caretAfter(el) {
   sel.addRange(r);
 }
 
-export function insertRichMention(el, { kind, id, display }, { range = null } = {}) {
-  if (!el) return;
+export function insertRichMention(el, { kind, id, display }, { range = null, ask = false } = {}) {
+  if (!el) return null;
   el.focus();
   const sel = window.getSelection();
   let use = range || savedRange;
@@ -166,7 +189,10 @@ export function insertRichMention(el, { kind, id, display }, { range = null } = 
     sel.removeAllRanges();
     sel.addRange(use);
   }
-  const r = sel.rangeCount ? sel.getRangeAt(0) : null;
+  // 光标可能还停在上一份（已经被换掉的）编辑器里：那种 range 插进去等于插到虚空，
+  // 所以只认落在这个容器里的 range，否则老老实实追加到末尾。
+  const cur = sel.rangeCount ? sel.getRangeAt(0) : null;
+  const r = cur && el.contains(cur.startContainer) ? cur : null;
   if (r) r.deleteContents();
   const chip = mentionEl(kind, id, display || mentionDisplay(kind, id));
   const space = document.createTextNode(' ');
@@ -183,6 +209,10 @@ export function insertRichMention(el, { kind, id, display }, { range = null } = 
   }
   savedRange = null;
   el.dispatchEvent(new Event('input', { bubbles: true }));
+  // 刚插进来的这一枚，旁边挂一个小小的「改显示」：
+  // 不抢焦点、不打断写字，想改再点它（双击 chip 也可以）
+  if (ask) setTimeout(() => { if (chip.isConnected) showRenameHint(chip); }, 30);
+  return chip;
 }
 
 export function insertRichImage(el, src) {
@@ -190,7 +220,8 @@ export function insertRichImage(el, src) {
   el.focus();
   const sel = window.getSelection();
   if (savedRange) { sel.removeAllRanges(); sel.addRange(savedRange); }
-  const r = sel.rangeCount ? sel.getRangeAt(0) : null;
+  const cur = sel.rangeCount ? sel.getRangeAt(0) : null;
+  const r = cur && el.contains(cur.startContainer) ? cur : null;
   const img = document.createElement('img');
   img.src = src;
   img.alt = '';
@@ -423,41 +454,108 @@ export function flashText(root, text) {
   return false;
 }
 
+/* ---------- 插入后的「改显示」小提示 ---------- */
+let hintEl = null;
+let hintTimer = 0;
+let hintOff = null;
+function closeRenameHint() {
+  clearTimeout(hintTimer);
+  if (hintOff) { document.removeEventListener('pointerdown', hintOff, true); hintOff = null; }
+  if (hintEl) { hintEl.remove(); hintEl = null; }
+}
+
+function showRenameHint(chip) {
+  closeRenameHint();
+  const r = chip.getBoundingClientRect();
+  hintEl = document.createElement('button');
+  hintEl.type = 'button';
+  hintEl.className = 'mention-hint';
+  hintEl.innerHTML = `${icon('edit', 10)}<span>改显示</span>`;
+  document.body.appendChild(hintEl);
+  const w = hintEl.offsetWidth || 74;
+  const h = hintEl.offsetHeight || 22;
+  let left = r.right + 6;
+  if (left + w > window.innerWidth - 8) left = Math.max(8, r.left - w - 6);
+  let top = r.top + (r.height - h) / 2;
+  top = Math.max(8, Math.min(window.innerHeight - h - 8, top));
+  hintEl.style.left = `${Math.round(left)}px`;
+  hintEl.style.top = `${Math.round(top)}px`;
+  hintEl.onclick = () => { closeRenameHint(); editMentionDisplay(chip, { fresh: true }); };
+  hintOff = (ev) => { if (!hintEl || !hintEl.contains(ev.target)) closeRenameHint(); };
+  setTimeout(() => document.addEventListener('pointerdown', hintOff, true), 0);
+  hintTimer = setTimeout(closeRenameHint, 6000);
+}
+
 /* ---------- 绑定 ---------- */
 let mentionEditEl = null;
+let mentionEditOff = null;
 function closeMentionEdit() {
+  if (mentionEditOff) { document.removeEventListener('pointerdown', mentionEditOff, true); mentionEditOff = null; }
   if (mentionEditEl) { mentionEditEl.remove(); mentionEditEl = null; }
 }
 
-function editMentionDisplay(chip) {
+function editMentionDisplay(chip, { fresh = false } = {}) {
   closeMentionEdit();
+  const kind = chip.dataset.mk;
+  const id = chip.dataset.mid;
   const old = chip.dataset.display || chip.textContent || '';
+  const base = mentionDisplay(kind, id);
   const r = chip.getBoundingClientRect();
   mentionEditEl = document.createElement('div');
   mentionEditEl.className = 'mention-edit';
-  mentionEditEl.style.left = `${Math.min(window.innerWidth - 240, Math.max(8, r.left))}px`;
-  mentionEditEl.style.top = `${Math.min(window.innerHeight - 92, r.bottom + 6)}px`;
-  mentionEditEl.innerHTML = `<label>显示为</label><input value="${esc(old)}" maxlength="80">
-    <div class="me-foot"><button class="btn ghost sm" data-mecancel>取消</button><button class="btn sm" data-meok>改</button></div>`;
+  mentionEditEl.style.left = `${Math.min(window.innerWidth - 258, Math.max(8, r.left - 4))}px`;
+  mentionEditEl.style.top = `${Math.min(window.innerHeight - 168, r.bottom + 8)}px`;
+  mentionEditEl.innerHTML = `
+    <div class="me-h"><span class="me-k">${esc(KIND_LABEL[kind] || '引用')}</span>
+      <button type="button" class="me-x" aria-label="关闭">${icon('x', 11)}</button></div>
+    <label class="me-lab">显示为</label>
+    <input class="me-input" value="${esc(old)}" maxlength="80" spellcheck="false">
+    <div class="me-hint">回车就好；也可以写成一个短句，读起来更顺</div>
+    <div class="me-foot">
+      <button type="button" class="btn ghost sm" data-mebase>用原标题</button>
+      <button type="button" class="btn sm" data-meok>好了</button>
+    </div>`;
   document.body.appendChild(mentionEditEl);
-  const input = mentionEditEl.querySelector('input');
-  const done = (save) => {
-    if (save) {
-      const v = input.value.trim();
-      if (v) {
-        chip.dataset.display = v;
-        chip.textContent = v;
-        chip.closest('[contenteditable="true"]')?.dispatchEvent(new Event('input', { bubbles: true }));
+  const input = mentionEditEl.querySelector('.me-input');
+  const apply = (v) => {
+    const val = String(v || '').trim();
+    if (!val) return;
+    chip.dataset.display = val;
+    chip.textContent = val;
+    chip.closest('[contenteditable="true"]')?.dispatchEvent(new Event('input', { bubbles: true }));
+    if (chip.classList.contains('mention') && chip.closest('.stk-text')) {
+      chip.closest('.stk-text')?.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  };
+  const done = (save, val) => {
+    if (save) apply(val ?? input.value);
+    closeMentionEdit();
+    if (fresh) {
+      // 插完就改的，把光标送回正文末尾，接着写
+      const host = chip.closest('[contenteditable="true"]');
+      if (host) {
+        host.focus();
+        const sel = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(host);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
       }
     }
-    closeMentionEdit();
   };
-  mentionEditEl.querySelector('[data-mecancel]').onclick = () => done(false);
+  mentionEditEl.querySelector('.me-x').onclick = () => done(false);
   mentionEditEl.querySelector('[data-meok]').onclick = () => done(true);
+  mentionEditEl.querySelector('[data-mebase]').onclick = () => done(true, base);
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); done(true); }
-    if (e.key === 'Escape') { e.preventDefault(); done(false); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
   });
+  mentionEditOff = (ev) => {
+    if (mentionEditEl && mentionEditEl.contains(ev.target)) return;
+    done(false);
+  };
+  setTimeout(() => document.addEventListener('pointerdown', mentionEditOff, true), 0);
   setTimeout(() => { input.focus(); input.select(); }, 20);
 }
 
@@ -472,6 +570,15 @@ export function bindMentionClicks(root, ctx, fromNote = null) {
     clearTimeout(clickTimer);
     clickTimer = setTimeout(() => openMentionTarget(a.dataset.mk, a.dataset.mid, ctx, fromNote, a.dataset.display || a.textContent), 210);
   });
+  // 键盘：tab 到 chip 上按回车，等于点它
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const a = e.target.closest?.('.mention');
+    if (!a || !root.contains(a)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openMentionTarget(a.dataset.mk, a.dataset.mid, ctx, fromNote, a.dataset.display || a.textContent);
+  });
   root.addEventListener('dblclick', (e) => {
     const a = e.target.closest('.mention');
     if (!a) return;
@@ -483,18 +590,13 @@ export function bindMentionClicks(root, ctx, fromNote = null) {
   });
 }
 
+/** 点引用：不再直接换页，先开一扇"即看即走"的小窗。 */
 export function openMentionTarget(kind, id, ctx, fromNote = null, hitText = '') {
   if (!kind || !id) return;
-  if (kind === 'note') ctx.openNote?.(id, { fromNote, highlight: hitText || mentionDisplay('note', id) });
-  else if (kind === 'journal') ctx.goJournal?.(id);
-  else if (kind === 'shelf') ctx.openShelf?.(id);
-  else if (kind === 'sticker') {
-    const [bid, sid] = String(id).split('/');
-    if (bid && sid) ctx.openSticker?.(bid, sid);
-  }
+  openInstant(kind, id, ctx, { hitText });
 }
 
-/** 在 contenteditable 里接住 @ 与 /：@ 只选笔记，/ 先选类型。 */
+/** 在 contenteditable 里接住 @ 与 /：@ 只选同类，/ 先选类型。 */
 export function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = {}) {
   if (!el) return;
   const onSel = () => {
@@ -511,7 +613,7 @@ export function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'not
       openRefPicker(atKind, {
         exclude: excludeNote,
         onPick: (it) => {
-          insertRichMention(el, it);
+          insertRichMention(el, it, { ask: true });
           onChange?.();
         },
       });
@@ -521,7 +623,7 @@ export function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'not
       openSlashPalette({
         onPick: (kind) => openRefPicker(kind, {
           onPick: (it) => {
-            insertRichMention(el, it);
+            insertRichMention(el, it, { ask: true });
             onChange?.();
           },
         }),
