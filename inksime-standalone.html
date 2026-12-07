@@ -5009,6 +5009,371 @@ body.branching .board-view{cursor:cell}
   position:absolute;left:12px;bottom:8px;font-size:10.5px;color:var(--ink-4);pointer-events:none;
 }
 
+/* ==========================================================================
+   2026-12-07 · 其它板块扩充
+   笔记关系侧栏 / 多选合并 / 子任务与工时 / 往年今日 / 农历
+   计数与间隔打卡 / 账户与定期 / 封面墙 / 阅读日志 / 周视图 / 年度回顾
+   ========================================================================== */
+
+.sheet.wide{width:min(980px,100%)}
+
+/* ---------- 笔记：关系侧栏 ---------- */
+.note-split{display:grid;grid-template-columns:minmax(0,1fr) 222px;gap:26px;align-items:start}
+.note-main{min-width:0}
+.note-rel{
+  position:sticky;top:0;border-left:1px solid var(--line-2);padding-left:18px;
+  max-height:calc(100vh - 210px);overflow:auto;font-size:12px;
+}
+.rel-head{display:flex;align-items:center;gap:6px;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);margin-bottom:12px}
+.rel-group{margin-bottom:16px}
+.rel-group h4{
+  display:flex;align-items:center;justify-content:space-between;margin:0 0 5px;
+  font-size:10px;font-weight:500;letter-spacing:.08em;color:var(--ink-3);
+}
+.rel-group h4 span{font-family:var(--f-mono);font-size:9.5px;color:var(--ink-4)}
+.rel-item{
+  display:block;width:100%;text-align:left;background:none;border:0;border-radius:3px;
+  padding:5px 6px;cursor:pointer;transition:background-color .14s;min-width:0;
+}
+.rel-item:hover{background:var(--paper-3)}
+.rel-item b{display:block;font-family:var(--f-serif);font-size:12.5px;font-weight:500;line-height:1.35;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rel-item small{display:block;font-size:10px;color:var(--ink-3);line-height:1.4;margin-top:1px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rel-item.missing b{color:var(--ink-3);border-bottom:1px dashed var(--line)}
+.rel-item.missing small{color:var(--ink-4)}
+.rel-none,.rel-empty{font-size:10.5px;line-height:1.6;color:var(--ink-4);margin:2px 0 0}
+.rel-empty{text-align:center;padding:18px 4px;border:1px dashed var(--line);border-radius:3px}
+
+/* ---------- 笔记：多选与合并 ---------- */
+.note-card .nc-check{
+  position:absolute;left:11px;top:11px;width:16px;height:16px;border:1px solid var(--ink-4);
+  border-radius:3px;display:none;align-items:center;justify-content:center;color:transparent;
+  background:var(--paper-2);z-index:2;
+}
+.notes-grid.selecting .note-card{padding-left:38px}
+.notes-grid.selecting .nc-check{display:flex}
+.notes-grid.selecting .pin-mark{display:none}
+.note-card.picked{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 5%,var(--paper-2))}
+.note-card.picked .nc-check{background:var(--accent);border-color:var(--accent);color:#fff}
+.note-selbar{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:40;
+  display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:99px;
+  box-shadow:var(--sh-lg);animation:viewIn .22s var(--ease);
+}
+.note-selbar[hidden]{display:none}
+.nsb-n{font-family:var(--f-mono);font-size:11px;color:var(--ink-3);margin-right:2px}
+#noteSelBtn.on{border-color:var(--ink);color:var(--ink)}
+
+/* ---------- 待办：子任务与工时 ---------- */
+.todo-item{border-bottom:1px solid var(--line-2)}
+.todo-item:last-child{border-bottom:0}
+.todo-item .li{border-bottom:0}
+.todo-item.done .li-title{color:var(--ink-4);text-decoration:line-through;text-decoration-color:var(--ink-4)}
+.subprog{
+  display:inline-block;margin-left:7px;padding:0 5px;border-radius:2px;
+  font-family:var(--f-mono);font-size:9.5px;font-weight:400;letter-spacing:.02em;
+  color:var(--ink-3);background:var(--paper-3);vertical-align:1px;
+}
+.est,.actual{
+  flex:0 0 auto;font-family:var(--f-mono);font-size:9.5px;padding:1px 4px;border-radius:2px;
+  border:1px solid var(--line);color:var(--ink-3);white-space:nowrap;
+}
+.actual{border-style:dashed;color:var(--ink-2)}
+.subs{display:flex;flex-direction:column;gap:1px;padding:0 0 9px 26px}
+.sub-row{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.5;color:var(--ink-2);min-width:0}
+.sub-row .check.sm{width:12px;height:12px;border-radius:2px}
+.sub-row .check.sm .ic{width:8px;height:8px}
+.sub-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub-row.done .sub-text{color:var(--ink-4);text-decoration:line-through;text-decoration-color:var(--ink-4)}
+.sub-edit{display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}
+.sub-edit-row{display:flex;align-items:center;gap:8px}
+.sub-edit-text{
+  flex:1;min-width:0;border:0;border-bottom:1px solid var(--line-2);background:none;
+  font:inherit;font-size:13px;color:var(--ink);padding:4px 1px;outline:none;
+}
+.sub-edit-text:focus{border-bottom-color:var(--ink)}
+.sub-edit-row .check.sm{width:13px;height:13px}
+
+/* ---------- 完成待办：实际用时浮层 ---------- */
+.tp-wrap{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:20px}
+.tp-bg{position:absolute;inset:0;background:rgba(18,16,13,.4);animation:fade .18s var(--ease)}
+.tp-card{
+  position:relative;width:min(368px,100%);background:var(--paper);border:1px solid var(--line);
+  border-radius:3px;padding:20px 22px 18px;box-shadow:var(--sh-lg);animation:viewIn .22s var(--ease);
+}
+.tp-head{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500}
+.tp-head .ic{color:var(--accent)}
+.tp-sub{font-size:11px;line-height:1.6;color:var(--ink-3);margin:7px 0 14px}
+.tp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tp-chips button{
+  border:1px solid var(--line);background:var(--paper-2);border-radius:99px;padding:4px 10px;
+  font:inherit;font-size:11px;font-family:var(--f-mono);color:var(--ink-2);cursor:pointer;
+}
+.tp-chips button:hover{border-color:var(--ink-4);color:var(--ink)}
+.tp-input{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.tp-input input{flex:1;border:0;background:none;font-family:var(--f-mono);font-size:22px;color:var(--ink);outline:none;width:100%}
+.tp-input span{font-size:11px;color:var(--ink-3)}
+.tp-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:16px}
+
+/* ---------- 日记：农历与往年今日 ---------- */
+.j-lunar{
+  font-size:10px;color:var(--ink-3);font-family:var(--f-mono);letter-spacing:.02em;
+  border-left:1px solid var(--line);padding-left:10px;
+}
+.cal-terms{font-size:9.5px;color:var(--ink-3);letter-spacing:.03em;margin:-8px 0 10px;font-family:var(--f-mono)}
+.j-past{margin-top:16px;border-top:1px dashed var(--line);padding-top:11px}
+.jp-head{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);margin-bottom:6px}
+.jp-head span{font-family:var(--f-mono);margin-left:4px;color:var(--ink-4)}
+.jp-row{display:flex;align-items:baseline;gap:8px;padding:5px 0;min-width:0}
+.jp-row b{flex:0 0 auto;font-family:var(--f-mono);font-size:10px;color:var(--accent);font-weight:400}
+.jp-text{flex:1;min-width:0;font-size:11.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jp-row .mini{flex:0 0 auto}
+
+/* ---------- 打卡：计数 / 间隔 ---------- */
+.habit-side{display:flex;align-items:center;gap:12px;flex:0 0 auto;min-width:0}
+.habit-num{display:flex;align-items:center;gap:3px;font-family:var(--f-mono);font-size:10px;color:var(--ink-3)}
+.habit-num span{min-width:30px;text-align:center}
+.habit-num span b{font-size:13px;color:var(--ink);font-weight:500}
+.habit-num button{
+  width:20px;height:20px;border:1px solid var(--line);background:var(--paper-2);border-radius:2px;
+  font:inherit;font-size:12px;line-height:1;color:var(--ink-2);cursor:pointer;
+}
+.habit-num button:hover{border-color:var(--ink-4);color:var(--ink)}
+.habit-due{font-size:9.5px;color:var(--ink-3);font-family:var(--f-mono);white-space:nowrap}
+.habit-due.now{color:var(--accent)}
+.hd.part{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.hd.part.p1{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.hd.part.p2{background:color-mix(in srgb,var(--accent) 38%,transparent)}
+.hd.part.p3{background:color-mix(in srgb,var(--accent) 62%,transparent)}
+.cal-cell.hdcell{position:relative}
+.cal-cell.hdcell .hcn{
+  position:absolute;right:3px;bottom:1px;font-family:var(--f-mono);font-size:8px;font-style:normal;
+  color:var(--ink-4);line-height:1;
+}
+.cal-cell.hdcell.done .hcn{color:rgba(255,255,255,.8)}
+.cal-cell.hdcell.part{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--ink)}
+.cal-cell.hdcell.part.l2{background:color-mix(in srgb,var(--accent) 36%,transparent)}
+.cal-cell.hdcell.part.l3{background:color-mix(in srgb,var(--accent) 50%,transparent)}
+.cal-cell.hdcell.part.l4{background:color-mix(in srgb,var(--accent) 64%,transparent)}
+
+/* ---------- 账目：账户与定期 ---------- */
+.acc-row{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin-top:4px}
+.acc-chip{
+  display:flex;flex-direction:column;gap:2px;padding:8px 12px;min-width:104px;
+  background:var(--paper);border:1px solid var(--line);border-radius:3px;
+}
+.acc-chip small{font-size:9.5px;color:var(--ink-3);letter-spacing:.04em}
+.acc-chip b{font-size:13.5px;font-weight:500}
+.acc-chip.neg b{color:var(--accent)}
+.acc-total{
+  display:flex;flex-direction:column;gap:2px;padding:8px 12px;min-width:104px;margin-left:auto;
+  border-left:1px solid var(--line-2);
+}
+.acc-total small{font-size:9.5px;color:var(--ink-3)}
+.acc-total b{font-size:13.5px;font-weight:500}
+.acc-manage{display:flex;flex-direction:column}
+.acc-manage-row{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line-2)}
+.acc-manage-row:last-child{border-bottom:0}
+.acc-manage-row .am-main{flex:1;min-width:0}
+.acc-manage-row .am-main b{display:block;font-size:12.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acc-manage-row .am-main small{display:block;font-size:10px;color:var(--ink-3);line-height:1.45}
+.acc-manage-row .mono{font-size:12px;white-space:nowrap}
+.acc-manage-row.off{opacity:.5}
+.rec-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line-2)}
+.rec-row:last-child{border-bottom:0}
+.rec-main{flex:1;min-width:0}
+.rec-main b{display:block;font-size:12.5px;font-weight:500}
+.rec-main small{display:block;font-size:10px;color:var(--ink-3);font-family:var(--f-mono);margin-top:1px}
+.rec-row .mono{font-size:12px}
+.amt.trans{color:var(--ink-3)}
+.li.trans .li-title{color:var(--ink-2)}
+
+/* ---------- 收藏：封面墙与阅读日志 ---------- */
+.shelf-grid{grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:20px 15px}
+.shelf-card{
+  padding:0;background:none;border:0;border-radius:0;gap:0;min-height:0;
+  display:flex;flex-direction:column;transition:.18s var(--ease);
+}
+.shelf-card:hover{border:0;transform:translateY(-3px);box-shadow:none}
+.sh-cover{
+  position:relative;aspect-ratio:2/3;border-radius:2px;overflow:hidden;
+  background:hsl(var(--cv-h,32) 24% 70%);
+  box-shadow:0 1px 1px rgba(20,16,10,.12),0 8px 18px -12px rgba(20,16,10,.45);
+  display:flex;align-items:center;justify-content:center;
+}
+.sh-cover::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,rgba(255,255,255,.22),transparent 42%,rgba(0,0,0,.08));
+}
+.sh-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.sh-glyph{
+  font-family:var(--f-serif);font-size:56px;line-height:1;color:rgba(255,255,255,.82);
+  text-shadow:0 1px 0 rgba(0,0,0,.08);user-select:none;
+}
+.sh-kind{
+  position:absolute;left:7px;top:7px;z-index:1;font-size:8px;letter-spacing:.12em;
+  padding:2px 5px;border-radius:2px;color:var(--ink-2);
+  background:color-mix(in srgb,var(--paper) 84%,transparent);
+}
+.sh-prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(0,0,0,.13);z-index:1}
+.sh-prog i{display:block;height:100%;background:rgba(255,255,255,.78)}
+.sh-body{padding:8px 1px 0;display:flex;flex-direction:column;gap:3px;min-width:0}
+.sh-body .st{font-family:var(--f-serif);font-size:14.5px;line-height:1.35;letter-spacing:-.005em;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.sh-body .cr{font-size:11px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-body .foot{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;font-size:9.5px;color:var(--ink-3);margin-top:4px}
+.sh-note{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-3)}
+.cover-pick{display:flex;gap:14px;align-items:flex-start;margin-bottom:16px}
+.cp-img{
+  width:86px;aspect-ratio:2/3;flex:0 0 auto;border:1px dashed var(--line);border-radius:2px;
+  background:var(--paper-3);display:flex;align-items:center;justify-content:center;overflow:hidden;
+}
+.cp-img img{width:100%;height:100%;object-fit:cover}
+.cp-img span{font-size:9px;color:var(--ink-4);text-align:center;padding:4px}
+.cp-side{flex:1;display:flex;flex-direction:column;gap:7px;align-items:flex-start;min-width:0}
+.cp-side .hint{margin:0}
+.rd-log{max-height:168px;overflow:auto;margin:2px 0 8px}
+.rd-row{display:flex;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line-2);font-size:11.5px;min-width:0}
+.rd-row:last-child{border-bottom:0}
+.rd-row .mono{flex:0 0 auto;font-size:9.5px;color:var(--ink-4)}
+.rd-p{flex:0 0 auto;font-family:var(--f-mono);font-size:9.5px;color:var(--accent)}
+.rd-t{flex:1;min-width:0;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-add{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.rd-add .input{flex:1;min-width:120px}
+
+/* ---------- 日历：周视图 ---------- */
+.cal-view{margin-left:10px}
+.week-grid{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;
+  background:var(--line-2);border:1px solid var(--line);border-radius:2px;overflow:hidden;
+}
+.wk-col{background:var(--paper-2);min-height:280px;display:flex;flex-direction:column;min-width:0;transition:background-color .15s}
+.wk-col.today{background:color-mix(in srgb,var(--accent) 4%,var(--paper-2))}
+.wk-col.over{background:color-mix(in srgb,var(--accent) 12%,var(--paper-2));outline:1px dashed var(--accent);outline-offset:-2px}
+.wk-head{
+  display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 3px 6px;
+  border:0;border-bottom:1px solid var(--line-2);background:none;cursor:pointer;font:inherit;
+}
+.wk-head b{font-family:var(--f-serif);font-size:18px;font-weight:500;line-height:1.1;color:var(--ink)}
+.wk-col.today .wk-head b{color:var(--accent)}
+.wk-head span{font-size:8.5px;letter-spacing:.08em;color:var(--ink-4)}
+.wk-head:hover{background:var(--paper-3)}
+.wk-body{flex:1;padding:6px 4px 8px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.wk-pill{font-size:8.5px;letter-spacing:.03em;color:var(--ink-3);padding:1px 4px;border-radius:2px;background:var(--paper-3);align-self:flex-start}
+.wk-pill.j{color:var(--ink-2)}
+.wk-pill.l{color:var(--accent)}
+.wk-todo{
+  font-size:10.5px;line-height:1.35;padding:3px 4px 3px 5px;border-left:2px solid var(--ink-4);
+  background:var(--paper);border-radius:2px;cursor:grab;overflow:hidden;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+}
+.wk-todo:hover{border-left-color:var(--accent)}
+.wk-todo.done{opacity:.42;text-decoration:line-through;text-decoration-color:var(--ink-4);cursor:default}
+.wk-todo.dragging{opacity:.35}
+.wk-empty{font-size:10px;color:var(--ink-4);text-align:center;padding-top:6px}
+
+/* ---------- 统计：预估 vs 实际 ---------- */
+.ec-sum{display:flex;flex-wrap:wrap;gap:14px 22px;font-size:11.5px;color:var(--ink-2);margin:2px 0 12px}
+.ec-sum b{font-family:var(--f-mono);font-weight:500}
+.ec-bars{margin:4px 0 2px}
+.ec-row{display:flex;align-items:center;gap:9px;font-size:9.5px;color:var(--ink-3);margin:5px 0}
+.ec-row > span{width:26px;flex:0 0 auto}
+.ec-track{flex:1;height:9px;background:var(--line-2);border-radius:2px;overflow:hidden}
+.ec-track b{display:block;height:100%;background:var(--ink-4);border-radius:2px;transition:width .5s var(--ease)}
+.ec-row.act b{background:var(--accent)}
+.ec-worst{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)}
+.ec-item{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:4px 0;font-size:12px;min-width:0}
+.ec-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ec-item i{flex:0 0 auto;font-family:var(--f-mono);font-size:10px;font-style:normal;color:var(--ink-3)}
+
+/* ---------- 年度回顾 ---------- */
+.yr-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.yr-actions{display:flex;gap:8px}
+.year-sheet{
+  max-width:760px;margin:0 auto;background:var(--paper-2);border:1px solid var(--line);
+  border-radius:2px;padding:54px 58px 34px;box-shadow:var(--sh);
+}
+.yr-kicker{font-family:var(--f-mono);font-size:9px;letter-spacing:.28em;color:var(--ink-4)}
+.yr-hero h1{font-family:var(--f-serif);font-size:88px;line-height:.88;letter-spacing:-.05em;margin:12px 0 18px;font-weight:400}
+.yr-hero p{font-family:var(--f-serif);font-size:14.5px;line-height:1.85;color:var(--ink-2);margin:0 0 26px}
+.yr-stats{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line-2);
+  border:1px solid var(--line);border-radius:2px;overflow:hidden;margin-bottom:30px;
+}
+.yr-stats > div{background:var(--paper-2);padding:13px 14px}
+.yr-stats b{display:block;font-family:var(--f-mono);font-size:19px;font-weight:500;letter-spacing:-.02em;line-height:1.25}
+.yr-stats b small{font-size:10px;color:var(--ink-3);font-weight:400}
+.yr-stats span{display:block;font-size:9.5px;letter-spacing:.05em;color:var(--ink-3);margin-top:2px}
+.yr-months{display:flex;flex-direction:column}
+.yr-m{display:grid;grid-template-columns:84px minmax(0,1fr);gap:18px;padding:15px 0;border-top:1px solid var(--line-2)}
+.yr-m.empty{opacity:.55}
+.yr-mh{display:flex;flex-direction:column;gap:1px}
+.yr-mh b{font-family:var(--f-mono);font-size:10px;font-weight:400;color:var(--ink-4);letter-spacing:.08em}
+.yr-mh span{font-family:var(--f-serif);font-size:15px}
+.yr-mh i{font-family:var(--f-mono);font-size:9px;font-style:normal;color:var(--ink-4);line-height:1.5}
+.yr-q{font-family:var(--f-serif);font-size:14px;line-height:1.75;color:var(--ink-2);margin:0;min-width:0}
+.yr-tags{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}
+.yr-tag-h{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-right:4px}
+.yr-tag{font-size:11.5px;color:var(--ink-2);border:1px solid var(--line);border-radius:99px;padding:3px 9px}
+.yr-tag i{font-family:var(--f-mono);font-size:9px;font-style:normal;color:var(--ink-4);margin-left:4px}
+.yr-foot{display:flex;align-items:baseline;justify-content:space-between;margin-top:30px;padding-top:14px;border-top:1px solid var(--line-2);font-size:11px;letter-spacing:.04em}
+.yr-foot i{font-family:var(--f-mono);font-size:9px;font-style:normal;color:var(--ink-4)}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width:900px){
+  .note-split{grid-template-columns:1fr;gap:18px}
+  .note-rel{position:static;border-left:0;border-top:1px solid var(--line-2);padding-left:0;padding-top:14px;max-height:none}
+  .shelf-grid{grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:16px 12px}
+  .sh-glyph{font-size:42px}
+  .week-grid{grid-template-columns:repeat(7,minmax(96px,1fr));overflow-x:auto}
+  .year-sheet{padding:34px 24px 26px}
+  .yr-hero h1{font-size:60px}
+  .yr-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .yr-m{grid-template-columns:1fr;gap:5px}
+  .acc-total{margin-left:0;border-left:0}
+}
+@media (max-width:640px){
+  .moods{margin-left:0;flex-wrap:wrap}
+  .note-selbar{left:12px;right:12px;transform:none;border-radius:6px;justify-content:center}
+  .cal-view{margin-left:auto}
+  .yr-head{flex-wrap:wrap}
+  .yr-actions{width:100%;justify-content:flex-end}
+  .yr-stats{grid-template-columns:1fr 1fr}
+}
+
+/* 手机上抽屉底栏：按钮太多时换行，别把状态挤成竖排 */
+@media (max-width:640px){
+  .sheet-foot{flex-wrap:wrap;row-gap:8px}
+  .sheet-foot > .hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .sheet-foot #nWords{display:none}
+  .sheet-foot > div{margin-left:0 !important;width:100%;justify-content:flex-end;flex-wrap:wrap}
+  .acc-total{flex:1 0 100%;border-left:0;border-top:1px solid var(--line-2);padding:8px 2px 0;flex-direction:row;align-items:baseline;gap:8px}
+  .acc-total small{font-size:10px}
+  .note-rel{max-height:none}
+  .j-lunar{display:block;border-left:0;padding-left:0;width:100%}
+  .habit-row{flex-wrap:wrap}
+  .habit-side{width:100%;justify-content:space-between}
+  .rec-row{flex-wrap:wrap}
+  .rec-row .mono{margin-left:auto}
+}
+
+/* 暗色下的生成封面：别亮得像一块灯箱 */
+[data-theme="dark"] .sh-cover{background:hsl(var(--cv-h,32) 17% 34%)}
+[data-theme="dark"] .sh-cover::after{background:linear-gradient(100deg,rgba(255,255,255,.10),transparent 45%,rgba(0,0,0,.16))}
+[data-theme="dark"] .sh-glyph{color:rgba(255,255,255,.66)}
+[data-theme="dark"] .sh-kind{background:color-mix(in srgb,var(--paper) 72%,transparent)}
+
+/* 年度页的热力图：比统计页小一号，刚好放进纸里 */
+.yr-heat{margin:0 0 28px}
+.yr-heat .heat{gap:3px}
+.yr-heat .hm-cell{width:9px;height:9px}
+.yr-heat .hm-legend{margin-top:9px}
+@media (max-width:900px){
+  .yr-heat .hm-cell{width:7px;height:7px}
+}
+
 </style>
 </head>
 <body>
@@ -5302,7 +5667,7 @@ function relDay(iso) {
 /* ---------- numbers ---------- */
 const cny = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const num = (n) => cny.format(Number(n) || 0);
-const money = (n) => '¥' + num(n);
+const money = (n) => (Number(n) < 0 ? '-¥' : '¥') + num(Math.abs(Number(n) || 0));
 const sum = (arr, f) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
 
 /* ---------- misc ---------- */
@@ -5706,6 +6071,48 @@ async function compressSquare(file, { size = 168, quality = 0.82 } = {}) {
   ctx.drawImage(src, (sw - edge) / 2, (sh - edge) / 2, edge, edge, 0, 0, size, size);
   src.close?.();
   return canvas.toDataURL('image/jpeg', quality);
+}
+
+/** 2:3 的封面：居中裁一刀，长边不超过 400×600，存进 vault 也不心疼。 */
+async function compressCover(file, { w = 400, h = 600, quality = 0.78 } = {}) {
+  if (!file || !/^image\//.test(file.type)) throw new Error('不是图片文件');
+  const src = await loadBitmap(file);
+  const sw = src.width || src.naturalWidth;
+  const sh = src.height || src.naturalHeight;
+  const target = w / h;
+  let cw = sw;
+  let ch = sh;
+  if (sw / sh > target) cw = Math.round(sh * target);
+  else ch = Math.round(sw / target);
+  const sx = Math.round((sw - cw) / 2);
+  const sy = Math.round((sh - ch) / 2);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(src, sx, sy, cw, ch, 0, 0, w, h);
+  src.close?.();
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
+function pickCover() {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    const done = (v) => { input.remove(); resolve(v); };
+    input.onchange = async () => {
+      const f = input.files && input.files[0];
+      if (!f) return done(null);
+      try { done(await compressCover(f)); } catch (e) { done(null); }
+    };
+    input.click();
+  });
 }
 
 function pickAvatar() {
@@ -7113,7 +7520,7 @@ function demoBoard() {
 /* ==================== store.js ==================== */
 // store.js — session, vault, CRUD and the encrypted sync loop.
 
-const COLLECTIONS = ['notes', 'todos', 'journal', 'habits', 'ledger', 'shelf'];
+const COLLECTIONS = ['notes', 'todos', 'journal', 'habits', 'ledger', 'shelf', 'accounts', 'recurring'];
 
 const S = {
   backend: null,
@@ -7145,7 +7552,7 @@ async function startGuest() {
     createdAt: Date.now(),
     guest: true,
   };
-  S.vault = demoVault();
+  S.vault = normalize(demoVault());
   // seed one board file so the canvas has something to show
   const demo = demoBoard();
   S.vault.boards = [demo.meta];
@@ -7180,6 +7587,7 @@ function emptyVault(username, displayName) {
     profile: { username, displayName: displayName || username },
     settings: { theme: 'light', weekStart: 1, sound: true, soundVol: 0.75, soundTouch: 'std', soundWrite: false, unsealRitual: true },
     notes: [], todos: [], journal: [], habits: [], ledger: [], shelf: [],
+    accounts: [], recurring: [],
     boards: [],
     restDays: {},
     digests: {},
@@ -8032,13 +8440,30 @@ function nextDue(iso, repeat) {
 }
 
 /** Tick or untick a todo; ticking a repeating one queues its next occurrence. */
-function completeTodo(id) {
+/** 子任务进度：没有子任务时返回 null，免得调用方把 0/0 画出来。 */
+function todoProgress(t) {
+  const subs = Array.isArray(t && t.subtasks) ? t.subtasks : [];
+  if (!subs.length) return null;
+  return { done: subs.filter((s) => s && s.done).length, total: subs.length };
+}
+
+/** 勾 / 取消一个子项。父项是否跟着完成由界面决定（要问实际用时），这里只改结构。 */
+function toggleSubtask(todoId, subId) {
+  const t = find('todos', todoId);
+  if (!t) return null;
+  const subs = (t.subtasks || []).map((s) => (s.id === subId ? { ...s, done: !s.done } : s));
+  return put('todos', { ...t, subtasks: subs });
+}
+
+function completeTodo(id, { actual = null } = {}) {
   const t = find('todos', id);
   if (!t) return null;
   if (t.status === 'done') return put('todos', { ...t, status: 'todo', doneAt: null });
 
   const doneAt = Date.now();
-  const done = put('todos', { ...t, status: 'done', doneAt });
+  const patch = { ...t, status: 'done', doneAt };
+  if (actual != null && Number.isFinite(Number(actual))) patch.actual = Math.max(0, Math.round(Number(actual)));
+  const done = put('todos', patch);
   if (!t.repeat) return done;
 
   const fresh = put('todos', makeRecord('todos', {
@@ -8048,6 +8473,8 @@ function completeTodo(id) {
     due: nextDue(t.due || todayISO(), t.repeat),
     status: 'todo',
     repeat: t.repeat,
+    est: t.est || 0,
+    subtasks: (t.subtasks || []).map((s) => ({ ...s, id: uid(), done: false })),
     spawnedFrom: t.id,
   }));
   // the finished instance stops repeating, otherwise unticking would double up
@@ -8055,13 +8482,61 @@ function completeTodo(id) {
   return fresh;
 }
 
+/* ---------- 打卡：每天一次 / 一天计数 / 每 N 天一次 ---------- */
+const habitMode = (h) => (h && h.mode) || 'daily';
+const habitTarget = (h) => Math.max(1, Math.round(Number(h && h.target) || 1));
+
+function habitCountOn(h, date) {
+  const v = (h.history || {})[date];
+  if (!v) return 0;
+  if (typeof v === 'number') return Math.max(0, Math.round(v));
+  return Math.max(0, Math.round(Number(v.n) || 1));
+}
+
+function habitDoneOn(h, date) {
+  if (!(h.history || {})[date]) return false;
+  return habitMode(h) === 'count' ? habitCountOn(h, date) >= habitTarget(h) : true;
+}
+
+/** 间隔型：这一天该不该做。之前的最后一天 + every <= 这一天。 */
+function habitDueOn(h, date = todayISO()) {
+  if (habitMode(h) !== 'interval') return true;
+  const hist = h.history || {};
+  if (hist[date]) return true;
+  const every = Math.max(1, Math.round(Number(h.every) || 3));
+  const prior = Object.keys(hist).filter((d) => d < date && habitCountOn(h, d) > 0).sort().pop();
+  if (!prior) return true;
+  return addDays(prior, every) <= date;
+}
+
+function habitNextDue(h, date = todayISO()) {
+  if (habitMode(h) !== 'interval') return date;
+  const hist = h.history || {};
+  const every = Math.max(1, Math.round(Number(h.every) || 3));
+  const prior = Object.keys(hist).filter((d) => d <= date && habitCountOn(h, d) > 0).sort().pop();
+  if (!prior) return date;
+  const next = addDays(prior, every);
+  return next < date ? date : next;
+}
+
+/** 点一下格子：计数型补满，其余类型切换。 */
 function toggleHabitToday(habitId, date = todayISO()) {
   const h = find('habits', habitId);
   if (!h) return null;
   const hist = { ...(h.history || {}) };
   if (hist[date]) delete hist[date];
-  // 记下打卡的时刻（毫秒）。旧数据里的 `1` 仍然是"已打卡"，所以两种都能读。
-  else hist[date] = { at: Date.now(), date };
+  else hist[date] = habitMode(h) === 'count' ? { n: habitTarget(h), at: Date.now(), date } : { at: Date.now(), date };
+  return put('habits', { ...h, history: hist });
+}
+
+/** +1 / -1。计数型专用，允许超过目标（超出的部分照实记）。 */
+function bumpHabitToday(habitId, delta = 1, date = todayISO()) {
+  const h = find('habits', habitId);
+  if (!h) return null;
+  const hist = { ...(h.history || {}) };
+  const n = Math.max(0, Math.min(99, habitCountOn(h, date) + Number(delta || 0)));
+  if (n <= 0) delete hist[date];
+  else hist[date] = { n, at: Date.now(), date };
   return put('habits', { ...h, history: hist });
 }
 
@@ -8071,13 +8546,13 @@ function habitWeekCount(h, iso = todayISO()) {
   const dow = (d.getDay() + 6) % 7;        // 周一 = 0
   const start = addDays(iso, -dow);
   let n = 0;
-  for (let i = 0; i < 7; i++) if ((h.history || {})[addDays(start, i)]) n++;
+  for (let i = 0; i < 7; i++) if (habitDoneOn(h, addDays(start, i))) n++;
   return n;
 }
 
-/** 这个月打卡最多的那一天？给统计用的简单聚合。 */
+/** 这个月最长的一次连续。 */
 function habitMonthStreak(h, ym) {
-  const days = Object.keys(h.history || {}).filter((d) => d.startsWith(ym)).sort();
+  const days = Object.keys(h.history || {}).filter((d) => d.startsWith(ym) && habitDoneOn(h, d)).sort();
   let best = 0, run = 0, prev = null;
   for (const d of days) {
     run = prev && addDays(prev, 1) === d ? run + 1 : 1;
@@ -8088,26 +8563,42 @@ function habitMonthStreak(h, ym) {
 }
 
 function habitStreak(h) {
-  const hist = h.history || {};
-  let n = 0;
-  let d = todayISO();
-  if (!hist[d]) d = new Date(Date.now() - 86400000);
-  // walk backwards
-  let cursor = d instanceof Date ? new Date(d) : new Date();
-  cursor.setHours(0, 0, 0, 0);
-  const iso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-  while (hist[iso(cursor)]) {
-    n++;
-    cursor.setDate(cursor.getDate() - 1);
+  const mode = habitMode(h);
+  const today = todayISO();
+  if (mode === 'interval') {
+    const days = Object.keys(h.history || {}).filter((d) => habitCountOn(h, d) > 0).sort();
+    if (!days.length) return 0;
+    const every = Math.max(1, Math.round(Number(h.every) || 3));
+    const last = days[days.length - 1];
+    if (today > addDays(last, every)) return 0;   // 已经拖过一整个间隔，算断了
+    let n = 1;
+    for (let i = days.length - 1; i > 0; i--) {
+      if (days[i] <= addDays(days[i - 1], every)) n++;
+      else break;
+    }
+    return n;
   }
+  let n = 0;
+  let d = today;
+  if (!habitDoneOn(h, d)) d = addDays(d, -1);
+  while (habitDoneOn(h, d)) { n++; d = addDays(d, -1); }
   return n;
 }
 
 function habitLongest(h) {
-  const days = Object.keys(h.history || {}).sort();
-  let best = 0;
-  let run = 0;
-  let prev = null;
+  const mode = habitMode(h);
+  const days = Object.keys(h.history || {}).filter((d) => (mode === 'count' ? habitDoneOn(h, d) : habitCountOn(h, d) > 0)).sort();
+  if (!days.length) return 0;
+  if (mode === 'interval') {
+    const every = Math.max(1, Math.round(Number(h.every) || 3));
+    let best = 1, run = 1;
+    for (let i = 1; i < days.length; i++) {
+      run = days[i] <= addDays(days[i - 1], every) ? run + 1 : 1;
+      if (run > best) best = run;
+    }
+    return best;
+  }
+  let best = 0, run = 0, prev = null;
   for (const d of days) {
     run = prev && addDays(prev, 1) === d ? run + 1 : 1;
     if (run > best) best = run;
@@ -8117,14 +8608,110 @@ function habitLongest(h) {
 }
 
 function habitMonthCount(h, ym) {
-  return Object.keys(h.history || {}).filter((d) => d.startsWith(ym)).length;
+  return Object.keys(h.history || {}).filter((d) => d.startsWith(ym) && habitDoneOn(h, d)).length;
 }
 
 function todayHabitRate() {
   const hs = list('habits');
   if (!hs.length) return { done: 0, total: 0 };
   const d = todayISO();
-  return { done: hs.filter((h) => (h.history || {})[d]).length, total: hs.length };
+  const due = hs.filter((h) => habitDueOn(h, d));
+  return { done: due.filter((h) => habitDoneOn(h, d)).length, total: due.length };
+}
+
+/* ---------- 账户与定期账单 ---------- */
+/** 加月份时保留"几号"，遇到短月自动落到月末（1/31 + 1 月 = 2/28）。 */
+function addMonthsClamped(iso, n) {
+  const d = parseISO(iso);
+  const day = d.getDate();
+  const target = new Date(d.getFullYear(), d.getMonth() + Number(n || 0), 1);
+  const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(day, last));
+  return isoOf(target);
+}
+
+const activeAccounts = () => list('accounts').filter((a) => !a.archived);
+
+/**
+ * 余额是现算的，不存冗余字段：
+ * 建账户时填"当时余额"和"从哪天开始算"，之后只认这一天之后的流水。
+ */
+function accountBalance(a) {
+  if (!a) return 0;
+  let bal = Number(a.initial) || 0;
+  const start = a.start || '';
+  for (const e of list('ledger')) {
+    if ((e.date || '') < start) continue;
+    const amt = Number(e.amount) || 0;
+    if (e.type === 'transfer') {
+      if (e.from === a.id) bal -= amt;
+      if (e.to === a.id) bal += amt;
+    } else if (e.account === a.id) {
+      if (e.type === 'income') bal += amt;
+      else if (e.type === 'expense') bal -= amt;
+    }
+  }
+  return bal;
+}
+
+const accountName = (id) => (find('accounts', id) || {}).name || '';
+
+/** 记一笔之后把余额调到实际值：差额写成一条「对账」流水，不改历史。 */
+function reconcileAccount(id, actual, date = todayISO()) {
+  const a = find('accounts', id);
+  if (!a) return null;
+  const diff = Math.round((Number(actual) - accountBalance(a)) * 100) / 100;
+  if (!diff) return null;
+  return put('ledger', makeRecord('ledger', {
+    date,
+    type: diff > 0 ? 'income' : 'expense',
+    amount: Math.abs(diff),
+    category: '对账',
+    note: `${a.name} 余额调整`,
+    account: id,
+  }));
+}
+
+const recurringList = () => list('recurring').filter((r) => !r.archived);
+
+function recurringNext(r, from) {
+  if (!r) return '';
+  const base = from || r.next || todayISO();
+  if (r.freq === 'yearly') return addMonthsClamped(base, 12);
+  return addMonthsClamped(base, 1);
+}
+
+/** 到期前 days 天内（或已过期）就该出现在今日页。 */
+function recurringDue(r, iso = todayISO(), days = 3) {
+  if (!r || r.archived) return false;
+  if (!r.next) return false;
+  return r.next <= addDays(iso, days);
+}
+
+/** 一键记一笔：写进账目，再把下一次往后推一个周期。 */
+function recordRecurring(r, { date = todayISO(), amount = null } = {}) {
+  if (!r) return null;
+  const amt = Math.max(0, Number(amount != null ? amount : r.amount) || 0);
+  if (!amt) return null;
+  const entry = put('ledger', makeRecord('ledger', {
+    date,
+    type: r.type === 'income' ? 'income' : 'expense',
+    amount: amt,
+    category: r.category || (r.type === 'income' ? '其他' : '其他'),
+    note: r.note ? `${r.name} · ${r.note}` : r.name,
+    pay: r.pay || '',
+    account: r.account || '',
+    recurring: r.id,
+  }));
+  const next = recurringNext(r, r.next || date);
+  put('recurring', { ...r, next, lastDone: date, lastAmount: amt });
+  return entry;
+}
+
+/** 订阅/房租这类：本月还剩几笔要付？给今日页与账目页共用。 */
+function recurringDueList(iso = todayISO(), days = 3) {
+  return recurringList().filter((r) => recurringDue(r, iso, days))
+    .sort((a, b) => (a.next < b.next ? -1 : 1));
 }
 
 
@@ -8220,13 +8807,13 @@ function sheetOpen() {
   return $('#overlay')?.classList.contains('open');
 }
 
-function openSheet({ title, sub = '', body, footer = '', narrow = false, silent = false, onMount, onClose }) {
+function openSheet({ title, sub = '', body, footer = '', narrow = false, wide = false, silent = false, onMount, onClose }) {
   const ov = $('#overlay');
   if (!ov) return;
   onCloseHook = onClose || null;
   ov.innerHTML = `
     <div class="sheet-bg" data-sheet-close></div>
-    <section class="sheet ${narrow ? 'narrow' : ''}" role="dialog" aria-modal="true">
+    <section class="sheet ${narrow ? 'narrow' : ''} ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">
       <header class="sheet-head">
         <h2>${esc(title)}</h2>
         ${sub ? `<span class="hint" style="margin-left:2px">${esc(sub)}</span>` : ''}
@@ -8733,6 +9320,78 @@ function contextMenu({ x, y, items, onClose } = {}) {
 }
 
 
+/* ---------- 完成待办时问一句：实际用了多久 ----------
+   用独立的浮层而不是 openSheet：日历的"当天"抽屉本身就是一个 sheet，
+   再开一个会把底下那个直接冲掉。 */
+function askActual(todo) {
+  return new Promise((resolve) => {
+    const est = Math.max(1, Math.round(Number(todo.est) || 0));
+    const presets = [...new Set([est, Math.round(est / 2), Math.round(est * 1.5), 15, 30, 60, 90]
+      .filter((n) => n >= 1))].slice(0, 5);
+    const host = document.createElement('div');
+    host.className = 'tp-wrap';
+    host.innerHTML = `
+      <div class="tp-bg"></div>
+      <div class="tp-card" role="dialog" aria-modal="true" aria-label="实际用时">
+        <div class="tp-head">${icon('clock', 14)}<span>做完了，实际用了多久？</span></div>
+        <p class="tp-sub">预计 ${est} 分钟 · 记下来，统计里才看得出你估得准不准</p>
+        <div class="tp-chips">${presets.map((n) => `<button type="button" data-min="${n}">${n} 分</button>`).join('')}</div>
+        <label class="tp-input"><input type="number" min="0" max="1440" step="1" inputmode="numeric" value="${est}" aria-label="实际分钟"><span>分钟</span></label>
+        <div class="tp-foot">
+          <button type="button" class="btn ghost sm" data-skip>不记时间</button>
+          <button type="button" class="btn sm" data-ok>完成</button>
+        </div>
+      </div>`;
+    document.body.appendChild(host);
+    const input = host.querySelector('input');
+    let settled = false;
+    const done = (v) => {
+      if (settled) return;
+      settled = true;
+      host.remove();
+      document.removeEventListener('keydown', onKey, true);
+      SND.tick(0.02);
+      resolve(v);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); done(null); }
+      if (e.key === 'Enter' && document.activeElement === input) { e.preventDefault(); done(Math.max(0, Number(input.value) || 0)); }
+    };
+    host.querySelectorAll('[data-min]').forEach((b) => b.onclick = () => { input.value = b.dataset.min; input.focus(); });
+    host.querySelector('[data-ok]').onclick = () => done(Math.max(0, Number(input.value) || 0));
+    host.querySelector('[data-skip]').onclick = () => done('skip');
+    host.querySelector('.tp-bg').onclick = () => done(null);
+    document.addEventListener('keydown', onKey, true);
+    setTimeout(() => { input.focus(); input.select(); }, 30);
+  });
+}
+
+/** 勾一条待办：有预计时间就先问实际，没有就直接完成。取消问询 = 不完成。 */
+let finishingTodo = false;
+
+async function finishTodo(todo, { onDone } = {}) {
+  if (!todo || finishingTodo) return null;
+  finishingTodo = true;
+  try {
+    if (todo.status === 'done') {
+      const r = completeTodo(todo.id);
+      onDone?.(r);
+      return r;
+    }
+    let actual = null;
+    if (Number(todo.est) > 0) {
+      const v = await askActual(todo);
+      if (v == null) return null;
+      if (v !== 'skip') actual = v;
+    }
+    const r = completeTodo(todo.id, { actual });
+    onDone?.(r);
+    return r;
+  } finally {
+    finishingTodo = false;
+  }
+}
+
 
 /* ==================== qr.js ==================== */
 // qr.js — 一个够用就好的二维码编码器
@@ -9177,6 +9836,156 @@ function foldSizeFor(text, w, h, scale = 1) {
 /** 折面绕折痕转到的角度：3° = 折过来平摊（读得到），177° = 折回去（背面朝上，隐藏） */
 const FOLD_OPEN = 3;     // 折过来
 const FOLD_SHUT = 177;   // 折回去
+
+
+/* ==================== lunar.js ==================== */
+// lunar.js — 农历、节气与月相，全部本地算，不联网。
+//
+// 农历用 1900–2100 的压缩表（每年 4 位十六进制：闰月、大小月、闰月大小）。
+// 节气用 1900 年小寒为基准的分钟偏移；月相用 2000-01-06 的那次新月往后推朔望月。
+
+const LUNAR_INFO = [
+  0x04bd8, 0x04ae0, 0x0a570, 0x054d5, 0x0d260, 0x0d950, 0x16554, 0x056a0, 0x09ad0, 0x055d2,
+  0x04ae0, 0x0a5b6, 0x0a4d0, 0x0d250, 0x1d255, 0x0b540, 0x0d6a0, 0x0ada2, 0x095b0, 0x14977,
+  0x04970, 0x0a4b0, 0x0b4b5, 0x06a50, 0x06d40, 0x1ab54, 0x02b60, 0x09570, 0x052f2, 0x04970,
+  0x06566, 0x0d4a0, 0x0ea50, 0x06e95, 0x05ad0, 0x02b60, 0x186e3, 0x092e0, 0x1c8d7, 0x0c950,
+  0x0d4a0, 0x1d8a6, 0x0b550, 0x056a0, 0x1a5b4, 0x025d0, 0x092d0, 0x0d2b2, 0x0a950, 0x0b557,
+  0x06ca0, 0x0b550, 0x15355, 0x04da0, 0x0a5b0, 0x14573, 0x052b0, 0x0a9a8, 0x0e950, 0x06aa0,
+  0x0aea6, 0x0ab50, 0x04b60, 0x0aae4, 0x0a570, 0x05260, 0x0f263, 0x0d950, 0x05b57, 0x056a0,
+  0x096d0, 0x04dd5, 0x04ad0, 0x0a4d0, 0x0d4d4, 0x0d250, 0x0d558, 0x0b540, 0x0b6a0, 0x195a6,
+  0x095b0, 0x049b0, 0x0a974, 0x0a4b0, 0x0b27a, 0x06a50, 0x06d40, 0x0af46, 0x0ab60, 0x09570,
+  0x04af5, 0x04970, 0x064b0, 0x074a3, 0x0ea50, 0x06b58, 0x055c0, 0x0ab60, 0x096d5, 0x092e0,
+  0x0c960, 0x0d954, 0x0d4a0, 0x0da50, 0x07552, 0x056a0, 0x0abb7, 0x025d0, 0x092d0, 0x0cab5,
+  0x0a950, 0x0b4a0, 0x0baa4, 0x0ad50, 0x055d9, 0x04ba0, 0x0a5b0, 0x15176, 0x052b0, 0x0a930,
+  0x07954, 0x06aa0, 0x0ad50, 0x05b52, 0x04b60, 0x0a6e6, 0x0a4e0, 0x0d260, 0x0ea65, 0x0d530,
+  0x05aa0, 0x076a3, 0x096d0, 0x04afb, 0x04ad0, 0x0a4d0, 0x1d0b6, 0x0d250, 0x0d520, 0x0dd45,
+  0x0b5a0, 0x056d0, 0x055b2, 0x049b0, 0x0a577, 0x0a4b0, 0x0aa50, 0x1b255, 0x06d20, 0x0ada0,
+  0x14b63, 0x09370, 0x049f8, 0x04970, 0x064b0, 0x168a6, 0x0ea50, 0x06b20, 0x1a6c4, 0x0aae0,
+  0x0a2e0, 0x0d2e3, 0x0c960, 0x0d557, 0x0d4a0, 0x0da50, 0x05d55, 0x056a0, 0x0a6d0, 0x055d4,
+  0x052d0, 0x0a9b8, 0x0a950, 0x0b4a0, 0x0b6a6, 0x0ad50, 0x055a0, 0x0aba4, 0x0a5b0, 0x052b0,
+  0x0b273, 0x06930, 0x07337, 0x06aa0, 0x0ad50, 0x14b55, 0x04b60, 0x0a570, 0x054e4, 0x0d160,
+  0x0e968, 0x0d520, 0x0daa0, 0x16aa6, 0x056d0, 0x04ae0, 0x0a9d4, 0x0a2d0, 0x0d150, 0x0f252,
+  0x0d520,
+];
+
+const MONTH_CN = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '腊'];
+
+const leapMonth = (y) => LUNAR_INFO[y - 1900] & 0xf;
+const leapDays = (y) => {
+  if (!leapMonth(y)) return 0;
+  return (LUNAR_INFO[y - 1900] & 0x10000) ? 30 : 29;
+};
+const monthDays = (y, m) => ((LUNAR_INFO[y - 1900] & (0x10000 >> m)) ? 30 : 29);
+
+function lunarYearDays(y) {
+  let sum = 348;
+  for (let i = 0x8000; i > 0x8; i >>= 1) sum += (LUNAR_INFO[y - 1900] & i) ? 1 : 0;
+  return sum + leapDays(y);
+}
+
+function dayName(d) {
+  if (d === 10) return '初十';
+  if (d === 20) return '二十';
+  if (d === 30) return '三十';
+  const tens = ['初', '十', '廿', '三'][Math.floor(d / 10)];
+  return tens + ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'][d % 10];
+}
+
+function solarToLunar(y, m, d) {
+  if (y < 1900 || y > 2100) return null;
+  let offset = Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(1900, 0, 31)) / 86400000);
+  let year = 1900;
+  let temp = 0;
+  let i;
+  for (i = 1900; i < 2101 && offset > 0; i++) {
+    temp = lunarYearDays(i);
+    offset -= temp;
+  }
+  if (offset < 0) { offset += temp; i--; }
+  year = i;
+
+  const leap = leapMonth(year);
+  let isLeap = false;
+  for (i = 1; i < 13 && offset > 0; i++) {
+    if (leap > 0 && i === leap + 1 && !isLeap) {
+      i -= 1;
+      isLeap = true;
+      temp = leapDays(year);
+    } else {
+      temp = monthDays(year, i);
+    }
+    if (isLeap && i === leap + 1) isLeap = false;
+    offset -= temp;
+  }
+  if (offset === 0 && leap > 0 && i === leap + 1) {
+    if (!isLeap) { isLeap = true; i -= 1; } else { isLeap = false; i += 1; }
+  }
+  if (offset < 0) { offset += temp; i -= 1; }
+  return { year, month: i, day: offset + 1, isLeap };
+}
+
+const TERM_NAMES = [
+  '小寒', '大寒', '立春', '雨水', '惊蛰', '春分', '清明', '谷雨',
+  '立夏', '小满', '芒种', '夏至', '小暑', '大暑', '立秋', '处暑',
+  '白露', '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至',
+];
+const TERM_INFO = [
+  0, 21208, 42467, 63836, 85337, 107014, 128867, 150921,
+  173149, 195551, 218072, 240693, 263343, 285989, 308563, 331033,
+  353350, 375494, 397447, 419210, 440795, 462224, 483532, 504758,
+];
+
+function termDay(y, n) {
+  const ms = 31556925974.7 * (y - 1900) + TERM_INFO[n] * 60000 + Date.UTC(1900, 0, 6, 2, 5);
+  return new Date(ms).getUTCDate();
+}
+
+/** 这一天是不是某个节气；不是就返回空串。 */
+function termOn(y, m, d) {
+  const a = (m - 1) * 2;
+  for (const n of [a, a + 1]) {
+    if (termDay(y, n) === d) return TERM_NAMES[n];
+  }
+  return '';
+}
+
+function monthTerms(y, m) {
+  const a = (m - 1) * 2;
+  return [a, a + 1].map((n) => ({ day: termDay(y, n), name: TERM_NAMES[n] }))
+    .filter((t) => t.day >= 1 && t.day <= 31);
+}
+
+/* ---------- 月相 ---------- */
+const SYNODIC = 29.530588853;
+const NEW_MOON_2000 = Date.UTC(2000, 0, 6, 18, 14);
+const PHASE_NAMES = [
+  [0.02, '新月'], [0.22, '娥眉月'], [0.28, '上弦月'], [0.47, '盈凸月'],
+  [0.53, '满月'], [0.72, '亏凸月'], [0.78, '下弦月'], [0.97, '残月'], [1.01, '新月'],
+];
+
+function moonPhase(y, m, d) {
+  const noon = Date.UTC(y, m - 1, d, 12);
+  let phase = ((noon - NEW_MOON_2000) / 86400000 / SYNODIC) % 1;
+  if (phase < 0) phase += 1;
+  const age = phase * SYNODIC;
+  const illum = (1 - Math.cos(2 * Math.PI * phase)) / 2;
+  const name = PHASE_NAMES.find(([edge]) => phase < edge)?.[1] || '新月';
+  return { phase, age, illum, name };
+}
+
+/** 给日记与本子用的一行：冬月初九 · 大雪 · 月相 84% */
+function lunarLabel(iso) {
+  const [y, m, d] = String(iso || '').split('-').map(Number);
+  if (!y || !m || !d) return null;
+  const l = solarToLunar(y, m, d);
+  const phase = moonPhase(y, m, d);
+  if (!l) return { lunar: '', term: '', phase, text: `月相 ${Math.round(phase.illum * 100)}%` };
+  const lm = (l.isLeap ? '闰' : '') + MONTH_CN[l.month - 1] + '月';
+  const lunar = lm + dayName(l.day);
+  const term = termOn(y, m, d);
+  const text = [lunar, term, `月相 ${Math.round(phase.illum * 100)}%`].filter(Boolean).join(' · ');
+  return { lunar, term, phase, text };
+}
 
 
 /* ==================== board.js ==================== */
@@ -11273,6 +12082,12 @@ function checkBoardSize() {
   }
 }
 
+/** 从别处（全局搜索）跳到某张贴纸：下一帧由 renderBoard 选中并居中。 */
+function focusStickerOnBoard(stickerId) {
+  st.pendingSelect = stickerId || null;
+  st.focusId = stickerId || null;
+}
+
 function renderBoard(ctx) {
   st.stampKill?.();     // 换页 / 重绘时把手里的章放下，别把影子留在屏幕上
   const id = ctx.boardId;
@@ -11284,6 +12099,14 @@ function renderBoard(ctx) {
         <button class="btn sm" data-back>回到列表</button></div>`,
       bind(root) { root.querySelector('[data-back]').onclick = () => ctx.go('#/boards'); },
     };
+  }
+
+  // 已经在这块板子上：搜索跳过来的焦点要就地生效，不必再解密一次
+  if (!st.loading && st.loadedFor === id && st.pendingSelect) {
+    const t = st.stickers.find((s) => s.id === st.pendingSelect);
+    st.sel = t ? t.id : null;
+    st.focusId = t ? t.id : null;
+    st.pendingSelect = null;
   }
 
   // lazy load: only this board is decrypted, and only now
@@ -19745,6 +20568,8 @@ function monthCells(y, m) {
 
 /* ============================== 全局日历 ============================== */
 let calCursor = null;
+let calView = 'month';
+let weekCursor = null;
 
 function renderCalendar(ctx) {
   const today = todayISO();
@@ -19754,6 +20579,10 @@ function renderCalendar(ctx) {
   }
   const idx = dayIndex();
   const cells = monthCells(calCursor.y, calCursor.m);
+  if (!weekCursor) weekCursor = today;
+  const wStart = addDays(weekCursor, -parseISO(weekCursor).getDay());
+  const wDays = Array.from({ length: 7 }, (_, i) => addDays(wStart, i));
+  const wLabel = `${wStart.slice(2, 4)}.${wStart.slice(5).replace('-', '.')} – ${wDays[6].slice(2, 4)}.${wDays[6].slice(5).replace('-', '.')}`;
 
   const ym = `${calCursor.y}-${pad(calCursor.m + 1)}`;
   let daysWithJournal = 0;
@@ -19794,12 +20623,44 @@ function renderCalendar(ctx) {
     ${insightHead('Calendar · 一天里发生的所有事', '日历')}
     <div class="card" style="margin-bottom:18px">
       <div class="cal-head">
-        <button class="btn quiet icon" id="calPrev" aria-label="上个月">${icon('chevL', 15)}</button>
-        <span class="m">${calCursor.y} 年 ${calCursor.m + 1} 月</span>
+        <button class="btn quiet icon" id="calPrev" aria-label="${calView === 'week' ? '上一周' : '上个月'}">${icon('chevL', 15)}</button>
+        <span class="m">${calView === 'week' ? `本周 · ${wLabel}` : `${calCursor.y} 年 ${calCursor.m + 1} 月`}</span>
         <button class="btn ghost sm" id="calToday" style="margin-left:8px">回到今天</button>
-        <button class="btn quiet icon" id="calNext" style="margin-left:auto" aria-label="下个月">${icon('chevR', 15)}</button>
+        <div class="seg cal-view" id="calView">
+          <button data-cv="month" class="${calView === 'month' ? 'on' : ''}">月</button>
+          <button data-cv="week" class="${calView === 'week' ? 'on' : ''}">周</button>
+        </div>
+        <button class="btn quiet icon" id="calNext" style="margin-left:auto" aria-label="${calView === 'week' ? '下一周' : '下个月'}">${icon('chevR', 15)}</button>
       </div>
-      <div class="cb-head">${WEEK_CN.map((w) => `<span>${w}</span>`).join('')}</div>
+      ${calView === 'week' ? `<div class="week-grid">
+        ${wDays.map((iso) => {
+          const b = idx.get(iso);
+          const dayTodos = (() => {
+            const m = new Map();
+            for (const t of list('todos')) {
+              const doneIso = t.status === 'done' && t.doneAt ? isoOf(new Date(t.doneAt)) : '';
+              if (t.due === iso || doneIso === iso) m.set(t.id, t);
+            }
+            return [...m.values()].sort((a, b2) => (b2.priority || 0) - (a.priority || 0));
+          })();
+          const spend = b ? sum(b.ledger.filter((e) => e.type === 'expense'), (e) => e.amount) : 0;
+          const dd = parseISO(iso);
+          return `<div class="wk-col ${iso === today ? 'today' : ''}" data-wk="${iso}">
+            <button class="wk-head" data-day="${iso}">
+              <b>${dd.getDate()}</b><span>周${WEEK_CN[dd.getDay()]}</span>
+            </button>
+            <div class="wk-body">
+              ${b && b.journal ? '<span class="wk-pill j">日记</span>' : ''}
+              ${spend ? `<span class="wk-pill l">−${num(Math.round(spend))}</span>` : ''}
+              ${b && b.habits.length ? `<span class="wk-pill h">${b.habits.length} 次打卡</span>` : ''}
+              ${dayTodos.map((t) => `<div class="wk-todo ${t.status === 'done' ? 'done' : ''}" draggable="true" data-wt="${t.id}" title="拖到别的日子改期">${esc(t.title || '未命名')}</div>`).join('')}
+              ${!dayTodos.length && !(b && (b.journal || b.ledger.length)) ? '<span class="wk-empty">—</span>' : ''}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+      <p class="hint" style="margin:10px 2px 0">把一条待办拖到另一天，截止日期就跟着改；点日期头上的数字看那天的全部记录。</p>`
+      : `<div class="cb-head">${WEEK_CN.map((w) => `<span>${w}</span>`).join('')}</div>
       <div class="calbig">${cells.map(cell).join('')}</div>
       <div class="cb-legend">
         <span><i class="d-j"></i>日记</span>
@@ -19809,7 +20670,7 @@ function renderCalendar(ctx) {
         <span><i class="d-n"></i>笔记</span>
         <span><i class="d-c"></i>胶囊</span>
         <span><i class="d-rest"></i>休息日</span>
-      </div>
+      </div>`}
     </div>
 
     <div class="stats">
@@ -19823,21 +20684,57 @@ function renderCalendar(ctx) {
     html,
     bind(root) {
       root.querySelector('#calPrev').onclick = () => {
-        calCursor = calCursor.m === 0 ? { y: calCursor.y - 1, m: 11 } : { y: calCursor.y, m: calCursor.m - 1 };
+        if (calView === 'week') weekCursor = addDays(weekCursor, -7);
+        else calCursor = calCursor.m === 0 ? { y: calCursor.y - 1, m: 11 } : { y: calCursor.y, m: calCursor.m - 1 };
         SND.pageTurn();
         ctx.rerender();
       };
       root.querySelector('#calNext').onclick = () => {
-        calCursor = calCursor.m === 11 ? { y: calCursor.y + 1, m: 0 } : { y: calCursor.y, m: calCursor.m + 1 };
+        if (calView === 'week') weekCursor = addDays(weekCursor, 7);
+        else calCursor = calCursor.m === 11 ? { y: calCursor.y + 1, m: 0 } : { y: calCursor.y, m: calCursor.m + 1 };
         SND.pageTurn();
         ctx.rerender();
       };
       root.querySelector('#calToday').onclick = () => {
         const d = parseISO(todayISO());
         calCursor = { y: d.getFullYear(), m: d.getMonth() };
+        weekCursor = todayISO();
         ctx.rerender();
       };
+      root.querySelectorAll('#calView [data-cv]').forEach((b) => b.onclick = () => {
+        calView = b.dataset.cv;
+        weekCursor = weekCursor || todayISO();
+        ctx.rerender();
+      });
       root.querySelectorAll('[data-day]').forEach((b) => b.onclick = () => openDay(b.dataset.day, idx, ctx));
+
+      // 周视图：拖一条待办到另一天 = 改 due
+      let dragId = '';
+      root.querySelectorAll('[data-wt]').forEach((el) => {
+        el.addEventListener('dragstart', (e) => {
+          dragId = el.dataset.wt;
+          el.classList.add('dragging');
+          try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch { /* ignore */ }
+        });
+        el.addEventListener('dragend', () => { el.classList.remove('dragging'); root.querySelectorAll('.wk-col').forEach((c) => c.classList.remove('over')); });
+      });
+      root.querySelectorAll('.wk-col').forEach((col) => {
+        col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('over'); });
+        col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
+        col.addEventListener('drop', (e) => {
+          e.preventDefault();
+          col.classList.remove('over');
+          const id = dragId || e.dataTransfer.getData('text/plain');
+          const t = list('todos').find((x) => x.id === id);
+          dragId = '';
+          if (!t) return;
+          if (t.due === col.dataset.wk) return;
+          put('todos', { ...t, due: col.dataset.wk });
+          SND.tick(0.03);
+          toast(`已挪到 ${col.dataset.wk.slice(5).replace('-', '.')}`);
+          ctx.rerender();
+        });
+      });
     },
   };
 }
@@ -19976,9 +20873,13 @@ function openDay(iso, idx, ctx) {
         };
 
         bodyEl.querySelectorAll('[data-tday]').forEach((c) => {
-          c.onclick = (ev) => {
+          c.onclick = async (ev) => {
             ev.stopPropagation();
-            completeTodo(c.dataset.tday);
+            const t0 = list('todos').find((x) => x.id === c.dataset.tday);
+            if (!t0) return;
+            let ok = false;
+            await finishTodo(t0, { onDone: () => { ok = true; } });
+            if (!ok) return;
             SND.tick();
             idx = dayIndex();                       // 数据变了，索引重算
             const t = list('todos').find((x) => x.id === c.dataset.tday);
@@ -20141,6 +21042,20 @@ function renderStats(ctx) {
   const chars = yJournals.reduce((n, j) => n + (j.body || '').length, 0);
   const longestEntry = yJournals.reduce((best, j) => ((j.body || '').length > (best.body || '').length ? j : best), { body: '' });
 
+  /* 预计 vs 实际：只有两边都记了才算，免得一堆 0 把平均拉平 */
+  const estCmp = yTodos.filter((t) => t.status === 'done' && Number(t.est) > 0 && Number(t.actual) > 0);
+  const sumEst = estCmp.reduce((n, t) => n + Number(t.est), 0);
+  const sumAct = estCmp.reduce((n, t) => n + Number(t.actual), 0);
+  const accurate = estCmp.filter((t) => Math.abs(Number(t.actual) - Number(t.est)) <= Number(t.est) * 0.25).length;
+  const worstEst = [...estCmp].sort((a, b) => (Number(b.actual) / Number(b.est)) - (Number(a.actual) / Number(a.est))).slice(0, 3);
+  const hm = (mins) => {
+    const n = Math.max(0, Math.round(Number(mins) || 0));
+    if (n < 60) return `${n} 分`;
+    const h = Math.floor(n / 60);
+    const r = n % 60;
+    return r ? `${h} 小时 ${r} 分` : `${h} 小时`;
+  };
+
   // 待办 / 收藏 / 胶囊
   const doneTodos = yTodos.filter((t) => t.status === 'done').length;
   const todoRate = yTodos.length ? Math.round((doneTodos / yTodos.length) * 100) : 0;
@@ -20154,6 +21069,7 @@ function renderStats(ctx) {
         <button class="btn quiet icon" id="yrPrev">${icon('chevL', 15)}</button>
         <span class="mono" style="font-size:12.5px">${statYear}</span>
         <button class="btn quiet icon" id="yrNext">${icon('chevR', 15)}</button>
+        <button class="btn ghost sm" id="yrOpen" style="margin-left:8px">这一年 ${icon('chevR', 13)}</button>
       </div>`)}
 
     <div class="stats">
@@ -20222,6 +21138,28 @@ function renderStats(ctx) {
     </div>
 
     <section class="card" style="margin-top:18px">
+      <div class="card-head"><h3>预估 vs 实际</h3>
+        <span class="more">${estCmp.length ? `${estCmp.length} 件都记了时间` : '还没有同时记下预计和实际'}</span></div>
+      ${estCmp.length ? `
+        <div class="ec-sum">
+          <span>预计 <b class="mono">${hm(sumEst)}</b></span>
+          <span>实际 <b class="mono">${hm(sumAct)}</b></span>
+          <span class="${sumAct > sumEst ? 'accent' : ''}">${sumAct > sumEst ? '多花' : '省下'} <b class="mono">${hm(Math.abs(sumAct - sumEst))}</b></span>
+          <span>估得准 <b>${accurate}</b>/${estCmp.length}（±25%）</span>
+        </div>
+        <div class="ec-bars">
+          <div class="ec-row"><span>预计</span><i class="ec-track"><b style="width:${Math.max(4, (sumEst / Math.max(sumEst, sumAct)) * 100)}%"></b></i></div>
+          <div class="ec-row act"><span>实际</span><i class="ec-track"><b style="width:${Math.max(4, (sumAct / Math.max(sumEst, sumAct)) * 100)}%"></b></i></div>
+        </div>
+        ${worstEst.length ? `<div class="ec-worst">
+          <span class="hint">最容易估错的</span>
+          ${worstEst.map((t) => `<div class="ec-item"><span>${esc(t.title || '未命名')}</span>
+            <i>${hm(t.est)} → ${hm(t.actual)}</i></div>`).join('')}
+        </div>` : ''}`
+        : '<p class="hint" style="margin:8px 2px 0">给待办填一个「预计用时」，完成时记下实际用了多久，这里就会出现偏差。</p>'}
+    </section>
+
+    <section class="card" style="margin-top:18px">
       <div class="card-head"><h3>这一年里</h3><span class="more">${statYear}</span></div>
       <div class="stat-grid">
         <div><b>${chars.toLocaleString('zh-CN')}</b><span>日记字数</span></div>
@@ -20251,6 +21189,7 @@ function renderStats(ctx) {
     bind(root) {
       root.querySelector('#yrPrev').onclick = () => { statYear -= 1; ctx.rerender(); };
       root.querySelector('#yrNext').onclick = () => { statYear += 1; ctx.rerender(); };
+      root.querySelector('#yrOpen').onclick = () => ctx.go('#/year/' + statYear);
     },
   };
 }
@@ -20315,6 +21254,192 @@ function renderBooklet(ctx) {
   };
 }
 
+/* ============================== 年度回顾 ============================== */
+const YR_MONTHS = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '腊月'];
+
+function askYearPass() {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (v) => { if (settled) return; settled = true; closeSheet(true); resolve(v); };
+    openSheet({
+      title: '加密分享这一年',
+      sub: '对方需要这个口令才能打开',
+      narrow: true,
+      body: `<label class="field" style="margin:0"><span class="lab">口令</span>
+          <input class="input" id="ypPw" type="password" placeholder="至少 4 位" data-autofocus></label>
+        <p class="hint" style="margin-top:12px">导出的文件里只有密文。口令请通过另一个渠道发给对方。</p>`,
+      footer: `<button class="btn ghost sm" id="ypCancel">取消</button>
+        <button class="btn sm" id="ypGo" style="margin-left:auto">生成文件</button>`,
+      onMount(sheet) {
+        const go = () => {
+          const v = sheet.querySelector('#ypPw').value;
+          if (v.length < 4) return toast('口令至少 4 位', 'err');
+          done(v);
+        };
+        sheet.querySelector('#ypGo').onclick = go;
+        sheet.querySelector('#ypPw').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+        sheet.querySelector('#ypCancel').onclick = () => done(null);
+      },
+      onClose() { if (!settled) { settled = true; resolve(null); } },
+    });
+  });
+}
+
+function renderYear(ctx) {
+  const year = Number(ctx.year) || Number(todayISO().slice(0, 4));
+  const ystr = String(year);
+  const inYear = (r) => new Date(whenMs(r) || 0).getFullYear() === year;
+
+  const journals = list('journal').filter((j) => (j.date || '').startsWith(ystr) && (j.body || '').trim());
+  const notes = visibleNotes().filter((n) => new Date(n.createdAt || n.updatedAt || 0).getFullYear() === year);
+  const todos = list('todos').filter(inYear);
+  const doneTodos = todos.filter((t) => t.status === 'done');
+  const ledger = list('ledger').filter((e) => (e.date || '').startsWith(ystr));
+  const spend = sum(ledger.filter((e) => e.type === 'expense'), (e) => e.amount);
+  const income = sum(ledger.filter((e) => e.type === 'income'), (e) => e.amount);
+  const chars = journals.reduce((n, j) => n + (j.body || '').length, 0);
+  const books = list('shelf').filter((s) => s.status === 'done' && String(s.finishedAt || '').slice(0, 4) === ystr);
+
+  const active = new Set();
+  journals.forEach((j) => active.add(j.date));
+  doneTodos.forEach((t) => { if (t.doneAt) active.add(isoOf(new Date(t.doneAt))); });
+  ledger.forEach((e) => { if (e.date) active.add(e.date); });
+  notes.forEach((n) => { if (n.at) active.add(n.at.slice(0, 10)); else active.add(isoOf(new Date(n.updatedAt || n.createdAt || 0))); });
+  list('habits').forEach((h) => Object.keys(h.history || {}).filter((d) => d.startsWith(ystr)).forEach((d) => active.add(d)));
+  const activeDays = [...active].filter((d) => d.startsWith(ystr)).sort();
+  let longest = 0;
+  let run = 0;
+  let prev = null;
+  for (const d of activeDays) {
+    run = prev && addDays(prev, 1) === d ? run + 1 : 1;
+    if (run > longest) longest = run;
+    prev = d;
+  }
+
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const mm = `${ystr}-${pad(i + 1)}`;
+    const js = journals.filter((j) => j.date.startsWith(mm));
+    const longestEntry = js.reduce((best, j) => ((j.body || '').length > (best.body || '').length ? j : best), { body: '' });
+    const led = ledger.filter((e) => (e.date || '').startsWith(mm));
+    const done = doneTodos.filter((t) => t.doneAt && isoOf(new Date(t.doneAt)).startsWith(mm));
+    return {
+      i: i + 1,
+      js: js.length,
+      done: done.length,
+      spend: sum(led.filter((e) => e.type === 'expense'), (e) => e.amount),
+      quote: longestEntry.body ? stripMd(longestEntry.body).replace(/\s+/g, ' ').trim().slice(0, 88) : '',
+      title: longestEntry.title || '',
+    };
+  });
+
+  const tagMap = new Map();
+  notes.forEach((n) => (n.tags || []).forEach((t) => tagMap.set(t, (tagMap.get(t) || 0) + 1)));
+  const tags = [...tagMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+  /* 当年的热力图：和统计页同一套 weight，只是放在年度页上 */
+  const yIdx = dayIndex();
+  const heatStart = `${year}-01-01`;
+  const heatDays = Math.round((parseISO(`${year}-12-31`) - parseISO(heatStart)) / 86400000) + 1;
+  const heatCells = [];
+  for (let i = 0; i < parseISO(heatStart).getDay(); i++) heatCells.push('<i class="hm-cell out"></i>');
+  for (let i = 0; i < heatDays; i++) {
+    const iso = addDays(heatStart, i);
+    const w = weight(yIdx.get(iso));
+    const lvl = w === 0 ? 0 : w <= 1 ? 1 : w <= 3 ? 2 : w <= 6 ? 3 : 4;
+    heatCells.push(`<i class="hm-cell l${lvl}" title="${iso} · ${w || 0} 条"></i>`);
+  }
+  while (heatCells.length % 7) heatCells.push('<i class="hm-cell out"></i>');
+
+  const yearText = () => {
+    const lines = [`${year} · 这一年`, '', `记录 ${activeDays.length} 天 · 日记 ${journals.length} 篇 · ${chars} 字`,
+      `待办完成 ${doneTodos.length}/${todos.length} · 收支 ${money(income)} / ${money(spend)}`, ''];
+    for (const m of months) {
+      if (!m.js && !m.done && !m.spend) continue;
+      lines.push(`${YR_MONTHS[m.i - 1]}${m.quote ? `：${m.quote}` : `：${m.js} 篇日记${m.done ? `，完成 ${m.done} 件事` : ''}`}`);
+    }
+    lines.push('', '来自 INKSiME');
+    return lines.join('\n');
+  };
+
+  const html = `
+    <div class="yr-head">
+      <button class="btn ghost sm" id="yrBack">${icon('chevL', 14)} 统计</button>
+      <div class="yr-actions">
+        <button class="btn ghost sm" id="yrCopy">复制文字</button>
+        <button class="btn sm" id="yrShare">加密分享</button>
+      </div>
+    </div>
+
+    <article class="year-sheet">
+      <header class="yr-hero">
+        <div class="yr-kicker">THE YEAR IN INK</div>
+        <h1>${year}</h1>
+        <p>这一年，你在 ${activeDays.length} 天里留下过字。<br>
+          共 ${journals.length} 篇日记、${notes.length} 则笔记、${doneTodos.length} 件做完的事。</p>
+      </header>
+
+      <div class="yr-stats">
+        <div><b>${chars.toLocaleString('zh-CN')}</b><span>日记字数</span></div>
+        <div><b>${journals.length}</b><span>篇日记</span></div>
+        <div><b>${doneTodos.length}<small>/${todos.length}</small></b><span>待办完成</span></div>
+        <div><b>${longest}<small>天</small></b><span>最长连续</span></div>
+        <div><b>${books.length}</b><span>读完的书影</span></div>
+        <div><b class="mono">${money(spend)}</b><span>这一年支出</span></div>
+      </div>
+
+      <div class="yr-heat">
+        <div class="heat">${heatCells.join('')}</div>
+        <div class="hm-legend"><span>少</span><i class="hm-cell l0"></i><i class="hm-cell l1"></i><i class="hm-cell l2"></i><i class="hm-cell l3"></i><i class="hm-cell l4"></i><span>多</span></div>
+      </div>
+
+      <div class="yr-months">
+        ${months.map((m) => `<section class="yr-m ${m.quote ? '' : 'empty'}">
+          <div class="yr-mh"><b>${pad(m.i)}</b><span>${YR_MONTHS[m.i - 1]}</span>
+            <i>${m.js ? `${m.js} 篇` : ''}${m.done ? ` · ${m.done} 件` : ''}${m.spend ? ` · ${money(m.spend)}` : ''}</i></div>
+          <p class="yr-q">${m.quote ? `「${esc(m.quote)}${m.quote.length >= 88 ? '…' : ''}」` : '<span class="dim">这个月没有留下字。</span>'}</p>
+        </section>`).join('')}
+      </div>
+
+      ${tags.length ? `<div class="yr-tags">
+        <span class="yr-tag-h">这一年想得最多的是</span>
+        ${tags.map(([t, n]) => `<span class="yr-tag">#${esc(t)}<i>${n}</i></span>`).join('')}
+      </div>` : ''}
+
+      <footer class="yr-foot">
+        <span>INKS<span class="bi">ı<span class="idot"></span></span>ME</span>
+        <i>${year} · 私人记录馆</i>
+      </footer>
+    </article>`;
+
+  return {
+    html,
+    bind(root) {
+      root.querySelector('#yrBack').onclick = () => ctx.go('#/stats');
+      root.querySelector('#yrCopy').onclick = async () => {
+        const text = yearText();
+        try {
+          await navigator.clipboard.writeText(text);
+          toast('已复制这一年的文字');
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); toast('已复制'); } catch { toast('复制失败', 'err'); }
+          ta.remove();
+        }
+      };
+      root.querySelector('#yrShare').onclick = async () => {
+        const pw = await askYearPass();
+        if (!pw) return;
+        const html2 = await buildShareHtml({ title: `${year} 年 · 这一年`, body: yearText(), passphrase: pw });
+        downloadShare(html2, `INKSiME-${year}`);
+        toast('已生成加密文件');
+      };
+    },
+  };
+}
+
 
 /* ==================== views.js ==================== */
 // views.js — every screen in INKSiME.
@@ -20336,6 +21461,14 @@ function emptyState(quote, action = '') {
 
 function priDot(p) {
   return `<span class="pri ${p === 2 ? 'p1' : p === 1 ? 'p2' : ''}"></span>`;
+}
+
+function fmtMins(mins) {
+  const n = Math.max(0, Math.round(Number(mins) || 0));
+  if (n < 60) return `${n}m`;
+  const h = Math.floor(n / 60);
+  const r = n % 60;
+  return r ? `${h}h${r}` : `${h}h`;
 }
 
 /* ---------- 记录的可选元信息：时间 / 地点 / 和谁 ----------
@@ -20472,7 +21605,7 @@ function renderToday(ctx) {
   const taskList = [...dueToday, ...later].slice(0, 6);
 
   const jr = journalFor(todayISO());
-  const habits = list('habits');
+  const habits = list('habits').filter((h) => habitDueOn(h) || habitDoneOn(h));
   const rate = todayHabitRate();
   const recent = [...visibleNotes()].sort(byRev).slice(0, 3);
   const weekNew = ['notes', 'todos', 'journal', 'ledger', 'shelf']
@@ -20481,6 +21614,7 @@ function renderToday(ctx) {
 
   const thisMonth = todayISO().slice(0, 7);
   const monthExp = sum(list('ledger').filter((e) => e.type === 'expense' && (e.date || '').startsWith(thisMonth)), (e) => e.amount);
+  const recDue = recurringDueList();
 
   const html = `
     ${head(`${fmtDateCN(todayISO())} · ${WEEK_FULL[d.getDay()]}`,
@@ -20522,18 +21656,36 @@ function renderToday(ctx) {
     <div class="grid cols-2">
       ${resurfaceCard()}
       ${digestCard(todayISO())}
+      ${recDue.length ? `<section class="card">
+        <div class="card-head"><h3>定期账单</h3>
+          <span class="more" data-act="go-ledger">账目 ${icon('chevR', 13)}</span></div>
+        ${recDue.map((r) => {
+          const left = diffDays(todayISO(), r.next);
+          return `<div class="li">
+            <div class="li-main">
+              <span class="li-title">${esc(r.name)}</span>
+              <span class="li-sub">${left > 0 ? `还有 ${left} 天` : left === 0 ? '今天到期' : `已过期 ${-left} 天`} · ${money(r.amount)}</span>
+            </div>
+            <button class="btn ghost sm" data-rec="${r.id}">记一笔</button>
+          </div>`;
+        }).join('')}
+      </section>` : ''}
       <section class="card">
         <div class="card-head"><h3>待办</h3>
           <span class="more" data-act="go-todos">全部 ${icon('chevR', 13)}</span></div>
-        ${taskList.length ? `<div class="list">${taskList.map((t) => `
+        ${taskList.length ? `<div class="list">${taskList.map((t) => {
+          const prog = todoProgress(t);
+          return `
           <div class="li" data-todo="${t.id}">
             <span class="check" data-toggle="${t.id}">${icon('check', 10)}</span>
             ${t.priority ? priDot(t.priority) : ''}
             <div class="li-main">
-              <span class="li-title">${esc(t.title || '未命名')}</span>
+              <span class="li-title">${esc(t.title || '未命名')}${prog ? `<span class="subprog">${prog.done}/${prog.total}</span>` : ''}</span>
               ${t.due ? `<span class="li-sub">${esc(relDay(t.due))}${t.due < todayISO() ? ' · <span class="accent">已逾期</span>' : ''}</span>` : ''}
             </div>
-          </div>`).join('')}</div>`
+            ${t.est ? `<span class="est">${fmtMins(t.est)}</span>` : ''}
+          </div>`;
+        }).join('')}</div>`
           : emptyState('今天没有待办，很好。')}
       </section>
 
@@ -20541,13 +21693,21 @@ function renderToday(ctx) {
         <div class="card-head"><h3>今日打卡</h3>
           <span class="more">${rate.total ? `${rate.done}/${rate.total}` : ''}</span></div>
         ${habits.length ? habits.slice(0, 6).map((h) => {
-          const on = (h.history || {})[todayISO()];
+          const on = habitDoneOn(h);
+          const mode = habitMode(h);
+          const extra = mode === 'count'
+            ? `${habitCountOn(h, todayISO())}/${habitTarget(h)}`
+            : mode === 'interval'
+              ? (habitDueOn(h) ? '今天到期' : `下次 ${habitNextDue(h).slice(5)}`)
+              : `连续 ${habitStreak(h)} 天`;
           return `<div class="li">
             <span class="check ${on ? 'on' : ''}" data-habit="${h.id}">${icon('check', 10)}</span>
             <div class="li-main"><span class="li-title">${esc(h.name)}</span>
-              <span class="li-sub">连续 ${habitStreak(h)} 天</span></div>
+              <span class="li-sub">${esc(extra)}</span></div>
           </div>`;
-        }).join('') : emptyState('还没有习惯，去添加一个。', `<span class="more" data-act="go-habits">添加 ${icon('chevR', 12)}</span>`)}
+        }).join('') : (list('habits').length
+          ? emptyState('今天没有到期的打卡。')
+          : emptyState('还没有习惯，去添加一个。', `<span class="more" data-act="go-habits">添加 ${icon('chevR', 12)}</span>`))}
       </section>
 
       <section class="card">
@@ -20613,6 +21773,14 @@ function renderToday(ctx) {
       root.querySelectorAll('[data-act="go-todos"]').forEach((b) => b.onclick = () => ctx.go('#/todos'));
       root.querySelectorAll('[data-act="go-notes"]').forEach((b) => b.onclick = () => ctx.go('#/notes'));
       root.querySelectorAll('[data-act="go-habits"]').forEach((b) => b.onclick = () => ctx.go('#/habits'));
+      root.querySelectorAll('[data-act="go-ledger"]').forEach((b) => b.onclick = () => ctx.go('#/ledger'));
+      root.querySelectorAll('[data-rec]').forEach((b) => b.onclick = () => {
+        const r = find('recurring', b.dataset.rec);
+        const e = recordRecurring(r);
+        if (!e) return toast('这笔金额是 0，先去账目改一下', 'err');
+        toast(`已记一笔 · ${money(e.amount)}`);
+        ctx.rerender();
+      });
 
       const rb = root.querySelector('#restBtn');
       if (rb) rb.onclick = () => { toggleRest(); ctx.rerender(); };
@@ -20624,9 +21792,8 @@ function renderToday(ctx) {
       const dgEdit = root.querySelector('#dgEdit');
       if (dgEdit) dgEdit.onclick = () => editDigest(todayISO(), ctx);
 
-      root.querySelectorAll('[data-toggle]').forEach((c) => c.onclick = () => {
-        completeTodo(c.dataset.toggle);
-        ctx.rerender();
+      root.querySelectorAll('[data-toggle]').forEach((c) => c.onclick = async () => {
+        await finishTodo(find('todos', c.dataset.toggle), { onDone: () => ctx.rerender() });
       });
       root.querySelectorAll('[data-habit]').forEach((c) => c.onclick = () => {
         toggleHabitToday(c.dataset.habit);
@@ -20754,6 +21921,7 @@ function renderNotes(ctx, params) {
 
   const card = (n) => `
     <article class="note-card ${n.pinned ? 'pinned' : ''}" data-note="${n.id}" data-search="${esc(((n.title || '') + ' ' + (n.body || '') + ' ' + (n.tags || []).join(' ') + ' ' + (n.place || '')).toLowerCase())}">
+      <span class="nc-check" aria-hidden="true">${icon('check', 11)}</span>
       ${n.pinned ? `<span class="pin-mark">${icon('pin', 13)}</span>` : ''}
       <div class="nc-title">${esc(n.title || '无标题')}</div>
       <div class="nc-body">${esc(stripMd(n.body).slice(0, 150)) || '<span class="dim">（空）</span>'}</div>
@@ -20768,7 +21936,9 @@ function renderNotes(ctx, params) {
     </article>`;
 
   const html = `
-    ${head('Notes · 思考与碎片', '笔记', `<button class="btn sm" data-act="new">${icon('plus', 15)} 新建</button>`)}
+    ${head('Notes · 思考与碎片', '笔记',
+      `<button class="btn ghost sm" id="noteSelBtn">${icon('check', 14)} 选择</button>
+       <button class="btn sm" data-act="new">${icon('plus', 15)} 新建</button>`)}
     <div class="searchbar">
       ${icon('search', 16, 'dim')}
       <input id="noteQ" placeholder="搜索标题、正文或标签" aria-label="搜索笔记">
@@ -20777,14 +21947,141 @@ function renderNotes(ctx, params) {
       <button class="chip on" data-tag="">全部</button>
       ${tags.map((t) => `<button class="chip" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}
     </div>` : ''}
-    ${all.length ? `<div class="notes-grid" id="noteGrid">${all.map(card).join('')}</div>`
+    ${all.length ? `<div class="notes-grid" id="noteGrid">${all.map(card).join('')}</div>
+      <div class="note-selbar" id="noteSelBar" hidden>
+        <span class="nsb-n" id="nsbCount">0 篇</span>
+        <button class="btn ghost sm" id="nsbTag">加标签</button>
+        <button class="btn ghost sm" id="nsbMerge">合并</button>
+        <button class="btn danger sm" id="nsbDel">删除</button>
+        <button class="btn quiet icon" id="nsbCancel" title="退出选择">${icon('x', 15)}</button>
+      </div>`
       : emptyState('还没有笔记。第一句往往最难，也最值得。', `<button class="btn sm" data-act="new">写第一则</button>`)}`;
 
   return {
     html,
     bind(root) {
       root.querySelectorAll('[data-act="new"]').forEach((b) => b.onclick = () => openNoteTemplates(ctx));
-      root.querySelectorAll('[data-note]').forEach((c) => c.onclick = () => openNoteEditor(find('notes', c.dataset.note), ctx));
+      const grid = root.querySelector('#noteGrid');
+      const bar = root.querySelector('#noteSelBar');
+      const count = root.querySelector('#nsbCount');
+      const selBtn = root.querySelector('#noteSelBtn');
+      const picked = new Set();
+      let selecting = false;
+
+      const syncBar = () => {
+        if (!bar || !count) return;
+        count.textContent = `${picked.size} 篇`;
+        bar.hidden = !selecting;
+        root.querySelectorAll('.note-card').forEach((c) => c.classList.toggle('picked', picked.has(c.dataset.note)));
+        if (grid) grid.classList.toggle('selecting', selecting);
+        selBtn?.classList.toggle('on', selecting);
+      };
+
+      const toggle = (id) => {
+        if (picked.has(id)) picked.delete(id); else picked.add(id);
+        syncBar();
+      };
+
+      root.querySelectorAll('[data-note]').forEach((c) => c.onclick = () => {
+        if (selecting) return toggle(c.dataset.note);
+        openNoteEditor(find('notes', c.dataset.note), ctx);
+      });
+
+      if (selBtn) selBtn.onclick = () => {
+        selecting = !selecting;
+        if (!selecting) picked.clear();
+        syncBar();
+      };
+      if (root.querySelector('#nsbCancel')) root.querySelector('#nsbCancel').onclick = () => {
+        selecting = false; picked.clear(); syncBar();
+      };
+
+      // 批量加标签
+      if (root.querySelector('#nsbTag')) root.querySelector('#nsbTag').onclick = () => {
+        if (!picked.size) return toast('先选几篇', 'err');
+        openSheet({
+          title: '加一个标签',
+          sub: `${picked.size} 篇`,
+          narrow: true,
+          body: `<label class="field" style="margin:0"><span class="lab">标签</span>
+            <input class="input" id="btTag" placeholder="比如 读书 / 工作" data-autofocus></label>`,
+          footer: `<button class="btn ghost sm" data-close>取消</button>
+            <button class="btn sm" id="btGo" style="margin-left:auto">加到这些笔记</button>`,
+          onMount(sheet) {
+            sheet.querySelector('[data-close]').onclick = () => closeSheet();
+            const go = () => {
+              const t = sheet.querySelector('#btTag').value.trim().replace(/^#/, '');
+              if (!t) return;
+              picked.forEach((id) => {
+                const n = find('notes', id);
+                if (!n) return;
+                const tags2 = [...new Set([...(n.tags || []), t])];
+                put('notes', { ...n, tags: tags2 });
+              });
+              closeSheet(true);
+              toast(`已加到 ${picked.size} 篇`);
+              ctx.rerender();
+            };
+            sheet.querySelector('#btGo').onclick = go;
+            sheet.querySelector('#btTag').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+          },
+        });
+      };
+
+      // 合并：保留第一篇，正文按时间拼，指向旧标题的 [[ ]] 一起改写
+      if (root.querySelector('#nsbMerge')) root.querySelector('#nsbMerge').onclick = async () => {
+        const arr = all.filter((n) => picked.has(n.id)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        if (arr.length < 2) return toast('至少选两篇才能合并', 'err');
+        const ok = await confirmDialog({
+          title: `合并这 ${arr.length} 篇？`,
+          body: '保留最早那篇的标题，其余正文按时间接在后面；指向旧标题的双链会改成新标题，原始记录不另存。',
+          confirmText: '合并',
+        });
+        if (!ok) return;
+        const first = arr[0];
+        const keepTitle = (arr.find((n) => (n.title || '').trim())?.title || '').trim();
+        const parts = arr.map((n, i) => {
+          const t = (n.title || '').trim();
+          const body = n.body || '';
+          if (!i) return body;
+          return (t ? `## ${t}\n\n` : '') + body;
+        }).filter((x) => x.trim());
+        const tags2 = [...new Set(arr.flatMap((n) => n.tags || []))];
+        const merged = put('notes', {
+          ...first,
+          title: keepTitle,
+          body: parts.join('\n\n---\n\n'),
+          tags: tags2,
+          pinned: arr.some((n) => n.pinned),
+        });
+        const gone = arr.slice(1);
+        const oldTitles = gone.map((n) => (n.title || '').trim()).filter((t) => t && t !== keepTitle);
+        if (keepTitle && oldTitles.length) {
+          for (const n of list('notes')) {
+            let b = n.body || '';
+            oldTitles.forEach((t) => { b = b.split(`[[${t}]]`).join(`[[${keepTitle}]]`); });
+            if (b !== n.body) put('notes', { ...n, body: b });
+          }
+        }
+        gone.forEach((n) => remove('notes', n.id));
+        selecting = false; picked.clear();
+        toast(`已合并 ${arr.length} 篇`);
+        openNoteEditor(find('notes', merged.id), ctx);
+      };
+
+      if (root.querySelector('#nsbDel')) root.querySelector('#nsbDel').onclick = async () => {
+        if (!picked.size) return toast('先选几篇', 'err');
+        const ok = await confirmDialog({
+          title: `删除这 ${picked.size} 篇？`,
+          body: '删除后可以从备份里找回来，但这里不保留副本。',
+          confirmText: '删除', danger: true,
+        });
+        if (!ok) return;
+        picked.forEach((id) => remove('notes', id));
+        selecting = false; picked.clear();
+        toast('已删除');
+        ctx.rerender();
+      };
 
       const q = root.querySelector('#noteQ');
       let activeTag = '';
@@ -20802,6 +22099,7 @@ function renderNotes(ctx, params) {
         root.querySelectorAll('[data-tag]').forEach((x) => x.classList.toggle('on', x === b));
         apply();
       });
+      syncBar();
     },
   };
 }
@@ -21360,13 +22658,18 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
   const body = `
     <input class="note-title-input" id="nTitle" placeholder="标题" value="${esc(current.title || '')}" data-autofocus>
     ${metaGrid(current, { seal: true })}
-    <div class="tag-input" id="nTagRow" style="margin-top:0;padding-top:12px;border-top:0;border-bottom:1px solid var(--line-2);padding-bottom:12px">
-      <span class="hint">标签</span>
-    </div>
-    <div class="note-back" id="nBack" hidden></div>
-    <div style="padding-top:14px">
-      <textarea class="note-body-input" id="nBody" placeholder="开始写。支持 **粗体**、- 列表、> 引用，以及 [[另一篇笔记]] 互链">${esc(current.body || '')}</textarea>
-      <div class="md" id="nPreview" hidden style="min-height:44vh"></div>
+    <div class="note-split">
+      <div class="note-main">
+        <div class="tag-input" id="nTagRow" style="margin-top:0;padding-top:12px;border-top:0;border-bottom:1px solid var(--line-2);padding-bottom:12px">
+          <span class="hint">标签</span>
+        </div>
+        <div class="note-back" id="nBack" hidden></div>
+        <div style="padding-top:14px">
+          <textarea class="note-body-input" id="nBody" placeholder="开始写。支持 **粗体**、- 列表、> 引用，以及 [[另一篇笔记]] 互链">${esc(current.body || '')}</textarea>
+          <div class="md" id="nPreview" hidden style="min-height:44vh"></div>
+        </div>
+      </div>
+      <aside class="note-rel" id="nRel" aria-label="关系"></aside>
     </div>`;
 
   const footer = `
@@ -21387,6 +22690,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
     sub: note ? esc(relTime(note.updatedAt)) : '',
     body,
     footer,
+    wide: true,
     silent: !!opts.from,
     onMount(sheet) {
       const tEl = sheet.querySelector('#nTitle');
@@ -21426,6 +22730,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       };
       renderTags();
 
+      let refreshRel = () => {};
       const save = () => {
         const title = tEl.value.trim();
         const text = bEl.value;
@@ -21449,7 +22754,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         words.textContent = n ? `${n} 字 · 约 ${Math.max(1, Math.round(n / 300))} 分钟` : '';
       };
       countWords();
-      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); };
+      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); refreshRel(); };
 
       tEl.addEventListener('input', onChange);
       bEl.addEventListener('input', onChange);
@@ -21508,6 +22813,71 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       };
       refreshBack = renderBack;
       renderBack();
+
+      /* 关系侧栏：链出 / 被引 / 未链接提及 / 同标签。
+         以前只有"被 [[标题]] 提到"这一种，而且藏在正文上方一行小 chips 里。 */
+      const relEl = sheet.querySelector('#nRel');
+      const renderRel = () => {
+        const title = (current.title || '').trim();
+        const bodyText = current.body || '';
+        const linkTitles = [...new Set([...bodyText.matchAll(/\[\[([^[\]\n]+)\]\]/g)].map((m) => m[1].trim()).filter(Boolean))];
+        const others = visibleNotes().filter((n) => n.id !== current.id);
+        const byTitle = new Map(others.map((n) => [(n.title || '').trim(), n]));
+        const outs = linkTitles.map((t) => ({ title: t, note: byTitle.get(t) || null }));
+        const backs = title ? others.filter((n) => (n.body || '').includes(`[[${title}]]`)) : [];
+        const mentions = title.length >= 2
+          ? others.filter((n) => {
+            const b = n.body || '';
+            return b.includes(title) && !b.includes(`[[${title}]]`);
+          })
+          : [];
+        const mine = new Set(current.tags || []);
+        const same = mine.size
+          ? others.map((n) => ({ n, shared: (n.tags || []).filter((t) => mine.has(t)) }))
+            .filter((x) => x.shared.length)
+            .sort((a, b) => b.shared.length - a.shared.length)
+            .slice(0, 6)
+          : [];
+
+        const item = (n, meta = '') => {
+          if (!n) return '';
+          const excerpt = stripMd(n.body || '').replace(/\s+/g, ' ').slice(0, 38);
+          return `<button class="rel-item" data-relnote="${n.id}">
+            <b>${esc(n.title || '无标题')}</b>
+            <small>${esc(meta || excerpt || '（空）')}</small>
+          </button>`;
+        };
+        const outItems = outs.map(({ title: t, note }) => {
+          if (note) return item(note, '已连接');
+          return `<button class="rel-item missing" data-relmake="${esc(t)}">
+            <b>${esc(t)}</b><small>还没有这篇 · 点一下创建</small></button>`;
+        }).join('');
+        const group = (label, items, hint = '') => items
+          ? `<div class="rel-group"><h4>${label}<span>${items.split('</button>').length - 1}</span></h4>${items}</div>`
+          : (hint ? `<div class="rel-group"><h4>${label}<span>0</span></h4><p class="rel-none">${hint}</p></div>` : '');
+
+        const html = `
+          <div class="rel-head">${icon('notes', 13)}<span>关系</span></div>
+          ${group('链出', outItems, linkTitles.length ? '' : '正文里写 [[标题]] 就会连过去')}
+          ${group('被引', backs.slice(0, 6).map((n) => item(n, '提到这篇')).join(''), '')}
+          ${group('未链接提及', mentions.slice(0, 5).map((n) => item(n, '正文出现标题，但没加双链')).join(''), '')}
+          ${group('同标签', same.map((x) => item(x.n, x.shared.map((t) => '#' + t).join(' '))).join(''), mine.size ? '' : '先给这篇加个标签')}
+          ${!outs.length && !backs.length && !mentions.length && !same.length
+            ? '<p class="rel-empty">还没有关联。<br>在正文里写 [[另一篇的标题]]，或者给它加个标签。</p>' : ''}`;
+        relEl.innerHTML = html;
+        relEl.querySelectorAll('[data-relnote]').forEach((b) => b.onclick = () => {
+          const target = find('notes', b.dataset.relnote);
+          if (!target) return;
+          closeSheet(true);
+          openNoteEditor(target, ctx);
+        });
+        relEl.querySelectorAll('[data-relmake]').forEach((b) => b.onclick = () => {
+          closeSheet(true);
+          openNoteByTitle(b.dataset.relmake, ctx);
+        });
+      };
+      refreshRel = debounce(renderRel, 240);
+      renderRel();
 
       pEl.addEventListener('click', (e) => {
         const a = e.target.closest('[data-wiki]');
@@ -21663,17 +23033,29 @@ function renderTodos(ctx) {
   const someday = open.filter((t) => !t.due).sort((a, b) => (b.priority || 0) - (a.priority || 0));
   const done = all.filter((t) => t.status === 'done').sort((a, b) => (b.doneAt || b.updatedAt || 0) - (a.doneAt || a.updatedAt || 0));
 
-  const row = (t) => `
-    <div class="li ${t.status === 'done' ? 'done' : ''}" data-row="${t.id}">
-      <span class="check ${t.status === 'done' ? 'on' : ''}" data-toggle="${t.id}">${icon('check', 10)}</span>
-      ${t.priority ? priDot(t.priority) : ''}
-      ${t.repeat ? `<span class="rep" title="${t.repeat === 'daily' ? '每天' : t.repeat === 'weekly' ? '每周' : '每月'}重复">↻</span>` : ''}
-      <div class="li-main">
-        <span class="li-title">${esc(t.title || '未命名')}</span>
-        ${(t.due || t.at || t.note || t.place || t.people) ? `<span class="li-sub">${t.due ? `<span class="${t.due < today && t.status !== 'done' ? 'accent' : ''}">${esc(relDay(t.due))}</span>` : ''}${t.at ? `${t.due ? ' · ' : ''}${esc(fmtWhen(t.at))}` : ''}${t.place ? ` · ${esc(t.place)}` : ''}${t.people ? ` · 与 ${esc(t.people)}` : ''}${t.note ? ` · ${esc(t.note.slice(0, 32))}` : ''}</span>` : ''}
+  const row = (t) => {
+    const prog = todoProgress(t);
+    return `
+    <div class="todo-item ${t.status === 'done' ? 'done' : ''}">
+      <div class="li" data-row="${t.id}">
+        <span class="check ${t.status === 'done' ? 'on' : ''}" data-toggle="${t.id}">${icon('check', 10)}</span>
+        ${t.priority ? priDot(t.priority) : ''}
+        ${t.repeat ? `<span class="rep" title="${t.repeat === 'daily' ? '每天' : t.repeat === 'weekly' ? '每周' : '每月'}重复">↻</span>` : ''}
+        <div class="li-main">
+          <span class="li-title">${esc(t.title || '未命名')}${prog ? `<span class="subprog" title="${prog.done}/${prog.total} 个子任务">${prog.done}/${prog.total}</span>` : ''}</span>
+          ${(t.due || t.at || t.note || t.place || t.people || t.est) ? `<span class="li-sub">${t.due ? `<span class="${t.due < today && t.status !== 'done' ? 'accent' : ''}">${esc(relDay(t.due))}</span>` : ''}${t.at ? `${t.due ? ' · ' : ''}${esc(fmtWhen(t.at))}` : ''}${t.place ? ` · ${esc(t.place)}` : ''}${t.people ? ` · 与 ${esc(t.people)}` : ''}${t.note ? ` · ${esc(t.note.slice(0, 32))}` : ''}</span>` : ''}
+        </div>
+        ${t.est ? `<span class="est" title="预计 ${t.est} 分钟">${fmtMins(t.est)}</span>` : ''}
+        ${t.actual ? `<span class="actual" title="实际 ${t.actual} 分钟">${fmtMins(t.actual)}</span>` : ''}
+        <button class="btn quiet icon" data-edit="${t.id}" title="编辑">${icon('edit', 15)}</button>
       </div>
-      <button class="btn quiet icon" data-edit="${t.id}" title="编辑">${icon('edit', 15)}</button>
+      ${prog ? `<div class="subs">${t.subtasks.map((s) => `
+        <div class="sub-row ${s.done ? 'done' : ''}" data-sub="${s.id}">
+          <span class="check sm ${s.done ? 'on' : ''}" data-parent="${t.id}" data-subtoggle="${s.id}">${icon('check', 8)}</span>
+          <span class="sub-text">${esc(s.text)}</span>
+        </div>`).join('')}</div>` : ''}
     </div>`;
+  };
 
   const section = (title, items, hint) => items.length ? `
     <section class="card" style="margin-bottom:16px">
@@ -21747,8 +23129,25 @@ function renderTodos(ctx) {
       const more = root.querySelector('#doneMore');
       if (more) more.onclick = () => { doneExpanded = !doneExpanded; ctx.rerender(); };
 
-      root.querySelectorAll('[data-toggle]').forEach((c) => c.onclick = () => {
-        completeTodo(c.dataset.toggle);
+      root.querySelectorAll('[data-toggle]').forEach((c) => c.onclick = async (e) => {
+        e.stopPropagation();
+        await finishTodo(find('todos', c.dataset.toggle), { onDone: () => ctx.rerender() });
+      });
+      root.querySelectorAll('[data-subtoggle]').forEach((c) => c.onclick = async (e) => {
+        e.stopPropagation();
+        const updated = toggleSubtask(c.dataset.parent, c.dataset.subtoggle);
+        if (!updated) return;
+        const prog = todoProgress(updated);
+        if (!prog) return ctx.rerender();
+        if (prog.done < prog.total && updated.status === 'done') {
+          put('todos', { ...updated, status: 'todo', doneAt: null });
+          ctx.rerender();
+          return;
+        }
+        if (prog.done === prog.total && updated.status !== 'done') {
+          await finishTodo(updated, { onDone: () => ctx.rerender() });
+          return;
+        }
         ctx.rerender();
       });
       root.querySelectorAll('[data-edit]').forEach((b) => {
@@ -21761,9 +23160,10 @@ function renderTodos(ctx) {
 
 function openTodoEditor(todo, ctx) {
   const cur = todo || makeRecord('todos', { title: '', status: 'todo', priority: 0, due: '', note: '' });
+  let subs = (cur.subtasks || []).map((s) => ({ ...s }));
+  const subId = () => 'sub' + Math.random().toString(36).slice(2, 9);
   openSheet({
     title: todo ? '编辑待办' : '新待办',
-    narrow: true,
     body: `
       <label class="field"><span class="lab">内容</span>
         <input class="input" id="dTitle" value="${esc(cur.title || '')}" data-autofocus placeholder="要做的事"></label>
@@ -21779,6 +23179,14 @@ function openTodoEditor(todo, ctx) {
           ${uiSelect({ id: 'dPri', value: String(cur.priority || 0), options: [
             { value: '0', label: '普通' }, { value: '1', label: '重要' }, { value: '2', label: '紧急' },
           ] })}</div>
+        <label class="field"><span class="lab">预计用时（分钟）</span>
+          <input class="input" id="dEst" type="number" min="0" step="5" value="${cur.est || ''}" placeholder="比如 30"></label>
+        ${todo && (todo.status === 'done' || todo.actual) ? `<label class="field"><span class="lab">实际用时（分钟）</span>
+          <input class="input" id="dActual" type="number" min="0" step="5" value="${cur.actual || ''}" placeholder="完成时记的"></label>` : ''}
+      </div>
+      <div class="field"><span class="lab">子任务 <span class="dim" id="dSubCount"></span></span>
+        <div class="sub-edit" id="dSubs"></div>
+        <input class="input" id="dSubNew" placeholder="加一条子任务，回车（比如：查资料）">
       </div>
       ${metaGrid(cur)}
       <label class="field"><span class="lab">备注</span>
@@ -21788,9 +23196,50 @@ function openTodoEditor(todo, ctx) {
     onMount(sheet) {
       const readMeta = bindMeta(sheet, cur);
       mountSelects(sheet);
+      const listEl = sheet.querySelector('#dSubs');
+      const countEl = sheet.querySelector('#dSubCount');
+
+      const renderSubs = () => {
+        countEl.textContent = subs.length ? `${subs.filter((s) => s.done).length}/${subs.length}` : '';
+        listEl.innerHTML = subs.length ? subs.map((s) => `
+          <div class="sub-edit-row" data-sid="${s.id}">
+            <span class="check sm ${s.done ? 'on' : ''}" data-sdone>${icon('check', 8)}</span>
+            <input class="sub-edit-text" value="${esc(s.text)}" aria-label="子任务">
+            <button class="btn quiet icon" data-sdel title="删掉">${icon('x', 12)}</button>
+          </div>`).join('') : '<p class="hint" style="margin:4px 0 8px">还没有子任务。拆小一点，完成率会高很多。</p>';
+        listEl.querySelectorAll('[data-sid]').forEach((r) => {
+          const s = subs.find((x) => x.id === r.dataset.sid);
+          if (!s) return;
+          r.querySelector('[data-sdone]').onclick = () => {
+            s.done = !s.done;
+            renderSubs();
+          };
+          r.querySelector('.sub-edit-text').oninput = (e) => { s.text = e.target.value; };
+          r.querySelector('[data-sdel]').onclick = () => {
+            subs = subs.filter((x) => x.id !== s.id);
+            renderSubs();
+          };
+        });
+      };
+      renderSubs();
+
+      const newEl = sheet.querySelector('#dSubNew');
+      const addSub = () => {
+        const v = newEl.value.trim();
+        if (!v) return;
+        subs.push({ id: subId(), text: v, done: false });
+        newEl.value = '';
+        renderSubs();
+        newEl.focus();
+      };
+      newEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addSub(); } });
+
       sheet.querySelector('#dSave').onclick = () => {
         const title = sheet.querySelector('#dTitle').value.trim();
         if (!title) return toast('内容不能为空', 'err');
+        const est = Math.max(0, Math.round(Number(sheet.querySelector('#dEst').value) || 0));
+        const actualEl = sheet.querySelector('#dActual');
+        const actual = actualEl ? Math.max(0, Math.round(Number(actualEl.value) || 0)) : (cur.actual || 0);
         put('todos', {
           ...cur,
           title,
@@ -21798,6 +23247,9 @@ function openTodoEditor(todo, ctx) {
           priority: Number(sheet.querySelector('#dPri').value) || 0,
           repeat: sheet.querySelector('#dRepeat').value || '',
           note: sheet.querySelector('#dNote').value,
+          est,
+          actual,
+          subtasks: subs.filter((s) => s.text.trim()).map((s) => ({ ...s, text: s.text.trim() })),
           ...readMeta(),
         });
         closeSheet(true); ctx.rerender();
@@ -21834,6 +23286,16 @@ function renderJournal(ctx) {
   const byDate = new Map(list('journal').map((j) => [j.date, j]));
   const d = parseISO(jDate);
   const daysWithEntries = list('journal').filter((j) => (j.body || '').trim()).length;
+  const lunar = lunarLabel(jDate);
+  const terms = monthTerms(jCursor.y, jCursor.m + 1);
+  const past = [];
+  for (let k = 1; k <= 4; k++) {
+    const y = Number(jDate.slice(0, 4)) - k;
+    let iso = `${y}${jDate.slice(4)}`;
+    if (iso.slice(5) === '02-29' && new Date(y, 1, 29).getMonth() !== 1) iso = `${y}-02-28`;
+    const e = journalFor(iso);
+    if (e && (e.body || '').trim()) past.push({ iso, y, e });
+  }
 
   const html = `
     ${head('Journal · 一天一页', '日记',
@@ -21848,12 +23310,14 @@ function renderJournal(ctx) {
           <span class="m">${jCursor.y} 年 ${jCursor.m + 1} 月</span>
           <button class="btn quiet icon" id="nextM" style="margin-left:auto" aria-label="下个月">${icon('chevR', 15)}</button>
         </div>
+        ${terms.length ? `<div class="cal-terms">${terms.map((t) => `${t.name} ${jCursor.m + 1}/${t.day}`).join('　·　')}</div>` : ''}
         <div class="cal" id="cal">
           ${WEEK_CN.map((w) => `<div class="dow">${w}</div>`).join('')}
           ${cells.map((iso) => {
             const e = iso && byDate.get(iso);
             const has = e && (e.body || '').trim();
-            return `<div class="cal-cell ${!iso ? 'out' : ''} ${iso === jDate ? 'sel' : ''} ${iso === todayISO() ? 'today' : ''}" ${iso ? `data-iso="${iso}"` : ''}>
+            const lp = iso ? lunarLabel(iso) : null;
+            return `<div class="cal-cell ${!iso ? 'out' : ''} ${iso === jDate ? 'sel' : ''} ${iso === todayISO() ? 'today' : ''}" ${iso ? `data-iso="${iso}" title="${esc(lp.text)}"` : ''}>
               ${iso ? Number(iso.slice(-2)) : ''}
               ${has ? `<span class="dot ${e.mood ? 'm' + e.mood : ''}"></span>` : ''}
             </div>`;
@@ -21869,6 +23333,7 @@ function renderJournal(ctx) {
         <div class="j-meta">
           <span class="j-date">${fmtDateCN(jDate)}</span>
           <span class="hint">${WEEK_FULL[d.getDay()]}</span>
+          ${lunar ? `<span class="j-lunar" title="${esc(lunar.text)}">${esc(lunar.text)}</span>` : ''}
           ${(() => {
             const diff = diffDays(todayISO(), jDate);
             const word = diff === 0 ? '今天' : diff === -1 ? '昨天' : diff === 1 ? '明天' : '';
@@ -21893,6 +23358,15 @@ function renderJournal(ctx) {
           <button class="mini" id="jpEdit">改</button>
         </div>
         <textarea class="j-input" id="jBody" placeholder="从这里往下写…">${esc(entry?.body || '')}</textarea>
+        ${past.length ? `<div class="j-past">
+          <div class="jp-head">往年今日 <span>${past.length}</span></div>
+          ${past.map(({ iso, y, e }) => `<div class="jp-row">
+            <b>${y}</b>
+            <span class="jp-text">${esc(stripMd(e.body).replace(/\s+/g, ' ').slice(0, 76))}${stripMd(e.body).length > 76 ? '…' : ''}</span>
+            <button class="mini" data-past="${iso}">读</button>
+            <button class="mini" data-quote="${iso}">引用</button>
+          </div>`).join('')}
+        </div>` : ''}
         <div style="display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line-2)">
           <span class="hint" id="jCount">${(entry?.body || '').length} 字</span>
           <span class="hint" style="opacity:.7">← → 换一天</span>
@@ -21908,6 +23382,22 @@ function renderJournal(ctx) {
         jDate = c.dataset.iso;
         const dd = parseISO(jDate);
         jCursor = { y: dd.getFullYear(), m: dd.getMonth() };
+        ctx.rerender();
+      });
+      root.querySelectorAll('[data-past]').forEach((b) => b.onclick = () => {
+        jDate = b.dataset.past;
+        const dd = parseISO(jDate);
+        jCursor = { y: dd.getFullYear(), m: dd.getMonth() };
+        ctx.rerender();
+      });
+      root.querySelectorAll('[data-quote]').forEach((b) => b.onclick = () => {
+        const src = journalFor(b.dataset.quote);
+        if (!src || !(src.body || '').trim()) return;
+        const snip = stripMd(src.body).replace(/\s+/g, ' ').trim().slice(0, 90);
+        const cur = journalFor(jDate);
+        const body = `${(cur?.body || '').replace(/\s+$/, '')}${cur?.body ? '\n\n' : ''}> ${b.dataset.quote.slice(0, 4)} 年的今天：${snip}`;
+        upsertJournal(jDate, { body });
+        toast('已引用到这一天');
         ctx.rerender();
       });
       root.querySelector('#prevM').onclick = () => {
@@ -22039,8 +23529,20 @@ function renderHabits(ctx) {
   const pct = rate.total ? rate.done / rate.total : 0;
   const circ = 2 * Math.PI * 18;
   const yesterday = addDays(todayISO(), -1);
-  const doneYesterday = habits.filter((h) => (h.history || {})[yesterday]).length;
-  const monthDays = Object.keys(habits.reduce((o, h) => Object.assign(o, h.history || {}), {})).filter((d) => d.startsWith(todayISO().slice(0, 7))).length;
+  const dueYesterday = habits.filter((h) => habitDueOn(h, yesterday)).length;
+  const doneYesterday = habits.filter((h) => habitDoneOn(h, yesterday)).length;
+  const monthDays = habits.reduce((n, h) => n + habitMonthCount(h, todayISO().slice(0, 7)), 0);
+  const streakLabel = (h) => (habitMode(h) === 'interval' ? `连续 ${habitStreak(h)} 次` : `连续 ${habitStreak(h)} 天`);
+  const dotClass = (h, iso) => {
+    if (habitMode(h) === 'count') {
+      const n = habitCountOn(h, iso);
+      if (!n) return '';
+      const t = habitTarget(h);
+      if (n >= t) return 'on';
+      return 'part p' + Math.min(3, Math.max(1, Math.ceil((n / t) * 3)));
+    }
+    return (h.history || {})[iso] ? 'on' : '';
+  };
 
   const html = `
     ${head('Habits · 每日打卡', '习惯打卡',
@@ -22061,7 +23563,7 @@ function renderHabits(ctx) {
           <div style="font-size:13.5px">今日打卡 <b>${rate.done}</b> / ${rate.total || 0}</div>
           <div class="hint">${rate.total
             ? (rate.done === rate.total ? '今天全勤，漂亮。' : '坚持的本质是不要连续断两次。')
-            : '先加一件最想坚持的小事。'}</div>
+            : (habits.length ? '今天没有到期的打卡，休息也是习惯的一部分。' : '先加一件最想坚持的小事。')}</div>
           ${(() => {
             const g = habits.filter((h) => h.goal > 0);
             if (!g.length) return '';
@@ -22070,22 +23572,37 @@ function renderHabits(ctx) {
           })()}
         </div>
         <div class="hint mono" style="text-align:right;flex:0 0 auto">
-          昨日 ${doneYesterday}/${rate.total || 0}<br>本月 ${monthDays} 次
+          昨日 ${doneYesterday}/${dueYesterday || 0}<br>本月 ${monthDays} 次
         </div>
       </div>
 
       ${habits.length ? habits.map((h) => {
         const hist = h.history || {};
-        return `<div class="habit-row">
+        const mode = habitMode(h);
+        const isCount = mode === 'count';
+        const isInterval = mode === 'interval';
+        const n = habitCountOn(h, todayISO());
+        const t = habitTarget(h);
+        const due = habitDueOn(h);
+        const next = habitNextDue(h);
+        return `<div class="habit-row mode-${mode}">
           <div class="habit-name" data-open="${h.id}" title="查看打卡日历">
             <b>${esc(h.name)}${h.goal ? `<span class="hint mono" style="margin-left:6px;font-size:10px">${habitWeekCount(h)}/${h.goal}</span>` : ''}</b>
-            <small>连续 ${habitStreak(h)} 天 · 累计 ${Object.keys(hist).length} 天${(() => {
-              const t = hist[todayISO()];
-              return t && t.at ? ` · 今天 ${fmtClock(new Date(t.at).toTimeString().slice(0, 8))} 打卡` : '';
+            <small>${streakLabel(h)} · 累计 ${Object.keys(hist).length} 天${isCount ? ` · 目标 ${t}/天` : isInterval ? ` · 每 ${Math.max(1, Number(h.every) || 3)} 天` : ''}${(() => {
+              const v = hist[todayISO()];
+              return v && v.at ? ` · 今天 ${fmtClock(new Date(v.at).toTimeString().slice(0, 8))} 打卡` : '';
             })()}${h.note ? ` · ${esc(h.note.slice(0, 18))}` : ''}</small>
           </div>
-          <div class="habit-dots">
-            ${days.map((iso) => `<button class="hd ${hist[iso] ? 'on' : ''} ${iso === todayISO() ? 'today' : ''}" data-h="${h.id}" data-d="${iso}" title="${esc(iso)}"></button>`).join('')}
+          <div class="habit-side">
+            ${isCount ? `<div class="habit-num">
+              <button data-bump="-1" data-h="${h.id}" title="少一次">−</button>
+              <span><b>${n}</b>/${t}</span>
+              <button data-bump="1" data-h="${h.id}" title="多一次">+</button>
+            </div>` : ''}
+            ${isInterval ? `<span class="habit-due ${due ? 'now' : ''}">${due ? '今天该做' : `下次 ${next.slice(5).replace('-', '.')}`}</span>` : ''}
+            <div class="habit-dots">
+              ${days.map((iso) => `<button class="hd ${dotClass(h, iso)} ${iso === todayISO() ? 'today' : ''}" data-h="${h.id}" data-d="${iso}" title="${esc(iso)}"></button>`).join('')}
+            </div>
           </div>
           <button class="btn quiet icon" data-edit="${h.id}" title="设置">${icon('settings', 14)}</button>
         </div>`;
@@ -22102,6 +23619,11 @@ function renderHabits(ctx) {
     bind(root) {
       root.querySelectorAll('.hd').forEach((b) => b.onclick = () => {
         toggleHabitToday(b.dataset.h, b.dataset.d);
+        ctx.rerender();
+      });
+      root.querySelectorAll('[data-bump]').forEach((b) => b.onclick = (e) => {
+        e.stopPropagation();
+        bumpHabitToday(b.dataset.h, Number(b.dataset.bump));
         ctx.rerender();
       });
       root.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => {
@@ -22144,14 +23666,16 @@ function openHabitDetail(habit, ctx) {
     const hist = cur.history || {};
     const ym = `${cursor.y}-${String(cursor.m + 1).padStart(2, '0')}`;
     const total = new Date(cursor.y, cursor.m + 1, 0).getDate();
-    const inMonth = Object.keys(hist).filter((d) => d.startsWith(ym)).length;
+    const inMonth = habitMonthCount(cur, ym);
+    const mode = habitMode(cur);
+    const unit = mode === 'interval' ? '次' : '天';
     const cells = monthMatrix(cursor.y, cursor.m);
     return `
       <div class="hd-stats">
-        <div><b>${habitStreak(cur)}</b><span>当前连续</span></div>
-        <div><b>${habitLongest(cur)}</b><span>最长连续</span></div>
-        <div><b>${inMonth}</b><span>本月打卡</span></div>
-        <div><b>${Object.keys(hist).length}</b><span>累计天数</span></div>
+        <div><b>${habitStreak(cur)}</b><span>当前连续${unit}</span></div>
+        <div><b>${habitLongest(cur)}</b><span>最长连续${unit}</span></div>
+        <div><b>${inMonth}</b><span>本月达标</span></div>
+        <div><b>${Object.keys(hist).length}</b><span>累计记录</span></div>
       </div>
 
       <div class="cal-head" style="margin:20px 0 12px">
@@ -22165,13 +23689,15 @@ function openHabitDetail(habit, ctx) {
         ${WEEK_CN.map((w) => `<div class="dow">${w}</div>`).join('')}
         ${cells.map((iso) => {
           if (!iso) return `<div class="cal-cell out"></div>`;
-          const done = !!hist[iso];
+          const n = habitCountOn(cur, iso);
+          const done = habitDoneOn(cur, iso);
           const future = iso > today;
-          return `<button class="cal-cell hdcell ${done ? 'done' : ''} ${future ? 'future' : ''} ${iso === today ? 'today' : ''}"
-            data-day="${iso}" ${future ? 'disabled' : ''}>${Number(iso.slice(-2))}</button>`;
+          const lvl = mode === 'count' && n ? Math.min(4, Math.max(1, Math.ceil((n / habitTarget(cur)) * 4))) : 0;
+          return `<button class="cal-cell hdcell ${done ? 'done' : ''} ${n && !done ? 'part l' + lvl : ''} ${future ? 'future' : ''} ${iso === today ? 'today' : ''}"
+            data-day="${iso}" ${future ? 'disabled' : ''}>${Number(iso.slice(-2))}${mode === 'count' && n ? `<i class="hcn">${n}</i>` : ''}</button>`;
         }).join('')}
       </div>
-      <p class="hint" style="margin-top:16px">点任意一天可以补记或取消，改完立即保存。</p>`;
+      <p class="hint" style="margin-top:16px">点任意一天可以补记或取消，改完立即保存。${mode === 'count' ? '计数型点一下记满，行里的 + / − 可以逐次加。' : ''}</p>`;
   };
 
   openSheet({
@@ -22216,7 +23742,17 @@ function openHabitSettings(h, ctx) {
     body: `
       <label class="field"><span class="lab">名称</span>
         <input class="input" id="heName" value="${esc(h.name)}" data-autofocus></label>
+      <div class="field"><span class="lab">类型</span>
+        ${uiSelect({ id: 'heMode', value: habitMode(h), options: [
+          { value: 'daily', label: '每天一次' },
+          { value: 'count', label: '一天要计数（比如喝水 8 杯）' },
+          { value: 'interval', label: '每隔几天一次（比如理发）' },
+        ] })}</div>
       <div class="grid cols-2" style="gap:0 16px">
+        <div class="field" id="heTargetWrap"><span class="lab">每天目标次数</span>
+          <input class="input" id="heTarget" type="number" min="1" max="99" step="1" value="${habitTarget(h)}"></div>
+        <div class="field" id="heEveryWrap"><span class="lab">每隔几天</span>
+          <input class="input" id="heEvery" type="number" min="1" max="365" step="1" value="${Math.max(1, Number(h.every) || 3)}"></div>
         <div class="field"><span class="lab">每周目标</span>
           ${uiSelect({ id: 'heGoal', value: String(h.goal || 0), options: [
             { value: '0', label: '不设目标' }, { value: '1', label: '每周 1 次' },
@@ -22229,16 +23765,28 @@ function openHabitSettings(h, ctx) {
       </div>
       <label class="field"><span class="lab">为什么想坚持</span>
         <input class="input" id="heNote" value="${esc(h.note || '')}" placeholder="一句话，断更的时候用得上"></label>
-      <p class="hint" style="margin:2px 0 0">连续 ${habitStreak(h)} 天 · 最长 ${habitLongest(h)} 天 · 累计 ${Object.keys(h.history || {}).length} 天</p>`,
+      <p class="hint" style="margin:2px 0 0">连续 ${habitStreak(h)} ${habitMode(h) === 'interval' ? '次' : '天'} · 最长 ${habitLongest(h)} ${habitMode(h) === 'interval' ? '次' : '天'} · 累计 ${Object.keys(h.history || {}).length} 天</p>`,
     footer: `<button class="btn danger sm" id="heDel">删除</button>
              <button class="btn sm" id="heSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
+      const modeEl = sheet.querySelector('#heMode');
+      const targetWrap = sheet.querySelector('#heTargetWrap');
+      const everyWrap = sheet.querySelector('#heEveryWrap');
+      const syncMode = () => {
+        targetWrap.hidden = modeEl.value !== 'count';
+        everyWrap.hidden = modeEl.value !== 'interval';
+      };
+      modeEl.addEventListener('change', syncMode);
+      syncMode();
       sheet.querySelector('#heSave').onclick = () => {
         const n = sheet.querySelector('#heName').value.trim();
         if (!n) return toast('名字不能为空', 'err');
         put('habits', {
           ...h, name: n,
+          mode: modeEl.value,
+          target: Math.max(1, Math.round(Number(sheet.querySelector('#heTarget').value) || 1)),
+          every: Math.max(1, Math.round(Number(sheet.querySelector('#heEvery').value) || 3)),
           goal: Number(sheet.querySelector('#heGoal').value) || 0,
           note: sheet.querySelector('#heNote').value.trim(),
         });
@@ -22270,6 +23818,14 @@ function renderLedger(ctx) {
   const cats = [...catMap.entries()].sort((a, b) => b[1] - a[1]);
   const maxCat = cats.length ? cats[0][1] : 1;
 
+  /* ---------- 账户与定期 ---------- */
+  const accounts = activeAccounts();
+  const balances = accounts.map((a) => ({ a, bal: accountBalance(a) }));
+  const totalBal = balances.reduce((n, x) => n + x.bal, 0);
+  const recs = recurringList().sort((a, b) => ((a.next || '') < (b.next || '') ? -1 : 1));
+  const freqLabel = (r) => (r.freq === 'yearly' ? `每年 ${r.month || 1} 月 ${r.day} 日` : `每月 ${r.day} 日`);
+  const lastAcc = (() => { try { return localStorage.getItem('inksime.ledger.account') || ''; } catch { return ''; } })();
+
   // last 6 months sparkline
   const months = Array.from({ length: 6 }, (_, i) => {
     const d = new Date();
@@ -22298,6 +23854,33 @@ function renderLedger(ctx) {
         <span class="mono" style="font-size:12.5px;min-width:76px;text-align:center">${y} 年 ${m} 月</span>
         <button class="btn quiet icon" id="nextMo">${icon('chevR', 15)}</button>
       </div>`)}
+
+    <section class="card" style="margin-bottom:18px">
+      <div class="card-head"><h3>账户</h3>
+        <span class="more" id="accAdd">＋ 新建</span>
+        ${accounts.length ? `<span class="more" id="accMng" style="margin-left:14px">管理</span>` : ''}
+      </div>
+      ${balances.length ? `<div class="acc-row">
+        ${balances.map(({ a, bal }) => `<div class="acc-chip ${bal < 0 ? 'neg' : ''}">
+          <small>${esc(a.name)}</small><b class="mono">${money(bal)}</b></div>`).join('')}
+        <div class="acc-total"><small>合计</small><b class="mono">${money(totalBal)}</b></div>
+      </div>` : '<p class="hint" style="margin:6px 2px 2px">把现金、微信、银行卡分开记，余额会自己算；也能记账户之间的转账。</p>'}
+    </section>
+
+    <section class="card" style="margin-bottom:18px">
+      <div class="card-head"><h3>定期账单</h3>
+        <span class="more" id="recAdd">＋ 添加</span>
+        ${recs.length ? `<span class="more" id="recMng" style="margin-left:14px">管理</span>` : ''}
+      </div>
+      ${recs.length ? recs.map((r) => `<div class="rec-row">
+        <div class="rec-main">
+          <b>${esc(r.name)}</b>
+          <small>${freqLabel(r)} · 下次 ${esc(r.next || '—')}${r.account ? ' · ' + esc(accountName(r.account)) : ''}</small>
+        </div>
+        <span class="mono ${r.type === 'income' ? 'inc' : ''}">${money(r.amount)}</span>
+        <button class="btn sm" data-rec="${r.id}">记一笔</button>
+      </div>`).join('') : '<p class="hint" style="margin:6px 2px 2px">房租、会员、还款可以设成定期：到期前 3 天会进今日页，一键记账后会自己排下一次。</p>'}
+    </section>
 
     ${(() => {
       const budgets = S.vault.settings?.budgets || {};
@@ -22386,6 +23969,10 @@ function renderLedger(ctx) {
           id: 'lCat', value: (ledType === 'expense' ? EXP_CATS : INC_CATS)[0],
           cls: 'sm', options: (ledType === 'expense' ? EXP_CATS : INC_CATS).map((c) => ({ value: c, label: c })),
         })}</div>
+        ${accounts.length ? `<div style="flex:0 0 auto">${uiSelect({
+          id: 'lAcc', value: lastAcc && accounts.some((a) => a.id === lastAcc) ? lastAcc : accounts[0].id,
+          cls: 'sm', options: accounts.map((a) => ({ value: a.id, label: a.name })),
+        })}</div>` : ''}
         <input class="input" id="lNote" placeholder="备注（可选）">
         <input class="input" id="lDate" type="date" value="${todayISO()}" style="font-size:12.5px">
         <button class="btn sm" id="lGo">记下</button>
@@ -22412,13 +23999,14 @@ function renderLedger(ctx) {
             const bits = [de ? `−${num(de)}` : '', di ? `+${num(di)}` : ''].filter(Boolean).join(' · ');
             out += `<div class="led-day"><span>${esc(day)}</span><i></i>${bits ? `<span class="led-day-sum">${bits}</span>` : ''}</div>`;
           }
-          out += `<div class="li" data-e="${e.id}" style="cursor:pointer">
+          const isTrans = e.type === 'transfer';
+          out += `<div class="li ${isTrans ? 'trans' : ''}" data-e="${e.id}" style="cursor:pointer">
             <span class="hint mono" style="width:54px;flex:0 0 auto;font-size:9.5px">${esc(e.time ? fmtClock(e.time) : '—')}</span>
             <div class="li-main">
-              <span class="li-title">${esc(e.category || '其他')}${e.note ? ` <span class="dim">· ${esc(e.note)}</span>` : ''}</span>
-              <span class="li-sub">${[e.pay, e.place, e.people ? `与 ${e.people}` : ''].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</span>
+              <span class="li-title">${isTrans ? `转账 <span class="dim">${esc(accountName(e.from) || '—')} → ${esc(accountName(e.to) || '—')}</span>` : `${esc(e.category || '其他')}${e.note ? ` <span class="dim">· ${esc(e.note)}</span>` : ''}`}</span>
+              <span class="li-sub">${[isTrans ? '' : accountName(e.account), e.pay, e.place, e.people ? `与 ${e.people}` : '', isTrans ? e.note : ''].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</span>
             </div>
-            <span class="amt ${e.type === 'income' ? 'inc' : 'exp'}">${e.type === 'income' ? '+' : '−'}${num(e.amount)}</span>
+            <span class="amt ${isTrans ? 'trans' : e.type === 'income' ? 'inc' : 'exp'}">${isTrans ? '' : e.type === 'income' ? '+' : '−'}${num(e.amount)}</span>
             <button class="btn quiet icon" data-del="${e.id}" title="删除">${icon('x', 13)}</button>
           </div>`;
         }
@@ -22432,6 +24020,17 @@ function renderLedger(ctx) {
       const openBudgets = () => openBudgetEditor(ctx);
       if (root.querySelector('#bSet')) root.querySelector('#bSet').onclick = openBudgets;
       if (root.querySelector('#bSet2')) root.querySelector('#bSet2').onclick = openBudgets;
+      root.querySelector('#accAdd').onclick = () => openAccountEditor(null, ctx);
+      if (root.querySelector('#accMng')) root.querySelector('#accMng').onclick = () => openAccountsSheet(ctx);
+      root.querySelector('#recAdd').onclick = () => openRecurringEditor(null, ctx);
+      if (root.querySelector('#recMng')) root.querySelector('#recMng').onclick = () => openRecurringSheet(ctx);
+      root.querySelectorAll('[data-rec]').forEach((b) => b.onclick = () => {
+        const r = find('recurring', b.dataset.rec);
+        const e = recordRecurring(r);
+        if (!e) return toast('这笔金额是 0，先改一下', 'err');
+        toast(`已记一笔 · ${money(e.amount)}`);
+        ctx.rerender();
+      });
       root.querySelector('#prevMo').onclick = () => shift(-1);
       root.querySelector('#nextMo').onclick = () => shift(1);
       mountSelects(root);
@@ -22453,6 +24052,9 @@ function renderLedger(ctx) {
         const amt = Number(root.querySelector('#lAmt').value);
         if (!amt || amt <= 0) return toast('请输入金额', 'err');
         const date = root.querySelector('#lDate').value || todayISO();
+        const accEl = root.querySelector('#lAcc');
+        const account = accEl ? accEl.value : '';
+        if (account) { try { localStorage.setItem('inksime.ledger.account', account); } catch { /* ignore */ } }
         put('ledger', makeRecord('ledger', {
           date, type: ledType, amount: amt,
           category: root.querySelector('#lCat').value,
@@ -22461,6 +24063,7 @@ function renderLedger(ctx) {
           time: root.querySelector('#lTime').value || '',
           place: root.querySelector('#lPlace').value.trim(),
           people: root.querySelector('#lPeople').value.trim(),
+          account,
         }));
         if (!date.startsWith(ledMonth)) ledMonth = date.slice(0, 7);
         toast('已记账');
@@ -22489,15 +24092,25 @@ function openLedgerEditor(e, ctx) {
       <div class="grid cols-2" style="gap:0 16px">
         <div class="field"><span class="lab">方向</span>
           ${uiSelect({ id: 'leType', value: e.type, options: [
-            { value: 'expense', label: '支出' }, { value: 'income', label: '收入' },
+            { value: 'expense', label: '支出' }, { value: 'income', label: '收入' }, { value: 'transfer', label: '账户间转账' },
           ] })}</div>
         <label class="field"><span class="lab">金额</span>
           <input class="input" id="leAmt" type="number" inputmode="decimal" step="0.01" value="${e.amount}" style="font-family:var(--f-mono)"></label>
-        <div class="field"><span class="lab">分类</span>
+        <div class="field" id="leCatWrap"><span class="lab">分类</span>
           ${uiSelect({ id: 'leCat', value: e.category || '其他',
             options: (e.type === 'income' ? INC_CATS : EXP_CATS).map((c) => ({ value: c, label: c })) })}</div>
+        <div class="field" id="leAccWrap"><span class="lab">账户</span>
+          ${uiSelect({ id: 'leAcc', value: e.account || '', options: [{ value: '', label: '不指定' }, ...activeAccounts().map((a) => ({ value: a.id, label: a.name }))] })}</div>
         <label class="field"><span class="lab">日期</span>
           <input class="input" type="date" id="leDate" value="${esc(e.date || todayISO())}"></label>
+      </div>
+      <div id="leTransWrap" ${e.type === 'transfer' ? '' : 'hidden'}>
+        <div class="grid cols-2" style="gap:0 16px">
+          <div class="field"><span class="lab">从</span>
+            ${uiSelect({ id: 'leFrom', value: e.from || '', options: activeAccounts().map((a) => ({ value: a.id, label: a.name })) })}</div>
+          <div class="field"><span class="lab">到</span>
+            ${uiSelect({ id: 'leTo', value: e.to || '', options: activeAccounts().map((a) => ({ value: a.id, label: a.name })) })}</div>
+        </div>
       </div>
       <label class="field"><span class="lab">备注</span>
         <input class="input" id="leNote" value="${esc(e.note || '')}"></label>
@@ -22516,24 +24129,44 @@ function openLedgerEditor(e, ctx) {
     onMount(sheet) {
       mountSelects(sheet);
       const typeEl = sheet.querySelector('#leType');
+      const catWrap = sheet.querySelector('#leCatWrap');
+      const accWrap = sheet.querySelector('#leAccWrap');
+      const transWrap = sheet.querySelector('#leTransWrap');
+      const syncType = () => {
+        const tr = typeEl.value === 'transfer';
+        catWrap.hidden = tr;
+        accWrap.hidden = tr;
+        transWrap.hidden = !tr;
+      };
       typeEl.addEventListener('change', () => {
-        const cats = typeEl.value === 'income' ? INC_CATS : EXP_CATS;
-        setSelectOptions('leCat', cats.map((c) => ({ value: c, label: c })), cats[0]);
+        syncType();
+        if (typeEl.value !== 'transfer') {
+          const cats = typeEl.value === 'income' ? INC_CATS : EXP_CATS;
+          setSelectOptions('leCat', cats.map((c) => ({ value: c, label: c })), cats[0]);
+        }
       });
+      syncType();
       sheet.querySelector('#leSave').onclick = () => {
         const amt = Number(sheet.querySelector('#leAmt').value);
         if (!amt || amt <= 0) return toast('金额不对', 'err');
+        const tr = typeEl.value === 'transfer';
+        const from = sheet.querySelector('#leFrom').value;
+        const to = sheet.querySelector('#leTo').value;
+        if (tr && from === to) return toast('转出和转入不能是同一个账户', 'err');
         put('ledger', {
           ...e,
           type: typeEl.value,
           amount: amt,
-          category: sheet.querySelector('#leCat').value,
+          category: tr ? '转账' : sheet.querySelector('#leCat').value,
           date: sheet.querySelector('#leDate').value || e.date,
           note: sheet.querySelector('#leNote').value.trim(),
           pay: sheet.querySelector('#lePay').value || '',
           time: sheet.querySelector('#leTime').value || '',
           place: sheet.querySelector('#lePlace').value.trim(),
           people: sheet.querySelector('#lePeople').value.trim(),
+          account: tr ? '' : (sheet.querySelector('#leAcc').value || ''),
+          from: tr ? from : '',
+          to: tr ? to : '',
         });
         closeSheet(true); ctx.rerender();
       };
@@ -22575,6 +24208,266 @@ function openBudgetEditor(ctx) {
   });
 }
 
+/* ---------- 账户 ---------- */
+const ACC_KINDS = ['现金', '微信', '支付宝', '银行卡', '信用卡', '其他'];
+
+function openAccountsSheet(ctx) {
+  const accounts = list('accounts');
+  openSheet({
+    title: '账户',
+    sub: '余额 = 起始余额 + 之后记的收支',
+    body: `<div class="acc-manage">
+      ${accounts.length ? accounts.map((a) => `<div class="acc-manage-row ${a.archived ? 'off' : ''}">
+        <div class="am-main"><b>${esc(a.name)}</b>
+          <small>${esc(a.kind || '')} · 从 ${esc(a.start || '—')} 起算${a.archived ? ' · 已归档' : ''}</small></div>
+        <span class="mono">${money(accountBalance(a))}</span>
+        <button class="btn ghost sm" data-ae="${a.id}">改</button>
+        <button class="btn ghost sm" data-ar="${a.id}">对账</button>
+      </div>`).join('') : '<p class="hint" style="margin:4px 2px 12px">还没有账户。先建一个「现金」或「微信」，以后记账就能看见余额。</p>'}
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn ghost sm" id="accNew">＋ 新建账户</button>
+      ${accounts.length >= 2 ? '<button class="btn ghost sm" id="accTrans">账户间转账</button>' : ''}
+    </div>`,
+    footer: '<button class="btn sm" id="accDone" style="margin-left:auto">完成</button>',
+    onMount(sheet) {
+      sheet.querySelector('#accDone').onclick = () => { closeSheet(true); ctx.rerender(); };
+      sheet.querySelector('#accNew').onclick = () => openAccountEditor(null, ctx);
+      const trans = sheet.querySelector('#accTrans');
+      if (trans) trans.onclick = () => openTransferSheet(ctx);
+      sheet.querySelectorAll('[data-ae]').forEach((b) => b.onclick = () => openAccountEditor(find('accounts', b.dataset.ae), ctx));
+      sheet.querySelectorAll('[data-ar]').forEach((b) => b.onclick = () => openReconcileSheet(find('accounts', b.dataset.ar), ctx));
+    },
+    onClose() { ctx.rerender(); },
+  });
+}
+
+function openAccountEditor(a, ctx) {
+  const cur = a || makeRecord('accounts', { name: '', kind: '现金', initial: 0, start: todayISO(), archived: false });
+  openSheet({
+    title: a ? '改账户' : '新建账户',
+    sub: a ? '起始余额改大改小都不会动历史流水' : '先填一个现在的余额',
+    narrow: true,
+    body: `
+      <label class="field"><span class="lab">名称</span>
+        <input class="input" id="aName" value="${esc(cur.name || '')}" placeholder="现金 / 微信 / 工资卡" data-autofocus></label>
+      <div class="grid cols-2" style="gap:0 14px">
+        <div class="field"><span class="lab">类型</span>
+          ${uiSelect({ id: 'aKind', value: cur.kind || '现金', options: ACC_KINDS.map((k) => ({ value: k, label: k })) })}</div>
+        <label class="field"><span class="lab">起始余额</span>
+          <input class="input" id="aInit" type="number" step="0.01" value="${cur.initial ?? 0}"></label>
+        <label class="field"><span class="lab">从哪天开始算</span>
+          <input class="input" type="date" id="aStart" value="${esc(cur.start || todayISO())}"></label>
+        <div class="field"><span class="lab">当前余额</span>
+          <div class="mono" style="padding:8px 1px;font-size:13px">${a ? money(accountBalance(cur)) : '—'}</div></div>
+      </div>
+      <p class="hint" style="margin:2px 0 0">起始日之前的流水不算进这个账户，避免把旧账重复算一遍。</p>`,
+    footer: `${a ? `<button class="btn ghost sm" id="aArch">${cur.archived ? '取消归档' : '归档'}</button>` : '<span></span>'}
+      <button class="btn sm" id="aSave" style="margin-left:auto">保存</button>`,
+    onMount(sheet) {
+      mountSelects(sheet);
+      const arch = sheet.querySelector('#aArch');
+      if (arch) arch.onclick = () => { put('accounts', { ...cur, archived: !cur.archived }); closeSheet(true); ctx.rerender(); };
+      sheet.querySelector('#aSave').onclick = () => {
+        const name = sheet.querySelector('#aName').value.trim();
+        if (!name) return toast('给账户起个名字', 'err');
+        put('accounts', {
+          ...cur,
+          name,
+          kind: sheet.querySelector('#aKind').value,
+          initial: Number(sheet.querySelector('#aInit').value) || 0,
+          start: sheet.querySelector('#aStart').value || todayISO(),
+        });
+        closeSheet(true); ctx.rerender();
+      };
+    },
+  });
+}
+
+function openReconcileSheet(a, ctx) {
+  if (!a) return;
+  const now = accountBalance(a);
+  openSheet({
+    title: '对账',
+    sub: a.name,
+    narrow: true,
+    body: `<p class="hint" style="margin:0 0 14px">账上算出来 <b class="mono">${money(now)}</b>。填实际有多少，差额会记成一笔「对账」，原来的流水一条都不改。</p>
+      <div class="grid cols-2" style="gap:0 14px">
+        <label class="field"><span class="lab">实际余额</span>
+          <input class="input" id="rcVal" type="number" step="0.01" value="${now}" data-autofocus></label>
+        <label class="field"><span class="lab">日期</span>
+          <input class="input" type="date" id="rcDate" value="${todayISO()}"></label>
+      </div>`,
+    footer: '<button class="btn ghost sm" data-close>取消</button><button class="btn sm" id="rcGo" style="margin-left:auto">记差额</button>',
+    onMount(sheet) {
+      sheet.querySelector('[data-close]').onclick = () => closeSheet();
+      sheet.querySelector('#rcGo').onclick = () => {
+        const v = Number(sheet.querySelector('#rcVal').value);
+        const d = sheet.querySelector('#rcDate').value || todayISO();
+        const r = reconcileAccount(a.id, v, d);
+        closeSheet(true);
+        toast(r ? `已记一笔对账 · ${money(Math.abs(Number(r.amount)))}` : '账是对的，不用调');
+        ctx.rerender();
+      };
+    },
+  });
+}
+
+function openTransferSheet(ctx) {
+  const accs = activeAccounts();
+  if (accs.length < 2) return toast('至少要有两个账户才能转账', 'err');
+  openSheet({
+    title: '账户间转账',
+    sub: '不算收入也不算支出',
+    narrow: true,
+    body: `<div class="grid cols-2" style="gap:0 14px">
+        <div class="field"><span class="lab">从</span>
+          ${uiSelect({ id: 'trFrom', value: accs[0].id, options: accs.map((a) => ({ value: a.id, label: a.name })) })}</div>
+        <div class="field"><span class="lab">到</span>
+          ${uiSelect({ id: 'trTo', value: accs[1].id, options: accs.map((a) => ({ value: a.id, label: a.name })) })}</div>
+        <label class="field"><span class="lab">金额</span>
+          <input class="input" id="trAmt" type="number" step="0.01" min="0" data-autofocus></label>
+        <label class="field"><span class="lab">日期</span>
+          <input class="input" type="date" id="trDate" value="${todayISO()}"></label>
+      </div>
+      <label class="field"><span class="lab">备注</span>
+        <input class="input" id="trNote" placeholder="比如：取现 / 还信用卡"></label>`,
+    footer: '<button class="btn ghost sm" data-close>取消</button><button class="btn sm" id="trGo" style="margin-left:auto">转账</button>',
+    onMount(sheet) {
+      mountSelects(sheet);
+      sheet.querySelector('[data-close]').onclick = () => closeSheet();
+      sheet.querySelector('#trGo').onclick = () => {
+        const from = sheet.querySelector('#trFrom').value;
+        const to = sheet.querySelector('#trTo').value;
+        const amt = Number(sheet.querySelector('#trAmt').value);
+        if (!amt || amt <= 0) return toast('金额不对', 'err');
+        if (from === to) return toast('转出和转入不能是同一个账户', 'err');
+        put('ledger', makeRecord('ledger', {
+          date: sheet.querySelector('#trDate').value || todayISO(),
+          type: 'transfer', amount: amt, category: '转账',
+          note: sheet.querySelector('#trNote').value.trim(), from, to, account: '',
+        }));
+        closeSheet(true);
+        toast('已转账');
+        ctx.rerender();
+      };
+    },
+  });
+}
+
+/* ---------- 定期账单 ---------- */
+function nextOccurrence(freq, day, month) {
+  const now = new Date();
+  const mk = (y, mth) => {
+    const last = new Date(y, mth + 1, 0).getDate();
+    return new Date(y, mth, Math.min(Math.max(1, Number(day) || 1), last));
+  };
+  const mth = freq === 'yearly' ? (Math.max(1, Number(month) || 1) - 1) : now.getMonth();
+  let d = mk(now.getFullYear(), mth);
+  if (isoOf(d) < todayISO()) {
+    d = freq === 'yearly' ? mk(now.getFullYear() + 1, mth) : mk(now.getFullYear(), now.getMonth() + 1);
+  }
+  return isoOf(d);
+}
+
+function openRecurringEditor(r, ctx) {
+  const cur = r || makeRecord('recurring', {
+    name: '', type: 'expense', amount: 0, category: '居住', account: '',
+    pay: '', freq: 'monthly', day: new Date().getDate(), month: new Date().getMonth() + 1,
+  });
+  openSheet({
+    title: r ? '改定期账单' : '新的定期账单',
+    sub: '到期前 3 天会在今日页提醒',
+    narrow: true,
+    body: `
+      <label class="field"><span class="lab">名称</span>
+        <input class="input" id="reName" value="${esc(cur.name || '')}" placeholder="房租 / 视频会员 / 还信用卡" data-autofocus></label>
+      <div class="grid cols-2" style="gap:0 14px">
+        <div class="field"><span class="lab">方向</span>
+          ${uiSelect({ id: 'reType', value: cur.type || 'expense', options: [
+            { value: 'expense', label: '支出' }, { value: 'income', label: '收入' },
+          ] })}</div>
+        <label class="field"><span class="lab">金额</span>
+          <input class="input" id="reAmt" type="number" step="0.01" min="0" value="${cur.amount || ''}"></label>
+        <div class="field"><span class="lab">分类</span>
+          ${uiSelect({ id: 'reCat', value: cur.category || '居住', options: EXP_CATS.map((c) => ({ value: c, label: c })) })}</div>
+        <div class="field"><span class="lab">账户</span>
+          ${uiSelect({ id: 'reAcc', value: cur.account || '', options: [{ value: '', label: '不指定' }, ...activeAccounts().map((a) => ({ value: a.id, label: a.name }))] })}</div>
+        <div class="field"><span class="lab">周期</span>
+          ${uiSelect({ id: 'reFreq', value: cur.freq || 'monthly', options: [
+            { value: 'monthly', label: '每月' }, { value: 'yearly', label: '每年' },
+          ] })}</div>
+        <label class="field"><span class="lab">几号</span>
+          <input class="input" id="reDay" type="number" min="1" max="31" value="${cur.day || 1}"></label>
+        <label class="field" id="reMonthWrap"><span class="lab">几月</span>
+          <input class="input" id="reMonth" type="number" min="1" max="12" value="${cur.month || 1}"></label>
+        <label class="field"><span class="lab">下次</span>
+          <input class="input" id="reNext" type="date" value="${esc(cur.next || nextOccurrence(cur.freq || 'monthly', cur.day, cur.month))}"></label>
+      </div>`,
+    footer: `${r ? '<button class="btn danger sm" id="reDel">删除</button>' : '<span></span>'}
+      <button class="btn sm" id="reSave" style="margin-left:auto">保存</button>`,
+    onMount(sheet) {
+      mountSelects(sheet);
+      const freq = sheet.querySelector('#reFreq');
+      const monthWrap = sheet.querySelector('#reMonthWrap');
+      const typeEl = sheet.querySelector('#reType');
+      typeEl.addEventListener('change', () => {
+        const cats = typeEl.value === 'income' ? INC_CATS : EXP_CATS;
+        setSelectOptions('reCat', cats.map((c) => ({ value: c, label: c })), cats[0]);
+      });
+      const sync = () => { monthWrap.hidden = freq.value !== 'yearly'; };
+      freq.addEventListener('change', sync);
+      sync();
+      sheet.querySelector('#reSave').onclick = () => {
+        const name = sheet.querySelector('#reName').value.trim();
+        const amount = Number(sheet.querySelector('#reAmt').value);
+        if (!name) return toast('给它起个名字', 'err');
+        if (!amount || amount <= 0) return toast('金额不对', 'err');
+        const freq2 = freq.value;
+        const day = Math.max(1, Math.min(31, Number(sheet.querySelector('#reDay').value) || 1));
+        const month = Math.max(1, Math.min(12, Number(sheet.querySelector('#reMonth').value) || 1));
+        const next = sheet.querySelector('#reNext').value || nextOccurrence(freq2, day, month);
+        put('recurring', {
+          ...cur, name, amount, freq: freq2, day, month, next,
+          type: sheet.querySelector('#reType').value,
+          category: sheet.querySelector('#reCat').value,
+          account: sheet.querySelector('#reAcc').value,
+        });
+        closeSheet(true); ctx.rerender();
+      };
+      const del = sheet.querySelector('#reDel');
+      if (del) del.onclick = async () => {
+        if (!await confirmDialog({ title: '删掉这条定期？', body: '已经记下的账不会删。', confirmText: '删除', danger: true })) return;
+        remove('recurring', cur.id); closeSheet(true); ctx.rerender();
+      };
+    },
+  });
+}
+
+function openRecurringSheet(ctx) {
+  const rows = recurringList().sort((a, b) => ((a.next || '') < (b.next || '') ? -1 : 1));
+  openSheet({
+    title: '定期账单',
+    sub: '到期前 3 天出现在今日',
+    body: `<div class="acc-manage">
+      ${rows.length ? rows.map((r) => `<div class="acc-manage-row">
+        <div class="am-main"><b>${esc(r.name)}</b>
+          <small>${r.freq === 'yearly' ? `每年 ${r.month} 月 ${r.day} 日` : `每月 ${r.day} 日`} · 下次 ${esc(r.next || '—')}${r.account ? ' · ' + esc(accountName(r.account)) : ''}</small></div>
+        <span class="mono">${money(r.amount)}</span>
+        <button class="btn ghost sm" data-re="${r.id}">改</button>
+      </div>`).join('') : '<p class="hint" style="margin:4px 2px 14px">还没有定期账单。</p>'}
+    </div>
+    <button class="btn ghost sm" id="reNew" style="margin-top:16px">＋ 新的定期账单</button>`,
+    footer: '<button class="btn sm" id="reDone" style="margin-left:auto">完成</button>',
+    onMount(sheet) {
+      sheet.querySelector('#reDone').onclick = () => { closeSheet(true); ctx.rerender(); };
+      sheet.querySelector('#reNew').onclick = () => openRecurringEditor(null, ctx);
+      sheet.querySelectorAll('[data-re]').forEach((b) => b.onclick = () => openRecurringEditor(find('recurring', b.dataset.re), ctx));
+    },
+    onClose() { ctx.rerender(); },
+  });
+}
+
 /* ============================== SHELF ============================== */
 const KINDS = { book: '书', film: '影', music: '音', link: '链', quote: '句' };
 const STATUS = { doing: '在读/看', done: '已完成', wish: '想读/看' };
@@ -22589,6 +24482,12 @@ function renderShelf(ctx) {
   const counts = Object.keys(KINDS).map((k) => [k, all.filter((s) => s.kind === k).length]);
   const statusCounts = Object.keys(STATUS).map((k) => [k, all.filter((s) => (s.status || 'wish') === k).length]);
 
+  const hueOf = (str) => {
+    let h = 17;
+    for (const ch of String(str || '')) h = (h * 31 + (ch.codePointAt(0) || 0)) % 360;
+    return h;
+  };
+
   const html = `
     ${head('Shelf · 书影音与摘录', '收藏',
       `<button class="btn sm" data-act="new">${icon('plus', 15)} 添加</button>`)}
@@ -22600,19 +24499,29 @@ function renderShelf(ctx) {
       <button class="chip ${!shelfStatus ? 'on' : ''}" data-st="">所有状态</button>
       ${statusCounts.filter(([, n]) => n).map(([k, n]) => `<button class="chip ${shelfStatus === k ? 'on' : ''}" data-st="${k}">${STATUS[k]} ${n}</button>`).join('')}
     </div>
-    ${items.length ? `<div class="shelf-grid">${items.map((s) => `
-      <article class="shelf-card" data-s="${s.id}">
-        <span class="kind">${KINDS[s.kind] || '书'} · ${STATUS[s.status] || '想读/看'}</span>
-        <div class="st">${esc(s.title || '未命名')}</div>
-        <div class="cr">${esc(s.creator || '')}</div>
-        ${s.progress ? `<div class="sp-bar"><i style="width:${Math.min(100, Number(s.progress))}%"></i></div>` : ''}
-        <div class="foot" style="margin-top:auto">
-          ${s.rating ? `<span class="rate">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= s.rating ? 'on' : ''}"></i>`).join('')}</span>` : ''}
-          ${s.progress ? `<span class="sp-n">${Number(s.progress)}%</span>` : ''}
-          ${(s.status === 'done' && s.finishedAt) ? `<span class="sp-n">完成于 ${esc(String(s.finishedAt).slice(5))}</span>` : ''}
-          ${s.note ? `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.note.slice(0, 30))}</span>` : ''}
+    ${items.length ? `<div class="shelf-grid">${items.map((s) => {
+      const first = (s.title || '?').trim().slice(0, 1) || '?';
+      const logs = Array.isArray(s.log) ? s.log : [];
+      return `
+      <article class="shelf-card ${s.cover ? 'has-cover' : ''}" data-s="${s.id}">
+        <div class="sh-cover" style="--cv-h:${hueOf(s.title)}">
+          ${s.cover ? `<img src="${s.cover}" alt="">` : `<span class="sh-glyph">${esc(first)}</span>`}
+          <span class="sh-kind">${KINDS[s.kind] || '书'} · ${STATUS[s.status] || '想读/看'}</span>
+          ${s.progress ? `<span class="sh-prog"><i style="width:${Math.min(100, Number(s.progress))}%"></i></span>` : ''}
         </div>
-      </article>`).join('')}</div>`
+        <div class="sh-body">
+          <div class="st">${esc(s.title || '未命名')}</div>
+          <div class="cr">${esc(s.creator || '')}</div>
+          <div class="foot">
+            ${s.rating ? `<span class="rate">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= s.rating ? 'on' : ''}"></i>`).join('')}</span>` : ''}
+            ${s.progress ? `<span class="sp-n">${Number(s.progress)}%</span>` : ''}
+            ${logs.length ? `<span class="sp-n dim">读了 ${new Set(logs.map((l) => l.date)).size} 天</span>` : ''}
+            ${(s.status === 'done' && s.finishedAt) ? `<span class="sp-n">完成于 ${esc(String(s.finishedAt).slice(5))}</span>` : ''}
+            ${s.note ? `<span class="sh-note">${esc(s.note.slice(0, 30))}</span>` : ''}
+          </div>
+        </div>
+      </article>`;
+    }).join('')}</div>`
       : emptyState('书架还是空的。记下正在读的书、想看的电影。', `<button class="btn sm" data-act="new">添加第一条</button>`)}`;
 
   return {
@@ -22628,10 +24537,20 @@ function renderShelf(ctx) {
 
 function openShelfEditor(item, ctx) {
   const cur = item || makeRecord('shelf', { kind: 'book', title: '', creator: '', status: 'wish', rating: 0, note: '', url: '' });
+  let cover = cur.cover || '';
+  let logs = Array.isArray(cur.log) ? [...cur.log] : [];
+  let logDirty = false;
   openSheet({
     title: item ? '编辑收藏' : '添加收藏',
-    narrow: true,
     body: `
+      <div class="cover-pick">
+        <div class="cp-img" id="kCover">${cover ? `<img src="${cover}" alt="">` : '<span>还没有封面</span>'}</div>
+        <div class="cp-side">
+          <button class="btn ghost sm" id="kCoverPick">${icon('image', 14)} 选一张封面</button>
+          <button class="btn quiet sm" id="kCoverDel" ${cover ? '' : 'hidden'}>移除</button>
+          <p class="hint">2:3，压到 400×600 存在本机，不上传。</p>
+        </div>
+      </div>
       <div class="grid cols-2" style="gap:0 14px">
         <div class="field"><span class="lab">类型</span>
           ${uiSelect({ id: 'kKind', value: cur.kind || 'book',
@@ -22659,6 +24578,17 @@ function openShelfEditor(item, ctx) {
       </div>
       <label class="field"><span class="lab">笔记 / 摘录</span>
         <textarea class="textarea" id="kNote" rows="4">${esc(cur.note || '')}</textarea></label>
+
+      <div class="field"><span class="lab">阅读日志 <span class="dim" id="kLogN"></span></span>
+        <div class="rd-log" id="kLogList"></div>
+        <div class="rd-add">
+          <input class="input" id="kLogNote" placeholder="这次读到哪、想到什么（可留空）">
+          <input class="input" id="kLogProg" type="number" min="0" max="100" placeholder="%" style="width:64px;flex:0 0 auto">
+          <button class="btn ghost sm" id="kLogAdd">记一笔</button>
+        </div>
+        <p class="hint">点「记一笔」先攒着，保存时一起写进这本书。</p>
+      </div>
+
       <div class="grid cols-2" style="gap:0 14px">
         <label class="field"><span class="lab">标签</span>
           <input class="input" id="kTags" value="${esc((cur.tags || []).join(' '))}" placeholder="空格分隔"></label>
@@ -22669,6 +24599,35 @@ function openShelfEditor(item, ctx) {
       <button class="btn sm" id="kSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
+      const coverEl = sheet.querySelector('#kCover');
+      const delCover = sheet.querySelector('#kCoverDel');
+      const renderCover = () => {
+        coverEl.innerHTML = cover ? `<img src="${cover}" alt="">` : '<span>还没有封面</span>';
+        delCover.hidden = !cover;
+      };
+      renderCover();
+      sheet.querySelector('#kCoverPick').onclick = async () => {
+        const data = await pickCover();
+        if (!data) return;
+        cover = data;
+        renderCover();
+      };
+      delCover.onclick = () => { cover = ''; renderCover(); };
+
+      const logList = sheet.querySelector('#kLogList');
+      const logN = sheet.querySelector('#kLogN');
+      const renderLogs = () => {
+        logN.textContent = logs.length ? `${logs.length} 条 · ${new Set(logs.map((l) => l.date)).size} 天` : '';
+        logList.innerHTML = logs.length
+          ? logs.slice(-5).reverse().map((l) => `<div class="rd-row">
+              <span class="mono">${esc(l.date || '')}</span>
+              ${l.progress != null ? `<span class="rd-p">${Number(l.progress)}%</span>` : ''}
+              <span class="rd-t">${esc(l.note || '')}</span>
+            </div>`).join('')
+          : '<p class="hint" style="margin:2px 0 8px">还没有日志。每读一次记一句，日后能看见这本书陪你走了多久。</p>';
+      };
+      renderLogs();
+
       const statusEl = sheet.querySelector('#kStatus');
       const progEl = sheet.querySelector('#kProg');
       const endEl = sheet.querySelector('#kEnd');
@@ -22682,21 +24641,43 @@ function openShelfEditor(item, ctx) {
           setSelectOptions('kStatus', Object.entries(STATUS).map(([k, n]) => ({ value: k, label: n })), 'done');
         }
       });
+
+      const addLog = () => {
+        const note = sheet.querySelector('#kLogNote').value.trim();
+        const prog = Number(sheet.querySelector('#kLogProg').value);
+        if (!note && !prog) return toast('写一句，或者填个进度', 'err');
+        logs.push({ date: todayISO(), progress: Number.isFinite(prog) && prog > 0 ? Math.min(100, prog) : (Number(progEl.value) || 0), note, at: Date.now() });
+        logDirty = true;
+        sheet.querySelector('#kLogNote').value = '';
+        sheet.querySelector('#kLogProg').value = '';
+        renderLogs();
+      };
+      sheet.querySelector('#kLogAdd').onclick = addLog;
+      sheet.querySelector('#kLogNote').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addLog(); } });
+
       sheet.querySelector('#kSave').onclick = () => {
         const title = sheet.querySelector('#kTitle').value.trim();
         if (!title) return toast('标题不能为空', 'err');
+        const status = sheet.querySelector('#kStatus').value;
+        const progress = Math.max(0, Math.min(100, Number(progEl.value) || 0));
+        const pendingNote = sheet.querySelector('#kLogNote').value.trim();
+        if (!logDirty && (pendingNote || (item && progress !== (Number(cur.progress) || 0)))) {
+          logs.push({ date: todayISO(), progress, note: pendingNote, at: Date.now() });
+        }
         put('shelf', {
           ...cur, title,
           kind: sheet.querySelector('#kKind').value,
-          status: sheet.querySelector('#kStatus').value,
+          status,
           creator: sheet.querySelector('#kCreator').value.trim(),
           rating: Number(sheet.querySelector('#kRating').value) || 0,
-          progress: Math.max(0, Math.min(100, Number(sheet.querySelector('#kProg').value) || 0)),
+          progress,
           startedAt: sheet.querySelector('#kStart').value || '',
           finishedAt: sheet.querySelector('#kEnd').value || '',
           tags: sheet.querySelector('#kTags').value.split(/[\s,，]+/).map((x) => x.trim()).filter(Boolean).slice(0, 8),
           note: sheet.querySelector('#kNote').value,
           url: sheet.querySelector('#kUrl').value.trim(),
+          cover,
+          log: logs.slice(-200),
         });
         closeSheet(true); ctx.rerender();
       };
@@ -22927,7 +24908,7 @@ function hl(text, q) {
   return `${esc(src.slice(0, i))}<mark class="hl">${esc(src.slice(i, i + q.length))}</mark>${esc(src.slice(i + q.length))}`;
 }
 
-function collectItems(q, tag) {
+async function collectItems(q, tag) {
   const items = [];
   const hit = (s2) => !q || String(s2 || '').toLowerCase().includes(q);
   const noteRow = (n) => ({
@@ -22970,6 +24951,32 @@ function collectItems(q, tag) {
   boardList().forEach((b) => {
     if (hit(b.name)) items.push({ kind: '剪贴板', title: b.name, sub: `${b.count || 0} 张贴纸`, raw: '', href: '#/board/' + b.id });
   });
+
+  /* 贴纸里的字：板子列表只存名字，这里按需解密，命中即止。 */
+  if (q && q.length >= 2 && !tag) {
+    let n = 0;
+    for (const b of boardList()) {
+      if (n >= 30) break;
+      let data;
+      try { data = await loadBoard(b.id); } catch { continue; }
+      for (const st of data.stickers || []) {
+        if (n >= 30) break;
+        const text = [st.text, st.sub, st.title, st.creator,
+          ...(st.items || []).map((i) => (typeof i === 'string' ? i : i.text))]
+          .filter(Boolean).join(' ');
+        if (!hit(text)) continue;
+        items.push({
+          kind: '贴纸',
+          title: b.name,
+          sub: `剪贴板 · 点开定位到这张纸`,
+          raw: String(text).replace(/\s+/g, ' ').slice(0, 70),
+          board: b.id,
+          sticker: st.id,
+        });
+        n++;
+      }
+    }
+  }
   return items;
 }
 
@@ -22994,14 +25001,17 @@ function searchPanel(items, q, tag, hist) {
     <section style="margin-bottom:20px">
       <div class="card-head"><h3>${esc(kind)}</h3><span class="more">${arr.length}</span></div>
       <div class="list">
-        ${arr.slice(0, 20).map((it) => `
-          <div class="li" data-run style="cursor:pointer">
+        ${arr.slice(0, 20).map((it) => {
+          const idx = items.indexOf(it);
+          return `
+          <div class="li" data-run data-idx="${idx}" style="cursor:pointer">
             <div class="li-main">
               <span class="li-title">${hl(it.title, q)}</span>
               <span class="li-sub">${esc(it.sub || '')}${it.raw ? ` · ${hl(it.raw, q)}` : ''}</span>
             </div>
             ${icon('chevR', 13)}
-          </div>`).join('')}
+          </div>`;
+        }).join('')}
       </div>
     </section>`).join('');
 }
@@ -23032,9 +25042,13 @@ function renderSearch(ctx) {
       const input = root.querySelector('#sq');
       const sr = root.querySelector('#sr');
 
-      const paint = () => {
+      let seq = 0;
+      const paint = async () => {
+        const my = ++seq;
         const q = sq.trim().toLowerCase();
-        const items = collectItems(q, sTag);
+        if (q.length >= 2) sr.innerHTML = '<div class="hint" style="padding:22px 4px">正在翻剪贴板里的字…</div>';
+        const items = await collectItems(q, sTag);
+        if (my !== seq) return;
         sr.innerHTML = searchPanel(items, q, sTag, searchHistory());
         sr.querySelectorAll('[data-hist]').forEach((b) => b.onclick = () => {
           sq = b.dataset.hist;
@@ -23045,13 +25059,14 @@ function renderSearch(ctx) {
           try { localStorage.removeItem(HIST_KEY); } catch { /* ignore */ }
           paint();
         });
-        sr.querySelectorAll('[data-run]').forEach((el, i) => {
+        sr.querySelectorAll('[data-run]').forEach((el) => {
           el.onclick = () => {
             rememberSearch(sq);
-            const it = items[i];
+            const it = items[Number(el.dataset.idx)];
             if (!it) return;
             if (it.note) openNoteEditor(it.note, ctx);
             else if (it.shelf) openShelfEditor(it.shelf, ctx);
+            else if (it.board) { focusStickerOnBoard(it.sticker); ctx.go('#/board/' + it.board); }
             else if (it.journal) ctx.goJournal?.(it.journal);
             else if (it.href) ctx.go(it.href);
           };
@@ -23605,6 +25620,7 @@ const VIEWS = {
   '#/boards': { title: '剪贴板', render: (ctx) => (ctx.boardId ? renderBoard(ctx) : renderBoards(ctx)) },
   '#/calendar': { title: '日历', render: renderCalendar },
   '#/stats': { title: '统计', render: renderStats },
+  '#/year': { title: '年度回顾', render: renderYear },
   '#/booklet': { title: '装订', render: renderBooklet },
   '#/ledger': { title: '账目', render: renderLedger },
   '#/shelf': { title: '收藏', render: renderShelf },
@@ -24180,6 +26196,8 @@ function currentRoute() {
   const h = location.hash || '#/';
   const m = /^#\/board\/(.+)$/.exec(h);
   if (m) return { key: '#/boards', boardId: decodeURIComponent(m[1]) };
+  const y = /^#\/year\/(\d{4})$/.exec(h);
+  if (y) return { key: '#/year', boardId: null, year: Number(y[1]) };
   return { key: VIEWS[h] ? h : '#/', boardId: null };
 }
 
@@ -24196,6 +26214,7 @@ function paint({ scroll = false, animate = false } = {}) {
   const route = currentRoute();
   const h = route.key;
   ctx.boardId = route.boardId;
+  ctx.year = route.year || null;
   viewEl.classList.toggle('full', !!route.boardId);
   const v = VIEWS[h];
   let out;

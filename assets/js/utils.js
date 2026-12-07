@@ -115,7 +115,7 @@ export function relDay(iso) {
 /* ---------- numbers ---------- */
 const cny = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 export const num = (n) => cny.format(Number(n) || 0);
-export const money = (n) => '¥' + num(n);
+export const money = (n) => (Number(n) < 0 ? '-¥' : '¥') + num(Math.abs(Number(n) || 0));
 export const sum = (arr, f) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
 
 /* ---------- misc ---------- */

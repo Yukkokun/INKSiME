@@ -5,7 +5,7 @@ import { MemoryBackend } from './backend.js';
 import { demoVault, demoBoard } from './demo.js';
 import { uid, todayISO, addDays, isoOf, parseISO, debounce, sealMs } from './utils.js';
 
-export const COLLECTIONS = ['notes', 'todos', 'journal', 'habits', 'ledger', 'shelf'];
+export const COLLECTIONS = ['notes', 'todos', 'journal', 'habits', 'ledger', 'shelf', 'accounts', 'recurring'];
 
 export const S = {
   backend: null,
@@ -37,7 +37,7 @@ export async function startGuest() {
     createdAt: Date.now(),
     guest: true,
   };
-  S.vault = demoVault();
+  S.vault = normalize(demoVault());
   // seed one board file so the canvas has something to show
   const demo = demoBoard();
   S.vault.boards = [demo.meta];
@@ -72,6 +72,7 @@ function emptyVault(username, displayName) {
     profile: { username, displayName: displayName || username },
     settings: { theme: 'light', weekStart: 1, sound: true, soundVol: 0.75, soundTouch: 'std', soundWrite: false, unsealRitual: true },
     notes: [], todos: [], journal: [], habits: [], ledger: [], shelf: [],
+    accounts: [], recurring: [],
     boards: [],
     restDays: {},
     digests: {},
@@ -924,13 +925,30 @@ export function nextDue(iso, repeat) {
 }
 
 /** Tick or untick a todo; ticking a repeating one queues its next occurrence. */
-export function completeTodo(id) {
+/** 子任务进度：没有子任务时返回 null，免得调用方把 0/0 画出来。 */
+export function todoProgress(t) {
+  const subs = Array.isArray(t && t.subtasks) ? t.subtasks : [];
+  if (!subs.length) return null;
+  return { done: subs.filter((s) => s && s.done).length, total: subs.length };
+}
+
+/** 勾 / 取消一个子项。父项是否跟着完成由界面决定（要问实际用时），这里只改结构。 */
+export function toggleSubtask(todoId, subId) {
+  const t = find('todos', todoId);
+  if (!t) return null;
+  const subs = (t.subtasks || []).map((s) => (s.id === subId ? { ...s, done: !s.done } : s));
+  return put('todos', { ...t, subtasks: subs });
+}
+
+export function completeTodo(id, { actual = null } = {}) {
   const t = find('todos', id);
   if (!t) return null;
   if (t.status === 'done') return put('todos', { ...t, status: 'todo', doneAt: null });
 
   const doneAt = Date.now();
-  const done = put('todos', { ...t, status: 'done', doneAt });
+  const patch = { ...t, status: 'done', doneAt };
+  if (actual != null && Number.isFinite(Number(actual))) patch.actual = Math.max(0, Math.round(Number(actual)));
+  const done = put('todos', patch);
   if (!t.repeat) return done;
 
   const fresh = put('todos', makeRecord('todos', {
@@ -940,6 +958,8 @@ export function completeTodo(id) {
     due: nextDue(t.due || todayISO(), t.repeat),
     status: 'todo',
     repeat: t.repeat,
+    est: t.est || 0,
+    subtasks: (t.subtasks || []).map((s) => ({ ...s, id: uid(), done: false })),
     spawnedFrom: t.id,
   }));
   // the finished instance stops repeating, otherwise unticking would double up
@@ -947,13 +967,61 @@ export function completeTodo(id) {
   return fresh;
 }
 
+/* ---------- 打卡：每天一次 / 一天计数 / 每 N 天一次 ---------- */
+export const habitMode = (h) => (h && h.mode) || 'daily';
+export const habitTarget = (h) => Math.max(1, Math.round(Number(h && h.target) || 1));
+
+export function habitCountOn(h, date) {
+  const v = (h.history || {})[date];
+  if (!v) return 0;
+  if (typeof v === 'number') return Math.max(0, Math.round(v));
+  return Math.max(0, Math.round(Number(v.n) || 1));
+}
+
+export function habitDoneOn(h, date) {
+  if (!(h.history || {})[date]) return false;
+  return habitMode(h) === 'count' ? habitCountOn(h, date) >= habitTarget(h) : true;
+}
+
+/** 间隔型：这一天该不该做。之前的最后一天 + every <= 这一天。 */
+export function habitDueOn(h, date = todayISO()) {
+  if (habitMode(h) !== 'interval') return true;
+  const hist = h.history || {};
+  if (hist[date]) return true;
+  const every = Math.max(1, Math.round(Number(h.every) || 3));
+  const prior = Object.keys(hist).filter((d) => d < date && habitCountOn(h, d) > 0).sort().pop();
+  if (!prior) return true;
+  return addDays(prior, every) <= date;
+}
+
+export function habitNextDue(h, date = todayISO()) {
+  if (habitMode(h) !== 'interval') return date;
+  const hist = h.history || {};
+  const every = Math.max(1, Math.round(Number(h.every) || 3));
+  const prior = Object.keys(hist).filter((d) => d <= date && habitCountOn(h, d) > 0).sort().pop();
+  if (!prior) return date;
+  const next = addDays(prior, every);
+  return next < date ? date : next;
+}
+
+/** 点一下格子：计数型补满，其余类型切换。 */
 export function toggleHabitToday(habitId, date = todayISO()) {
   const h = find('habits', habitId);
   if (!h) return null;
   const hist = { ...(h.history || {}) };
   if (hist[date]) delete hist[date];
-  // 记下打卡的时刻（毫秒）。旧数据里的 `1` 仍然是"已打卡"，所以两种都能读。
-  else hist[date] = { at: Date.now(), date };
+  else hist[date] = habitMode(h) === 'count' ? { n: habitTarget(h), at: Date.now(), date } : { at: Date.now(), date };
+  return put('habits', { ...h, history: hist });
+}
+
+/** +1 / -1。计数型专用，允许超过目标（超出的部分照实记）。 */
+export function bumpHabitToday(habitId, delta = 1, date = todayISO()) {
+  const h = find('habits', habitId);
+  if (!h) return null;
+  const hist = { ...(h.history || {}) };
+  const n = Math.max(0, Math.min(99, habitCountOn(h, date) + Number(delta || 0)));
+  if (n <= 0) delete hist[date];
+  else hist[date] = { n, at: Date.now(), date };
   return put('habits', { ...h, history: hist });
 }
 
@@ -963,13 +1031,13 @@ export function habitWeekCount(h, iso = todayISO()) {
   const dow = (d.getDay() + 6) % 7;        // 周一 = 0
   const start = addDays(iso, -dow);
   let n = 0;
-  for (let i = 0; i < 7; i++) if ((h.history || {})[addDays(start, i)]) n++;
+  for (let i = 0; i < 7; i++) if (habitDoneOn(h, addDays(start, i))) n++;
   return n;
 }
 
-/** 这个月打卡最多的那一天？给统计用的简单聚合。 */
+/** 这个月最长的一次连续。 */
 export function habitMonthStreak(h, ym) {
-  const days = Object.keys(h.history || {}).filter((d) => d.startsWith(ym)).sort();
+  const days = Object.keys(h.history || {}).filter((d) => d.startsWith(ym) && habitDoneOn(h, d)).sort();
   let best = 0, run = 0, prev = null;
   for (const d of days) {
     run = prev && addDays(prev, 1) === d ? run + 1 : 1;
@@ -980,26 +1048,42 @@ export function habitMonthStreak(h, ym) {
 }
 
 export function habitStreak(h) {
-  const hist = h.history || {};
-  let n = 0;
-  let d = todayISO();
-  if (!hist[d]) d = new Date(Date.now() - 86400000);
-  // walk backwards
-  let cursor = d instanceof Date ? new Date(d) : new Date();
-  cursor.setHours(0, 0, 0, 0);
-  const iso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-  while (hist[iso(cursor)]) {
-    n++;
-    cursor.setDate(cursor.getDate() - 1);
+  const mode = habitMode(h);
+  const today = todayISO();
+  if (mode === 'interval') {
+    const days = Object.keys(h.history || {}).filter((d) => habitCountOn(h, d) > 0).sort();
+    if (!days.length) return 0;
+    const every = Math.max(1, Math.round(Number(h.every) || 3));
+    const last = days[days.length - 1];
+    if (today > addDays(last, every)) return 0;   // 已经拖过一整个间隔，算断了
+    let n = 1;
+    for (let i = days.length - 1; i > 0; i--) {
+      if (days[i] <= addDays(days[i - 1], every)) n++;
+      else break;
+    }
+    return n;
   }
+  let n = 0;
+  let d = today;
+  if (!habitDoneOn(h, d)) d = addDays(d, -1);
+  while (habitDoneOn(h, d)) { n++; d = addDays(d, -1); }
   return n;
 }
 
 export function habitLongest(h) {
-  const days = Object.keys(h.history || {}).sort();
-  let best = 0;
-  let run = 0;
-  let prev = null;
+  const mode = habitMode(h);
+  const days = Object.keys(h.history || {}).filter((d) => (mode === 'count' ? habitDoneOn(h, d) : habitCountOn(h, d) > 0)).sort();
+  if (!days.length) return 0;
+  if (mode === 'interval') {
+    const every = Math.max(1, Math.round(Number(h.every) || 3));
+    let best = 1, run = 1;
+    for (let i = 1; i < days.length; i++) {
+      run = days[i] <= addDays(days[i - 1], every) ? run + 1 : 1;
+      if (run > best) best = run;
+    }
+    return best;
+  }
+  let best = 0, run = 0, prev = null;
   for (const d of days) {
     run = prev && addDays(prev, 1) === d ? run + 1 : 1;
     if (run > best) best = run;
@@ -1009,12 +1093,108 @@ export function habitLongest(h) {
 }
 
 export function habitMonthCount(h, ym) {
-  return Object.keys(h.history || {}).filter((d) => d.startsWith(ym)).length;
+  return Object.keys(h.history || {}).filter((d) => d.startsWith(ym) && habitDoneOn(h, d)).length;
 }
 
 export function todayHabitRate() {
   const hs = list('habits');
   if (!hs.length) return { done: 0, total: 0 };
   const d = todayISO();
-  return { done: hs.filter((h) => (h.history || {})[d]).length, total: hs.length };
+  const due = hs.filter((h) => habitDueOn(h, d));
+  return { done: due.filter((h) => habitDoneOn(h, d)).length, total: due.length };
+}
+
+/* ---------- 账户与定期账单 ---------- */
+/** 加月份时保留"几号"，遇到短月自动落到月末（1/31 + 1 月 = 2/28）。 */
+export function addMonthsClamped(iso, n) {
+  const d = parseISO(iso);
+  const day = d.getDate();
+  const target = new Date(d.getFullYear(), d.getMonth() + Number(n || 0), 1);
+  const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(day, last));
+  return isoOf(target);
+}
+
+export const activeAccounts = () => list('accounts').filter((a) => !a.archived);
+
+/**
+ * 余额是现算的，不存冗余字段：
+ * 建账户时填"当时余额"和"从哪天开始算"，之后只认这一天之后的流水。
+ */
+export function accountBalance(a) {
+  if (!a) return 0;
+  let bal = Number(a.initial) || 0;
+  const start = a.start || '';
+  for (const e of list('ledger')) {
+    if ((e.date || '') < start) continue;
+    const amt = Number(e.amount) || 0;
+    if (e.type === 'transfer') {
+      if (e.from === a.id) bal -= amt;
+      if (e.to === a.id) bal += amt;
+    } else if (e.account === a.id) {
+      if (e.type === 'income') bal += amt;
+      else if (e.type === 'expense') bal -= amt;
+    }
+  }
+  return bal;
+}
+
+export const accountName = (id) => (find('accounts', id) || {}).name || '';
+
+/** 记一笔之后把余额调到实际值：差额写成一条「对账」流水，不改历史。 */
+export function reconcileAccount(id, actual, date = todayISO()) {
+  const a = find('accounts', id);
+  if (!a) return null;
+  const diff = Math.round((Number(actual) - accountBalance(a)) * 100) / 100;
+  if (!diff) return null;
+  return put('ledger', makeRecord('ledger', {
+    date,
+    type: diff > 0 ? 'income' : 'expense',
+    amount: Math.abs(diff),
+    category: '对账',
+    note: `${a.name} 余额调整`,
+    account: id,
+  }));
+}
+
+export const recurringList = () => list('recurring').filter((r) => !r.archived);
+
+export function recurringNext(r, from) {
+  if (!r) return '';
+  const base = from || r.next || todayISO();
+  if (r.freq === 'yearly') return addMonthsClamped(base, 12);
+  return addMonthsClamped(base, 1);
+}
+
+/** 到期前 days 天内（或已过期）就该出现在今日页。 */
+export function recurringDue(r, iso = todayISO(), days = 3) {
+  if (!r || r.archived) return false;
+  if (!r.next) return false;
+  return r.next <= addDays(iso, days);
+}
+
+/** 一键记一笔：写进账目，再把下一次往后推一个周期。 */
+export function recordRecurring(r, { date = todayISO(), amount = null } = {}) {
+  if (!r) return null;
+  const amt = Math.max(0, Number(amount != null ? amount : r.amount) || 0);
+  if (!amt) return null;
+  const entry = put('ledger', makeRecord('ledger', {
+    date,
+    type: r.type === 'income' ? 'income' : 'expense',
+    amount: amt,
+    category: r.category || (r.type === 'income' ? '其他' : '其他'),
+    note: r.note ? `${r.name} · ${r.note}` : r.name,
+    pay: r.pay || '',
+    account: r.account || '',
+    recurring: r.id,
+  }));
+  const next = recurringNext(r, r.next || date);
+  put('recurring', { ...r, next, lastDone: date, lastAmount: amt });
+  return entry;
+}
+
+/** 订阅/房租这类：本月还剩几笔要付？给今日页与账目页共用。 */
+export function recurringDueList(iso = todayISO(), days = 3) {
+  return recurringList().filter((r) => recurringDue(r, iso, days))
+    .sort((a, b) => (a.next < b.next ? -1 : 1));
 }

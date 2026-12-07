@@ -573,6 +573,8 @@ function currentRoute() {
   const h = location.hash || '#/';
   const m = /^#\/board\/(.+)$/.exec(h);
   if (m) return { key: '#/boards', boardId: decodeURIComponent(m[1]) };
+  const y = /^#\/year\/(\d{4})$/.exec(h);
+  if (y) return { key: '#/year', boardId: null, year: Number(y[1]) };
   return { key: VIEWS[h] ? h : '#/', boardId: null };
 }
 
@@ -589,6 +591,7 @@ function paint({ scroll = false, animate = false } = {}) {
   const route = currentRoute();
   const h = route.key;
   ctx.boardId = route.boardId;
+  ctx.year = route.year || null;
   viewEl.classList.toggle('full', !!route.boardId);
   const v = VIEWS[h];
   let out;

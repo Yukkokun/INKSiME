@@ -2103,6 +2103,12 @@ function checkBoardSize() {
   }
 }
 
+/** 从别处（全局搜索）跳到某张贴纸：下一帧由 renderBoard 选中并居中。 */
+export function focusStickerOnBoard(stickerId) {
+  st.pendingSelect = stickerId || null;
+  st.focusId = stickerId || null;
+}
+
 export function renderBoard(ctx) {
   st.stampKill?.();     // 换页 / 重绘时把手里的章放下，别把影子留在屏幕上
   const id = ctx.boardId;
@@ -2114,6 +2120,14 @@ export function renderBoard(ctx) {
         <button class="btn sm" data-back>回到列表</button></div>`,
       bind(root) { root.querySelector('[data-back]').onclick = () => ctx.go('#/boards'); },
     };
+  }
+
+  // 已经在这块板子上：搜索跳过来的焦点要就地生效，不必再解密一次
+  if (!st.loading && st.loadedFor === id && st.pendingSelect) {
+    const t = st.stickers.find((s) => s.id === st.pendingSelect);
+    st.sel = t ? t.id : null;
+    st.focusId = t ? t.id : null;
+    st.pendingSelect = null;
   }
 
   // lazy load: only this board is decrypted, and only now

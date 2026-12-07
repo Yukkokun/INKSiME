@@ -3,9 +3,12 @@ import {
   S, list, find, put, remove, makeRecord, byRev, touch,
   journalFor, upsertJournal, toggleHabitToday, habitStreak, habitLongest, habitMonthCount, todayHabitRate,
   saveSettings, exportPayload, importPayload, exportAll, importAll, exportBundle, importBundle,
-  sync, changePassword, deleteRemote, boardList, completeTodo,
+  sync, changePassword, deleteRemote, boardList,
   visibleNotes, sealedNotes, isSealed, isRest, toggleRest, setAvatar,
   capsuleList, readyCapsules, whenMs, habitWeekCount,
+  todoProgress, toggleSubtask, habitMode, habitTarget, habitCountOn, habitDoneOn, habitDueOn, habitNextDue,
+  bumpHabitToday, activeAccounts, accountBalance, accountName, reconcileAccount,
+  recurringList, recurringDueList, recurringNext, recordRecurring, loadBoard,
 } from './store.js';
 import { icon } from './icons.js';
 import {
@@ -14,11 +17,12 @@ import {
   relTime, relDay, num, money, sum, groupBy, stripMd, initial, debounce, isDataImage,
 } from './utils.js';
 import { md } from './markdown.js';
-import { renderBoards, renderBoard } from './board.js';
-import { renderCalendar, renderStats, renderBooklet } from './insights.js';
+import { renderBoards, renderBoard, focusStickerOnBoard } from './board.js';
+import { renderCalendar, renderStats, renderBooklet, renderYear } from './insights.js';
 import { buildShareHtml, downloadShare } from './share.js';
-import { pickImage, pickAvatar } from './media.js';
-import { openSheet, closeSheet, toast, confirmDialog, uiSelect, mountSelects, setSelectOptions } from './ui.js';
+import { pickImage, pickAvatar, pickCover } from './media.js';
+import { lunarLabel, monthTerms } from './lunar.js';
+import { openSheet, closeSheet, toast, confirmDialog, uiSelect, mountSelects, setSelectOptions, finishTodo } from './ui.js';
 import * as SND from './audio.js';
 
 /* ============================== shared bits ============================== */
@@ -38,6 +42,14 @@ function emptyState(quote, action = '') {
 
 function priDot(p) {
   return `<span class="pri ${p === 2 ? 'p1' : p === 1 ? 'p2' : ''}"></span>`;
+}
+
+function fmtMins(mins) {
+  const n = Math.max(0, Math.round(Number(mins) || 0));
+  if (n < 60) return `${n}m`;
+  const h = Math.floor(n / 60);
+  const r = n % 60;
+  return r ? `${h}h${r}` : `${h}h`;
 }
 
 /* ---------- 记录的可选元信息：时间 / 地点 / 和谁 ----------
@@ -174,7 +186,7 @@ export function renderToday(ctx) {
   const taskList = [...dueToday, ...later].slice(0, 6);
 
   const jr = journalFor(todayISO());
-  const habits = list('habits');
+  const habits = list('habits').filter((h) => habitDueOn(h) || habitDoneOn(h));
   const rate = todayHabitRate();
   const recent = [...visibleNotes()].sort(byRev).slice(0, 3);
   const weekNew = ['notes', 'todos', 'journal', 'ledger', 'shelf']
@@ -183,6 +195,7 @@ export function renderToday(ctx) {
 
   const thisMonth = todayISO().slice(0, 7);
   const monthExp = sum(list('ledger').filter((e) => e.type === 'expense' && (e.date || '').startsWith(thisMonth)), (e) => e.amount);
+  const recDue = recurringDueList();
 
   const html = `
     ${head(`${fmtDateCN(todayISO())} · ${WEEK_FULL[d.getDay()]}`,
@@ -224,18 +237,36 @@ export function renderToday(ctx) {
     <div class="grid cols-2">
       ${resurfaceCard()}
       ${digestCard(todayISO())}
+      ${recDue.length ? `<section class="card">
+        <div class="card-head"><h3>定期账单</h3>
+          <span class="more" data-act="go-ledger">账目 ${icon('chevR', 13)}</span></div>
+        ${recDue.map((r) => {
+          const left = diffDays(todayISO(), r.next);
+          return `<div class="li">
+            <div class="li-main">
+              <span class="li-title">${esc(r.name)}</span>
+              <span class="li-sub">${left > 0 ? `还有 ${left} 天` : left === 0 ? '今天到期' : `已过期 ${-left} 天`} · ${money(r.amount)}</span>
+            </div>
+            <button class="btn ghost sm" data-rec="${r.id}">记一笔</button>
+          </div>`;
+        }).join('')}
+      </section>` : ''}
       <section class="card">
         <div class="card-head"><h3>待办</h3>
           <span class="more" data-act="go-todos">全部 ${icon('chevR', 13)}</span></div>
-        ${taskList.length ? `<div class="list">${taskList.map((t) => `
+        ${taskList.length ? `<div class="list">${taskList.map((t) => {
+          const prog = todoProgress(t);
+          return `
           <div class="li" data-todo="${t.id}">
             <span class="check" data-toggle="${t.id}">${icon('check', 10)}</span>
             ${t.priority ? priDot(t.priority) : ''}
             <div class="li-main">
-              <span class="li-title">${esc(t.title || '未命名')}</span>
+              <span class="li-title">${esc(t.title || '未命名')}${prog ? `<span class="subprog">${prog.done}/${prog.total}</span>` : ''}</span>
               ${t.due ? `<span class="li-sub">${esc(relDay(t.due))}${t.due < todayISO() ? ' · <span class="accent">已逾期</span>' : ''}</span>` : ''}
             </div>
-          </div>`).join('')}</div>`
+            ${t.est ? `<span class="est">${fmtMins(t.est)}</span>` : ''}
+          </div>`;
+        }).join('')}</div>`
           : emptyState('今天没有待办，很好。')}
       </section>
 
@@ -243,13 +274,21 @@ export function renderToday(ctx) {
         <div class="card-head"><h3>今日打卡</h3>
           <span class="more">${rate.total ? `${rate.done}/${rate.total}` : ''}</span></div>
         ${habits.length ? habits.slice(0, 6).map((h) => {
-          const on = (h.history || {})[todayISO()];
+          const on = habitDoneOn(h);
+          const mode = habitMode(h);
+          const extra = mode === 'count'
+            ? `${habitCountOn(h, todayISO())}/${habitTarget(h)}`
+            : mode === 'interval'
+              ? (habitDueOn(h) ? '今天到期' : `下次 ${habitNextDue(h).slice(5)}`)
+              : `连续 ${habitStreak(h)} 天`;
           return `<div class="li">
             <span class="check ${on ? 'on' : ''}" data-habit="${h.id}">${icon('check', 10)}</span>
             <div class="li-main"><span class="li-title">${esc(h.name)}</span>
-              <span class="li-sub">连续 ${habitStreak(h)} 天</span></div>
+              <span class="li-sub">${esc(extra)}</span></div>
           </div>`;
-        }).join('') : emptyState('还没有习惯，去添加一个。', `<span class="more" data-act="go-habits">添加 ${icon('chevR', 12)}</span>`)}
+        }).join('') : (list('habits').length
+          ? emptyState('今天没有到期的打卡。')
+          : emptyState('还没有习惯，去添加一个。', `<span class="more" data-act="go-habits">添加 ${icon('chevR', 12)}</span>`))}
       </section>
 
       <section class="card">
@@ -315,6 +354,14 @@ export function renderToday(ctx) {
       root.querySelectorAll('[data-act="go-todos"]').forEach((b) => b.onclick = () => ctx.go('#/todos'));
       root.querySelectorAll('[data-act="go-notes"]').forEach((b) => b.onclick = () => ctx.go('#/notes'));
       root.querySelectorAll('[data-act="go-habits"]').forEach((b) => b.onclick = () => ctx.go('#/habits'));
+      root.querySelectorAll('[data-act="go-ledger"]').forEach((b) => b.onclick = () => ctx.go('#/ledger'));
+      root.querySelectorAll('[data-rec]').forEach((b) => b.onclick = () => {
+        const r = find('recurring', b.dataset.rec);
+        const e = recordRecurring(r);
+        if (!e) return toast('这笔金额是 0，先去账目改一下', 'err');
+        toast(`已记一笔 · ${money(e.amount)}`);
+        ctx.rerender();
+      });
 
       const rb = root.querySelector('#restBtn');
       if (rb) rb.onclick = () => { toggleRest(); ctx.rerender(); };
@@ -326,9 +373,8 @@ export function renderToday(ctx) {
       const dgEdit = root.querySelector('#dgEdit');
       if (dgEdit) dgEdit.onclick = () => editDigest(todayISO(), ctx);
 
-      root.querySelectorAll('[data-toggle]').forEach((c) => c.onclick = () => {
-        completeTodo(c.dataset.toggle);
-        ctx.rerender();
+      root.querySelectorAll('[data-toggle]').forEach((c) => c.onclick = async () => {
+        await finishTodo(find('todos', c.dataset.toggle), { onDone: () => ctx.rerender() });
       });
       root.querySelectorAll('[data-habit]').forEach((c) => c.onclick = () => {
         toggleHabitToday(c.dataset.habit);
@@ -456,6 +502,7 @@ export function renderNotes(ctx, params) {
 
   const card = (n) => `
     <article class="note-card ${n.pinned ? 'pinned' : ''}" data-note="${n.id}" data-search="${esc(((n.title || '') + ' ' + (n.body || '') + ' ' + (n.tags || []).join(' ') + ' ' + (n.place || '')).toLowerCase())}">
+      <span class="nc-check" aria-hidden="true">${icon('check', 11)}</span>
       ${n.pinned ? `<span class="pin-mark">${icon('pin', 13)}</span>` : ''}
       <div class="nc-title">${esc(n.title || '无标题')}</div>
       <div class="nc-body">${esc(stripMd(n.body).slice(0, 150)) || '<span class="dim">（空）</span>'}</div>
@@ -470,7 +517,9 @@ export function renderNotes(ctx, params) {
     </article>`;
 
   const html = `
-    ${head('Notes · 思考与碎片', '笔记', `<button class="btn sm" data-act="new">${icon('plus', 15)} 新建</button>`)}
+    ${head('Notes · 思考与碎片', '笔记',
+      `<button class="btn ghost sm" id="noteSelBtn">${icon('check', 14)} 选择</button>
+       <button class="btn sm" data-act="new">${icon('plus', 15)} 新建</button>`)}
     <div class="searchbar">
       ${icon('search', 16, 'dim')}
       <input id="noteQ" placeholder="搜索标题、正文或标签" aria-label="搜索笔记">
@@ -479,14 +528,141 @@ export function renderNotes(ctx, params) {
       <button class="chip on" data-tag="">全部</button>
       ${tags.map((t) => `<button class="chip" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}
     </div>` : ''}
-    ${all.length ? `<div class="notes-grid" id="noteGrid">${all.map(card).join('')}</div>`
+    ${all.length ? `<div class="notes-grid" id="noteGrid">${all.map(card).join('')}</div>
+      <div class="note-selbar" id="noteSelBar" hidden>
+        <span class="nsb-n" id="nsbCount">0 篇</span>
+        <button class="btn ghost sm" id="nsbTag">加标签</button>
+        <button class="btn ghost sm" id="nsbMerge">合并</button>
+        <button class="btn danger sm" id="nsbDel">删除</button>
+        <button class="btn quiet icon" id="nsbCancel" title="退出选择">${icon('x', 15)}</button>
+      </div>`
       : emptyState('还没有笔记。第一句往往最难，也最值得。', `<button class="btn sm" data-act="new">写第一则</button>`)}`;
 
   return {
     html,
     bind(root) {
       root.querySelectorAll('[data-act="new"]').forEach((b) => b.onclick = () => openNoteTemplates(ctx));
-      root.querySelectorAll('[data-note]').forEach((c) => c.onclick = () => openNoteEditor(find('notes', c.dataset.note), ctx));
+      const grid = root.querySelector('#noteGrid');
+      const bar = root.querySelector('#noteSelBar');
+      const count = root.querySelector('#nsbCount');
+      const selBtn = root.querySelector('#noteSelBtn');
+      const picked = new Set();
+      let selecting = false;
+
+      const syncBar = () => {
+        if (!bar || !count) return;
+        count.textContent = `${picked.size} 篇`;
+        bar.hidden = !selecting;
+        root.querySelectorAll('.note-card').forEach((c) => c.classList.toggle('picked', picked.has(c.dataset.note)));
+        if (grid) grid.classList.toggle('selecting', selecting);
+        selBtn?.classList.toggle('on', selecting);
+      };
+
+      const toggle = (id) => {
+        if (picked.has(id)) picked.delete(id); else picked.add(id);
+        syncBar();
+      };
+
+      root.querySelectorAll('[data-note]').forEach((c) => c.onclick = () => {
+        if (selecting) return toggle(c.dataset.note);
+        openNoteEditor(find('notes', c.dataset.note), ctx);
+      });
+
+      if (selBtn) selBtn.onclick = () => {
+        selecting = !selecting;
+        if (!selecting) picked.clear();
+        syncBar();
+      };
+      if (root.querySelector('#nsbCancel')) root.querySelector('#nsbCancel').onclick = () => {
+        selecting = false; picked.clear(); syncBar();
+      };
+
+      // 批量加标签
+      if (root.querySelector('#nsbTag')) root.querySelector('#nsbTag').onclick = () => {
+        if (!picked.size) return toast('先选几篇', 'err');
+        openSheet({
+          title: '加一个标签',
+          sub: `${picked.size} 篇`,
+          narrow: true,
+          body: `<label class="field" style="margin:0"><span class="lab">标签</span>
+            <input class="input" id="btTag" placeholder="比如 读书 / 工作" data-autofocus></label>`,
+          footer: `<button class="btn ghost sm" data-close>取消</button>
+            <button class="btn sm" id="btGo" style="margin-left:auto">加到这些笔记</button>`,
+          onMount(sheet) {
+            sheet.querySelector('[data-close]').onclick = () => closeSheet();
+            const go = () => {
+              const t = sheet.querySelector('#btTag').value.trim().replace(/^#/, '');
+              if (!t) return;
+              picked.forEach((id) => {
+                const n = find('notes', id);
+                if (!n) return;
+                const tags2 = [...new Set([...(n.tags || []), t])];
+                put('notes', { ...n, tags: tags2 });
+              });
+              closeSheet(true);
+              toast(`已加到 ${picked.size} 篇`);
+              ctx.rerender();
+            };
+            sheet.querySelector('#btGo').onclick = go;
+            sheet.querySelector('#btTag').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+          },
+        });
+      };
+
+      // 合并：保留第一篇，正文按时间拼，指向旧标题的 [[ ]] 一起改写
+      if (root.querySelector('#nsbMerge')) root.querySelector('#nsbMerge').onclick = async () => {
+        const arr = all.filter((n) => picked.has(n.id)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        if (arr.length < 2) return toast('至少选两篇才能合并', 'err');
+        const ok = await confirmDialog({
+          title: `合并这 ${arr.length} 篇？`,
+          body: '保留最早那篇的标题，其余正文按时间接在后面；指向旧标题的双链会改成新标题，原始记录不另存。',
+          confirmText: '合并',
+        });
+        if (!ok) return;
+        const first = arr[0];
+        const keepTitle = (arr.find((n) => (n.title || '').trim())?.title || '').trim();
+        const parts = arr.map((n, i) => {
+          const t = (n.title || '').trim();
+          const body = n.body || '';
+          if (!i) return body;
+          return (t ? `## ${t}\n\n` : '') + body;
+        }).filter((x) => x.trim());
+        const tags2 = [...new Set(arr.flatMap((n) => n.tags || []))];
+        const merged = put('notes', {
+          ...first,
+          title: keepTitle,
+          body: parts.join('\n\n---\n\n'),
+          tags: tags2,
+          pinned: arr.some((n) => n.pinned),
+        });
+        const gone = arr.slice(1);
+        const oldTitles = gone.map((n) => (n.title || '').trim()).filter((t) => t && t !== keepTitle);
+        if (keepTitle && oldTitles.length) {
+          for (const n of list('notes')) {
+            let b = n.body || '';
+            oldTitles.forEach((t) => { b = b.split(`[[${t}]]`).join(`[[${keepTitle}]]`); });
+            if (b !== n.body) put('notes', { ...n, body: b });
+          }
+        }
+        gone.forEach((n) => remove('notes', n.id));
+        selecting = false; picked.clear();
+        toast(`已合并 ${arr.length} 篇`);
+        openNoteEditor(find('notes', merged.id), ctx);
+      };
+
+      if (root.querySelector('#nsbDel')) root.querySelector('#nsbDel').onclick = async () => {
+        if (!picked.size) return toast('先选几篇', 'err');
+        const ok = await confirmDialog({
+          title: `删除这 ${picked.size} 篇？`,
+          body: '删除后可以从备份里找回来，但这里不保留副本。',
+          confirmText: '删除', danger: true,
+        });
+        if (!ok) return;
+        picked.forEach((id) => remove('notes', id));
+        selecting = false; picked.clear();
+        toast('已删除');
+        ctx.rerender();
+      };
 
       const q = root.querySelector('#noteQ');
       let activeTag = '';
@@ -504,6 +680,7 @@ export function renderNotes(ctx, params) {
         root.querySelectorAll('[data-tag]').forEach((x) => x.classList.toggle('on', x === b));
         apply();
       });
+      syncBar();
     },
   };
 }
@@ -1062,13 +1239,18 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
   const body = `
     <input class="note-title-input" id="nTitle" placeholder="标题" value="${esc(current.title || '')}" data-autofocus>
     ${metaGrid(current, { seal: true })}
-    <div class="tag-input" id="nTagRow" style="margin-top:0;padding-top:12px;border-top:0;border-bottom:1px solid var(--line-2);padding-bottom:12px">
-      <span class="hint">标签</span>
-    </div>
-    <div class="note-back" id="nBack" hidden></div>
-    <div style="padding-top:14px">
-      <textarea class="note-body-input" id="nBody" placeholder="开始写。支持 **粗体**、- 列表、> 引用，以及 [[另一篇笔记]] 互链">${esc(current.body || '')}</textarea>
-      <div class="md" id="nPreview" hidden style="min-height:44vh"></div>
+    <div class="note-split">
+      <div class="note-main">
+        <div class="tag-input" id="nTagRow" style="margin-top:0;padding-top:12px;border-top:0;border-bottom:1px solid var(--line-2);padding-bottom:12px">
+          <span class="hint">标签</span>
+        </div>
+        <div class="note-back" id="nBack" hidden></div>
+        <div style="padding-top:14px">
+          <textarea class="note-body-input" id="nBody" placeholder="开始写。支持 **粗体**、- 列表、> 引用，以及 [[另一篇笔记]] 互链">${esc(current.body || '')}</textarea>
+          <div class="md" id="nPreview" hidden style="min-height:44vh"></div>
+        </div>
+      </div>
+      <aside class="note-rel" id="nRel" aria-label="关系"></aside>
     </div>`;
 
   const footer = `
@@ -1089,6 +1271,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
     sub: note ? esc(relTime(note.updatedAt)) : '',
     body,
     footer,
+    wide: true,
     silent: !!opts.from,
     onMount(sheet) {
       const tEl = sheet.querySelector('#nTitle');
@@ -1128,6 +1311,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       };
       renderTags();
 
+      let refreshRel = () => {};
       const save = () => {
         const title = tEl.value.trim();
         const text = bEl.value;
@@ -1151,7 +1335,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         words.textContent = n ? `${n} 字 · 约 ${Math.max(1, Math.round(n / 300))} 分钟` : '';
       };
       countWords();
-      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); };
+      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); refreshRel(); };
 
       tEl.addEventListener('input', onChange);
       bEl.addEventListener('input', onChange);
@@ -1210,6 +1394,71 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       };
       refreshBack = renderBack;
       renderBack();
+
+      /* 关系侧栏：链出 / 被引 / 未链接提及 / 同标签。
+         以前只有"被 [[标题]] 提到"这一种，而且藏在正文上方一行小 chips 里。 */
+      const relEl = sheet.querySelector('#nRel');
+      const renderRel = () => {
+        const title = (current.title || '').trim();
+        const bodyText = current.body || '';
+        const linkTitles = [...new Set([...bodyText.matchAll(/\[\[([^[\]\n]+)\]\]/g)].map((m) => m[1].trim()).filter(Boolean))];
+        const others = visibleNotes().filter((n) => n.id !== current.id);
+        const byTitle = new Map(others.map((n) => [(n.title || '').trim(), n]));
+        const outs = linkTitles.map((t) => ({ title: t, note: byTitle.get(t) || null }));
+        const backs = title ? others.filter((n) => (n.body || '').includes(`[[${title}]]`)) : [];
+        const mentions = title.length >= 2
+          ? others.filter((n) => {
+            const b = n.body || '';
+            return b.includes(title) && !b.includes(`[[${title}]]`);
+          })
+          : [];
+        const mine = new Set(current.tags || []);
+        const same = mine.size
+          ? others.map((n) => ({ n, shared: (n.tags || []).filter((t) => mine.has(t)) }))
+            .filter((x) => x.shared.length)
+            .sort((a, b) => b.shared.length - a.shared.length)
+            .slice(0, 6)
+          : [];
+
+        const item = (n, meta = '') => {
+          if (!n) return '';
+          const excerpt = stripMd(n.body || '').replace(/\s+/g, ' ').slice(0, 38);
+          return `<button class="rel-item" data-relnote="${n.id}">
+            <b>${esc(n.title || '无标题')}</b>
+            <small>${esc(meta || excerpt || '（空）')}</small>
+          </button>`;
+        };
+        const outItems = outs.map(({ title: t, note }) => {
+          if (note) return item(note, '已连接');
+          return `<button class="rel-item missing" data-relmake="${esc(t)}">
+            <b>${esc(t)}</b><small>还没有这篇 · 点一下创建</small></button>`;
+        }).join('');
+        const group = (label, items, hint = '') => items
+          ? `<div class="rel-group"><h4>${label}<span>${items.split('</button>').length - 1}</span></h4>${items}</div>`
+          : (hint ? `<div class="rel-group"><h4>${label}<span>0</span></h4><p class="rel-none">${hint}</p></div>` : '');
+
+        const html = `
+          <div class="rel-head">${icon('notes', 13)}<span>关系</span></div>
+          ${group('链出', outItems, linkTitles.length ? '' : '正文里写 [[标题]] 就会连过去')}
+          ${group('被引', backs.slice(0, 6).map((n) => item(n, '提到这篇')).join(''), '')}
+          ${group('未链接提及', mentions.slice(0, 5).map((n) => item(n, '正文出现标题，但没加双链')).join(''), '')}
+          ${group('同标签', same.map((x) => item(x.n, x.shared.map((t) => '#' + t).join(' '))).join(''), mine.size ? '' : '先给这篇加个标签')}
+          ${!outs.length && !backs.length && !mentions.length && !same.length
+            ? '<p class="rel-empty">还没有关联。<br>在正文里写 [[另一篇的标题]]，或者给它加个标签。</p>' : ''}`;
+        relEl.innerHTML = html;
+        relEl.querySelectorAll('[data-relnote]').forEach((b) => b.onclick = () => {
+          const target = find('notes', b.dataset.relnote);
+          if (!target) return;
+          closeSheet(true);
+          openNoteEditor(target, ctx);
+        });
+        relEl.querySelectorAll('[data-relmake]').forEach((b) => b.onclick = () => {
+          closeSheet(true);
+          openNoteByTitle(b.dataset.relmake, ctx);
+        });
+      };
+      refreshRel = debounce(renderRel, 240);
+      renderRel();
 
       pEl.addEventListener('click', (e) => {
         const a = e.target.closest('[data-wiki]');
@@ -1365,17 +1614,29 @@ export function renderTodos(ctx) {
   const someday = open.filter((t) => !t.due).sort((a, b) => (b.priority || 0) - (a.priority || 0));
   const done = all.filter((t) => t.status === 'done').sort((a, b) => (b.doneAt || b.updatedAt || 0) - (a.doneAt || a.updatedAt || 0));
 
-  const row = (t) => `
-    <div class="li ${t.status === 'done' ? 'done' : ''}" data-row="${t.id}">
-      <span class="check ${t.status === 'done' ? 'on' : ''}" data-toggle="${t.id}">${icon('check', 10)}</span>
-      ${t.priority ? priDot(t.priority) : ''}
-      ${t.repeat ? `<span class="rep" title="${t.repeat === 'daily' ? '每天' : t.repeat === 'weekly' ? '每周' : '每月'}重复">↻</span>` : ''}
-      <div class="li-main">
-        <span class="li-title">${esc(t.title || '未命名')}</span>
-        ${(t.due || t.at || t.note || t.place || t.people) ? `<span class="li-sub">${t.due ? `<span class="${t.due < today && t.status !== 'done' ? 'accent' : ''}">${esc(relDay(t.due))}</span>` : ''}${t.at ? `${t.due ? ' · ' : ''}${esc(fmtWhen(t.at))}` : ''}${t.place ? ` · ${esc(t.place)}` : ''}${t.people ? ` · 与 ${esc(t.people)}` : ''}${t.note ? ` · ${esc(t.note.slice(0, 32))}` : ''}</span>` : ''}
+  const row = (t) => {
+    const prog = todoProgress(t);
+    return `
+    <div class="todo-item ${t.status === 'done' ? 'done' : ''}">
+      <div class="li" data-row="${t.id}">
+        <span class="check ${t.status === 'done' ? 'on' : ''}" data-toggle="${t.id}">${icon('check', 10)}</span>
+        ${t.priority ? priDot(t.priority) : ''}
+        ${t.repeat ? `<span class="rep" title="${t.repeat === 'daily' ? '每天' : t.repeat === 'weekly' ? '每周' : '每月'}重复">↻</span>` : ''}
+        <div class="li-main">
+          <span class="li-title">${esc(t.title || '未命名')}${prog ? `<span class="subprog" title="${prog.done}/${prog.total} 个子任务">${prog.done}/${prog.total}</span>` : ''}</span>
+          ${(t.due || t.at || t.note || t.place || t.people || t.est) ? `<span class="li-sub">${t.due ? `<span class="${t.due < today && t.status !== 'done' ? 'accent' : ''}">${esc(relDay(t.due))}</span>` : ''}${t.at ? `${t.due ? ' · ' : ''}${esc(fmtWhen(t.at))}` : ''}${t.place ? ` · ${esc(t.place)}` : ''}${t.people ? ` · 与 ${esc(t.people)}` : ''}${t.note ? ` · ${esc(t.note.slice(0, 32))}` : ''}</span>` : ''}
+        </div>
+        ${t.est ? `<span class="est" title="预计 ${t.est} 分钟">${fmtMins(t.est)}</span>` : ''}
+        ${t.actual ? `<span class="actual" title="实际 ${t.actual} 分钟">${fmtMins(t.actual)}</span>` : ''}
+        <button class="btn quiet icon" data-edit="${t.id}" title="编辑">${icon('edit', 15)}</button>
       </div>
-      <button class="btn quiet icon" data-edit="${t.id}" title="编辑">${icon('edit', 15)}</button>
+      ${prog ? `<div class="subs">${t.subtasks.map((s) => `
+        <div class="sub-row ${s.done ? 'done' : ''}" data-sub="${s.id}">
+          <span class="check sm ${s.done ? 'on' : ''}" data-parent="${t.id}" data-subtoggle="${s.id}">${icon('check', 8)}</span>
+          <span class="sub-text">${esc(s.text)}</span>
+        </div>`).join('')}</div>` : ''}
     </div>`;
+  };
 
   const section = (title, items, hint) => items.length ? `
     <section class="card" style="margin-bottom:16px">
@@ -1449,8 +1710,25 @@ export function renderTodos(ctx) {
       const more = root.querySelector('#doneMore');
       if (more) more.onclick = () => { doneExpanded = !doneExpanded; ctx.rerender(); };
 
-      root.querySelectorAll('[data-toggle]').forEach((c) => c.onclick = () => {
-        completeTodo(c.dataset.toggle);
+      root.querySelectorAll('[data-toggle]').forEach((c) => c.onclick = async (e) => {
+        e.stopPropagation();
+        await finishTodo(find('todos', c.dataset.toggle), { onDone: () => ctx.rerender() });
+      });
+      root.querySelectorAll('[data-subtoggle]').forEach((c) => c.onclick = async (e) => {
+        e.stopPropagation();
+        const updated = toggleSubtask(c.dataset.parent, c.dataset.subtoggle);
+        if (!updated) return;
+        const prog = todoProgress(updated);
+        if (!prog) return ctx.rerender();
+        if (prog.done < prog.total && updated.status === 'done') {
+          put('todos', { ...updated, status: 'todo', doneAt: null });
+          ctx.rerender();
+          return;
+        }
+        if (prog.done === prog.total && updated.status !== 'done') {
+          await finishTodo(updated, { onDone: () => ctx.rerender() });
+          return;
+        }
         ctx.rerender();
       });
       root.querySelectorAll('[data-edit]').forEach((b) => {
@@ -1463,9 +1741,10 @@ export function renderTodos(ctx) {
 
 function openTodoEditor(todo, ctx) {
   const cur = todo || makeRecord('todos', { title: '', status: 'todo', priority: 0, due: '', note: '' });
+  let subs = (cur.subtasks || []).map((s) => ({ ...s }));
+  const subId = () => 'sub' + Math.random().toString(36).slice(2, 9);
   openSheet({
     title: todo ? '编辑待办' : '新待办',
-    narrow: true,
     body: `
       <label class="field"><span class="lab">内容</span>
         <input class="input" id="dTitle" value="${esc(cur.title || '')}" data-autofocus placeholder="要做的事"></label>
@@ -1481,6 +1760,14 @@ function openTodoEditor(todo, ctx) {
           ${uiSelect({ id: 'dPri', value: String(cur.priority || 0), options: [
             { value: '0', label: '普通' }, { value: '1', label: '重要' }, { value: '2', label: '紧急' },
           ] })}</div>
+        <label class="field"><span class="lab">预计用时（分钟）</span>
+          <input class="input" id="dEst" type="number" min="0" step="5" value="${cur.est || ''}" placeholder="比如 30"></label>
+        ${todo && (todo.status === 'done' || todo.actual) ? `<label class="field"><span class="lab">实际用时（分钟）</span>
+          <input class="input" id="dActual" type="number" min="0" step="5" value="${cur.actual || ''}" placeholder="完成时记的"></label>` : ''}
+      </div>
+      <div class="field"><span class="lab">子任务 <span class="dim" id="dSubCount"></span></span>
+        <div class="sub-edit" id="dSubs"></div>
+        <input class="input" id="dSubNew" placeholder="加一条子任务，回车（比如：查资料）">
       </div>
       ${metaGrid(cur)}
       <label class="field"><span class="lab">备注</span>
@@ -1490,9 +1777,50 @@ function openTodoEditor(todo, ctx) {
     onMount(sheet) {
       const readMeta = bindMeta(sheet, cur);
       mountSelects(sheet);
+      const listEl = sheet.querySelector('#dSubs');
+      const countEl = sheet.querySelector('#dSubCount');
+
+      const renderSubs = () => {
+        countEl.textContent = subs.length ? `${subs.filter((s) => s.done).length}/${subs.length}` : '';
+        listEl.innerHTML = subs.length ? subs.map((s) => `
+          <div class="sub-edit-row" data-sid="${s.id}">
+            <span class="check sm ${s.done ? 'on' : ''}" data-sdone>${icon('check', 8)}</span>
+            <input class="sub-edit-text" value="${esc(s.text)}" aria-label="子任务">
+            <button class="btn quiet icon" data-sdel title="删掉">${icon('x', 12)}</button>
+          </div>`).join('') : '<p class="hint" style="margin:4px 0 8px">还没有子任务。拆小一点，完成率会高很多。</p>';
+        listEl.querySelectorAll('[data-sid]').forEach((r) => {
+          const s = subs.find((x) => x.id === r.dataset.sid);
+          if (!s) return;
+          r.querySelector('[data-sdone]').onclick = () => {
+            s.done = !s.done;
+            renderSubs();
+          };
+          r.querySelector('.sub-edit-text').oninput = (e) => { s.text = e.target.value; };
+          r.querySelector('[data-sdel]').onclick = () => {
+            subs = subs.filter((x) => x.id !== s.id);
+            renderSubs();
+          };
+        });
+      };
+      renderSubs();
+
+      const newEl = sheet.querySelector('#dSubNew');
+      const addSub = () => {
+        const v = newEl.value.trim();
+        if (!v) return;
+        subs.push({ id: subId(), text: v, done: false });
+        newEl.value = '';
+        renderSubs();
+        newEl.focus();
+      };
+      newEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addSub(); } });
+
       sheet.querySelector('#dSave').onclick = () => {
         const title = sheet.querySelector('#dTitle').value.trim();
         if (!title) return toast('内容不能为空', 'err');
+        const est = Math.max(0, Math.round(Number(sheet.querySelector('#dEst').value) || 0));
+        const actualEl = sheet.querySelector('#dActual');
+        const actual = actualEl ? Math.max(0, Math.round(Number(actualEl.value) || 0)) : (cur.actual || 0);
         put('todos', {
           ...cur,
           title,
@@ -1500,6 +1828,9 @@ function openTodoEditor(todo, ctx) {
           priority: Number(sheet.querySelector('#dPri').value) || 0,
           repeat: sheet.querySelector('#dRepeat').value || '',
           note: sheet.querySelector('#dNote').value,
+          est,
+          actual,
+          subtasks: subs.filter((s) => s.text.trim()).map((s) => ({ ...s, text: s.text.trim() })),
           ...readMeta(),
         });
         closeSheet(true); ctx.rerender();
@@ -1536,6 +1867,16 @@ export function renderJournal(ctx) {
   const byDate = new Map(list('journal').map((j) => [j.date, j]));
   const d = parseISO(jDate);
   const daysWithEntries = list('journal').filter((j) => (j.body || '').trim()).length;
+  const lunar = lunarLabel(jDate);
+  const terms = monthTerms(jCursor.y, jCursor.m + 1);
+  const past = [];
+  for (let k = 1; k <= 4; k++) {
+    const y = Number(jDate.slice(0, 4)) - k;
+    let iso = `${y}${jDate.slice(4)}`;
+    if (iso.slice(5) === '02-29' && new Date(y, 1, 29).getMonth() !== 1) iso = `${y}-02-28`;
+    const e = journalFor(iso);
+    if (e && (e.body || '').trim()) past.push({ iso, y, e });
+  }
 
   const html = `
     ${head('Journal · 一天一页', '日记',
@@ -1550,12 +1891,14 @@ export function renderJournal(ctx) {
           <span class="m">${jCursor.y} 年 ${jCursor.m + 1} 月</span>
           <button class="btn quiet icon" id="nextM" style="margin-left:auto" aria-label="下个月">${icon('chevR', 15)}</button>
         </div>
+        ${terms.length ? `<div class="cal-terms">${terms.map((t) => `${t.name} ${jCursor.m + 1}/${t.day}`).join('　·　')}</div>` : ''}
         <div class="cal" id="cal">
           ${WEEK_CN.map((w) => `<div class="dow">${w}</div>`).join('')}
           ${cells.map((iso) => {
             const e = iso && byDate.get(iso);
             const has = e && (e.body || '').trim();
-            return `<div class="cal-cell ${!iso ? 'out' : ''} ${iso === jDate ? 'sel' : ''} ${iso === todayISO() ? 'today' : ''}" ${iso ? `data-iso="${iso}"` : ''}>
+            const lp = iso ? lunarLabel(iso) : null;
+            return `<div class="cal-cell ${!iso ? 'out' : ''} ${iso === jDate ? 'sel' : ''} ${iso === todayISO() ? 'today' : ''}" ${iso ? `data-iso="${iso}" title="${esc(lp.text)}"` : ''}>
               ${iso ? Number(iso.slice(-2)) : ''}
               ${has ? `<span class="dot ${e.mood ? 'm' + e.mood : ''}"></span>` : ''}
             </div>`;
@@ -1571,6 +1914,7 @@ export function renderJournal(ctx) {
         <div class="j-meta">
           <span class="j-date">${fmtDateCN(jDate)}</span>
           <span class="hint">${WEEK_FULL[d.getDay()]}</span>
+          ${lunar ? `<span class="j-lunar" title="${esc(lunar.text)}">${esc(lunar.text)}</span>` : ''}
           ${(() => {
             const diff = diffDays(todayISO(), jDate);
             const word = diff === 0 ? '今天' : diff === -1 ? '昨天' : diff === 1 ? '明天' : '';
@@ -1595,6 +1939,15 @@ export function renderJournal(ctx) {
           <button class="mini" id="jpEdit">改</button>
         </div>
         <textarea class="j-input" id="jBody" placeholder="从这里往下写…">${esc(entry?.body || '')}</textarea>
+        ${past.length ? `<div class="j-past">
+          <div class="jp-head">往年今日 <span>${past.length}</span></div>
+          ${past.map(({ iso, y, e }) => `<div class="jp-row">
+            <b>${y}</b>
+            <span class="jp-text">${esc(stripMd(e.body).replace(/\s+/g, ' ').slice(0, 76))}${stripMd(e.body).length > 76 ? '…' : ''}</span>
+            <button class="mini" data-past="${iso}">读</button>
+            <button class="mini" data-quote="${iso}">引用</button>
+          </div>`).join('')}
+        </div>` : ''}
         <div style="display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line-2)">
           <span class="hint" id="jCount">${(entry?.body || '').length} 字</span>
           <span class="hint" style="opacity:.7">← → 换一天</span>
@@ -1610,6 +1963,22 @@ export function renderJournal(ctx) {
         jDate = c.dataset.iso;
         const dd = parseISO(jDate);
         jCursor = { y: dd.getFullYear(), m: dd.getMonth() };
+        ctx.rerender();
+      });
+      root.querySelectorAll('[data-past]').forEach((b) => b.onclick = () => {
+        jDate = b.dataset.past;
+        const dd = parseISO(jDate);
+        jCursor = { y: dd.getFullYear(), m: dd.getMonth() };
+        ctx.rerender();
+      });
+      root.querySelectorAll('[data-quote]').forEach((b) => b.onclick = () => {
+        const src = journalFor(b.dataset.quote);
+        if (!src || !(src.body || '').trim()) return;
+        const snip = stripMd(src.body).replace(/\s+/g, ' ').trim().slice(0, 90);
+        const cur = journalFor(jDate);
+        const body = `${(cur?.body || '').replace(/\s+$/, '')}${cur?.body ? '\n\n' : ''}> ${b.dataset.quote.slice(0, 4)} 年的今天：${snip}`;
+        upsertJournal(jDate, { body });
+        toast('已引用到这一天');
         ctx.rerender();
       });
       root.querySelector('#prevM').onclick = () => {
@@ -1741,8 +2110,20 @@ export function renderHabits(ctx) {
   const pct = rate.total ? rate.done / rate.total : 0;
   const circ = 2 * Math.PI * 18;
   const yesterday = addDays(todayISO(), -1);
-  const doneYesterday = habits.filter((h) => (h.history || {})[yesterday]).length;
-  const monthDays = Object.keys(habits.reduce((o, h) => Object.assign(o, h.history || {}), {})).filter((d) => d.startsWith(todayISO().slice(0, 7))).length;
+  const dueYesterday = habits.filter((h) => habitDueOn(h, yesterday)).length;
+  const doneYesterday = habits.filter((h) => habitDoneOn(h, yesterday)).length;
+  const monthDays = habits.reduce((n, h) => n + habitMonthCount(h, todayISO().slice(0, 7)), 0);
+  const streakLabel = (h) => (habitMode(h) === 'interval' ? `连续 ${habitStreak(h)} 次` : `连续 ${habitStreak(h)} 天`);
+  const dotClass = (h, iso) => {
+    if (habitMode(h) === 'count') {
+      const n = habitCountOn(h, iso);
+      if (!n) return '';
+      const t = habitTarget(h);
+      if (n >= t) return 'on';
+      return 'part p' + Math.min(3, Math.max(1, Math.ceil((n / t) * 3)));
+    }
+    return (h.history || {})[iso] ? 'on' : '';
+  };
 
   const html = `
     ${head('Habits · 每日打卡', '习惯打卡',
@@ -1763,7 +2144,7 @@ export function renderHabits(ctx) {
           <div style="font-size:13.5px">今日打卡 <b>${rate.done}</b> / ${rate.total || 0}</div>
           <div class="hint">${rate.total
             ? (rate.done === rate.total ? '今天全勤，漂亮。' : '坚持的本质是不要连续断两次。')
-            : '先加一件最想坚持的小事。'}</div>
+            : (habits.length ? '今天没有到期的打卡，休息也是习惯的一部分。' : '先加一件最想坚持的小事。')}</div>
           ${(() => {
             const g = habits.filter((h) => h.goal > 0);
             if (!g.length) return '';
@@ -1772,22 +2153,37 @@ export function renderHabits(ctx) {
           })()}
         </div>
         <div class="hint mono" style="text-align:right;flex:0 0 auto">
-          昨日 ${doneYesterday}/${rate.total || 0}<br>本月 ${monthDays} 次
+          昨日 ${doneYesterday}/${dueYesterday || 0}<br>本月 ${monthDays} 次
         </div>
       </div>
 
       ${habits.length ? habits.map((h) => {
         const hist = h.history || {};
-        return `<div class="habit-row">
+        const mode = habitMode(h);
+        const isCount = mode === 'count';
+        const isInterval = mode === 'interval';
+        const n = habitCountOn(h, todayISO());
+        const t = habitTarget(h);
+        const due = habitDueOn(h);
+        const next = habitNextDue(h);
+        return `<div class="habit-row mode-${mode}">
           <div class="habit-name" data-open="${h.id}" title="查看打卡日历">
             <b>${esc(h.name)}${h.goal ? `<span class="hint mono" style="margin-left:6px;font-size:10px">${habitWeekCount(h)}/${h.goal}</span>` : ''}</b>
-            <small>连续 ${habitStreak(h)} 天 · 累计 ${Object.keys(hist).length} 天${(() => {
-              const t = hist[todayISO()];
-              return t && t.at ? ` · 今天 ${fmtClock(new Date(t.at).toTimeString().slice(0, 8))} 打卡` : '';
+            <small>${streakLabel(h)} · 累计 ${Object.keys(hist).length} 天${isCount ? ` · 目标 ${t}/天` : isInterval ? ` · 每 ${Math.max(1, Number(h.every) || 3)} 天` : ''}${(() => {
+              const v = hist[todayISO()];
+              return v && v.at ? ` · 今天 ${fmtClock(new Date(v.at).toTimeString().slice(0, 8))} 打卡` : '';
             })()}${h.note ? ` · ${esc(h.note.slice(0, 18))}` : ''}</small>
           </div>
-          <div class="habit-dots">
-            ${days.map((iso) => `<button class="hd ${hist[iso] ? 'on' : ''} ${iso === todayISO() ? 'today' : ''}" data-h="${h.id}" data-d="${iso}" title="${esc(iso)}"></button>`).join('')}
+          <div class="habit-side">
+            ${isCount ? `<div class="habit-num">
+              <button data-bump="-1" data-h="${h.id}" title="少一次">−</button>
+              <span><b>${n}</b>/${t}</span>
+              <button data-bump="1" data-h="${h.id}" title="多一次">+</button>
+            </div>` : ''}
+            ${isInterval ? `<span class="habit-due ${due ? 'now' : ''}">${due ? '今天该做' : `下次 ${next.slice(5).replace('-', '.')}`}</span>` : ''}
+            <div class="habit-dots">
+              ${days.map((iso) => `<button class="hd ${dotClass(h, iso)} ${iso === todayISO() ? 'today' : ''}" data-h="${h.id}" data-d="${iso}" title="${esc(iso)}"></button>`).join('')}
+            </div>
           </div>
           <button class="btn quiet icon" data-edit="${h.id}" title="设置">${icon('settings', 14)}</button>
         </div>`;
@@ -1804,6 +2200,11 @@ export function renderHabits(ctx) {
     bind(root) {
       root.querySelectorAll('.hd').forEach((b) => b.onclick = () => {
         toggleHabitToday(b.dataset.h, b.dataset.d);
+        ctx.rerender();
+      });
+      root.querySelectorAll('[data-bump]').forEach((b) => b.onclick = (e) => {
+        e.stopPropagation();
+        bumpHabitToday(b.dataset.h, Number(b.dataset.bump));
         ctx.rerender();
       });
       root.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => {
@@ -1846,14 +2247,16 @@ function openHabitDetail(habit, ctx) {
     const hist = cur.history || {};
     const ym = `${cursor.y}-${String(cursor.m + 1).padStart(2, '0')}`;
     const total = new Date(cursor.y, cursor.m + 1, 0).getDate();
-    const inMonth = Object.keys(hist).filter((d) => d.startsWith(ym)).length;
+    const inMonth = habitMonthCount(cur, ym);
+    const mode = habitMode(cur);
+    const unit = mode === 'interval' ? '次' : '天';
     const cells = monthMatrix(cursor.y, cursor.m);
     return `
       <div class="hd-stats">
-        <div><b>${habitStreak(cur)}</b><span>当前连续</span></div>
-        <div><b>${habitLongest(cur)}</b><span>最长连续</span></div>
-        <div><b>${inMonth}</b><span>本月打卡</span></div>
-        <div><b>${Object.keys(hist).length}</b><span>累计天数</span></div>
+        <div><b>${habitStreak(cur)}</b><span>当前连续${unit}</span></div>
+        <div><b>${habitLongest(cur)}</b><span>最长连续${unit}</span></div>
+        <div><b>${inMonth}</b><span>本月达标</span></div>
+        <div><b>${Object.keys(hist).length}</b><span>累计记录</span></div>
       </div>
 
       <div class="cal-head" style="margin:20px 0 12px">
@@ -1867,13 +2270,15 @@ function openHabitDetail(habit, ctx) {
         ${WEEK_CN.map((w) => `<div class="dow">${w}</div>`).join('')}
         ${cells.map((iso) => {
           if (!iso) return `<div class="cal-cell out"></div>`;
-          const done = !!hist[iso];
+          const n = habitCountOn(cur, iso);
+          const done = habitDoneOn(cur, iso);
           const future = iso > today;
-          return `<button class="cal-cell hdcell ${done ? 'done' : ''} ${future ? 'future' : ''} ${iso === today ? 'today' : ''}"
-            data-day="${iso}" ${future ? 'disabled' : ''}>${Number(iso.slice(-2))}</button>`;
+          const lvl = mode === 'count' && n ? Math.min(4, Math.max(1, Math.ceil((n / habitTarget(cur)) * 4))) : 0;
+          return `<button class="cal-cell hdcell ${done ? 'done' : ''} ${n && !done ? 'part l' + lvl : ''} ${future ? 'future' : ''} ${iso === today ? 'today' : ''}"
+            data-day="${iso}" ${future ? 'disabled' : ''}>${Number(iso.slice(-2))}${mode === 'count' && n ? `<i class="hcn">${n}</i>` : ''}</button>`;
         }).join('')}
       </div>
-      <p class="hint" style="margin-top:16px">点任意一天可以补记或取消，改完立即保存。</p>`;
+      <p class="hint" style="margin-top:16px">点任意一天可以补记或取消，改完立即保存。${mode === 'count' ? '计数型点一下记满，行里的 + / − 可以逐次加。' : ''}</p>`;
   };
 
   openSheet({
@@ -1918,7 +2323,17 @@ function openHabitSettings(h, ctx) {
     body: `
       <label class="field"><span class="lab">名称</span>
         <input class="input" id="heName" value="${esc(h.name)}" data-autofocus></label>
+      <div class="field"><span class="lab">类型</span>
+        ${uiSelect({ id: 'heMode', value: habitMode(h), options: [
+          { value: 'daily', label: '每天一次' },
+          { value: 'count', label: '一天要计数（比如喝水 8 杯）' },
+          { value: 'interval', label: '每隔几天一次（比如理发）' },
+        ] })}</div>
       <div class="grid cols-2" style="gap:0 16px">
+        <div class="field" id="heTargetWrap"><span class="lab">每天目标次数</span>
+          <input class="input" id="heTarget" type="number" min="1" max="99" step="1" value="${habitTarget(h)}"></div>
+        <div class="field" id="heEveryWrap"><span class="lab">每隔几天</span>
+          <input class="input" id="heEvery" type="number" min="1" max="365" step="1" value="${Math.max(1, Number(h.every) || 3)}"></div>
         <div class="field"><span class="lab">每周目标</span>
           ${uiSelect({ id: 'heGoal', value: String(h.goal || 0), options: [
             { value: '0', label: '不设目标' }, { value: '1', label: '每周 1 次' },
@@ -1931,16 +2346,28 @@ function openHabitSettings(h, ctx) {
       </div>
       <label class="field"><span class="lab">为什么想坚持</span>
         <input class="input" id="heNote" value="${esc(h.note || '')}" placeholder="一句话，断更的时候用得上"></label>
-      <p class="hint" style="margin:2px 0 0">连续 ${habitStreak(h)} 天 · 最长 ${habitLongest(h)} 天 · 累计 ${Object.keys(h.history || {}).length} 天</p>`,
+      <p class="hint" style="margin:2px 0 0">连续 ${habitStreak(h)} ${habitMode(h) === 'interval' ? '次' : '天'} · 最长 ${habitLongest(h)} ${habitMode(h) === 'interval' ? '次' : '天'} · 累计 ${Object.keys(h.history || {}).length} 天</p>`,
     footer: `<button class="btn danger sm" id="heDel">删除</button>
              <button class="btn sm" id="heSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
+      const modeEl = sheet.querySelector('#heMode');
+      const targetWrap = sheet.querySelector('#heTargetWrap');
+      const everyWrap = sheet.querySelector('#heEveryWrap');
+      const syncMode = () => {
+        targetWrap.hidden = modeEl.value !== 'count';
+        everyWrap.hidden = modeEl.value !== 'interval';
+      };
+      modeEl.addEventListener('change', syncMode);
+      syncMode();
       sheet.querySelector('#heSave').onclick = () => {
         const n = sheet.querySelector('#heName').value.trim();
         if (!n) return toast('名字不能为空', 'err');
         put('habits', {
           ...h, name: n,
+          mode: modeEl.value,
+          target: Math.max(1, Math.round(Number(sheet.querySelector('#heTarget').value) || 1)),
+          every: Math.max(1, Math.round(Number(sheet.querySelector('#heEvery').value) || 3)),
           goal: Number(sheet.querySelector('#heGoal').value) || 0,
           note: sheet.querySelector('#heNote').value.trim(),
         });
@@ -1972,6 +2399,14 @@ export function renderLedger(ctx) {
   const cats = [...catMap.entries()].sort((a, b) => b[1] - a[1]);
   const maxCat = cats.length ? cats[0][1] : 1;
 
+  /* ---------- 账户与定期 ---------- */
+  const accounts = activeAccounts();
+  const balances = accounts.map((a) => ({ a, bal: accountBalance(a) }));
+  const totalBal = balances.reduce((n, x) => n + x.bal, 0);
+  const recs = recurringList().sort((a, b) => ((a.next || '') < (b.next || '') ? -1 : 1));
+  const freqLabel = (r) => (r.freq === 'yearly' ? `每年 ${r.month || 1} 月 ${r.day} 日` : `每月 ${r.day} 日`);
+  const lastAcc = (() => { try { return localStorage.getItem('inksime.ledger.account') || ''; } catch { return ''; } })();
+
   // last 6 months sparkline
   const months = Array.from({ length: 6 }, (_, i) => {
     const d = new Date();
@@ -2000,6 +2435,33 @@ export function renderLedger(ctx) {
         <span class="mono" style="font-size:12.5px;min-width:76px;text-align:center">${y} 年 ${m} 月</span>
         <button class="btn quiet icon" id="nextMo">${icon('chevR', 15)}</button>
       </div>`)}
+
+    <section class="card" style="margin-bottom:18px">
+      <div class="card-head"><h3>账户</h3>
+        <span class="more" id="accAdd">＋ 新建</span>
+        ${accounts.length ? `<span class="more" id="accMng" style="margin-left:14px">管理</span>` : ''}
+      </div>
+      ${balances.length ? `<div class="acc-row">
+        ${balances.map(({ a, bal }) => `<div class="acc-chip ${bal < 0 ? 'neg' : ''}">
+          <small>${esc(a.name)}</small><b class="mono">${money(bal)}</b></div>`).join('')}
+        <div class="acc-total"><small>合计</small><b class="mono">${money(totalBal)}</b></div>
+      </div>` : '<p class="hint" style="margin:6px 2px 2px">把现金、微信、银行卡分开记，余额会自己算；也能记账户之间的转账。</p>'}
+    </section>
+
+    <section class="card" style="margin-bottom:18px">
+      <div class="card-head"><h3>定期账单</h3>
+        <span class="more" id="recAdd">＋ 添加</span>
+        ${recs.length ? `<span class="more" id="recMng" style="margin-left:14px">管理</span>` : ''}
+      </div>
+      ${recs.length ? recs.map((r) => `<div class="rec-row">
+        <div class="rec-main">
+          <b>${esc(r.name)}</b>
+          <small>${freqLabel(r)} · 下次 ${esc(r.next || '—')}${r.account ? ' · ' + esc(accountName(r.account)) : ''}</small>
+        </div>
+        <span class="mono ${r.type === 'income' ? 'inc' : ''}">${money(r.amount)}</span>
+        <button class="btn sm" data-rec="${r.id}">记一笔</button>
+      </div>`).join('') : '<p class="hint" style="margin:6px 2px 2px">房租、会员、还款可以设成定期：到期前 3 天会进今日页，一键记账后会自己排下一次。</p>'}
+    </section>
 
     ${(() => {
       const budgets = S.vault.settings?.budgets || {};
@@ -2088,6 +2550,10 @@ export function renderLedger(ctx) {
           id: 'lCat', value: (ledType === 'expense' ? EXP_CATS : INC_CATS)[0],
           cls: 'sm', options: (ledType === 'expense' ? EXP_CATS : INC_CATS).map((c) => ({ value: c, label: c })),
         })}</div>
+        ${accounts.length ? `<div style="flex:0 0 auto">${uiSelect({
+          id: 'lAcc', value: lastAcc && accounts.some((a) => a.id === lastAcc) ? lastAcc : accounts[0].id,
+          cls: 'sm', options: accounts.map((a) => ({ value: a.id, label: a.name })),
+        })}</div>` : ''}
         <input class="input" id="lNote" placeholder="备注（可选）">
         <input class="input" id="lDate" type="date" value="${todayISO()}" style="font-size:12.5px">
         <button class="btn sm" id="lGo">记下</button>
@@ -2114,13 +2580,14 @@ export function renderLedger(ctx) {
             const bits = [de ? `−${num(de)}` : '', di ? `+${num(di)}` : ''].filter(Boolean).join(' · ');
             out += `<div class="led-day"><span>${esc(day)}</span><i></i>${bits ? `<span class="led-day-sum">${bits}</span>` : ''}</div>`;
           }
-          out += `<div class="li" data-e="${e.id}" style="cursor:pointer">
+          const isTrans = e.type === 'transfer';
+          out += `<div class="li ${isTrans ? 'trans' : ''}" data-e="${e.id}" style="cursor:pointer">
             <span class="hint mono" style="width:54px;flex:0 0 auto;font-size:9.5px">${esc(e.time ? fmtClock(e.time) : '—')}</span>
             <div class="li-main">
-              <span class="li-title">${esc(e.category || '其他')}${e.note ? ` <span class="dim">· ${esc(e.note)}</span>` : ''}</span>
-              <span class="li-sub">${[e.pay, e.place, e.people ? `与 ${e.people}` : ''].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</span>
+              <span class="li-title">${isTrans ? `转账 <span class="dim">${esc(accountName(e.from) || '—')} → ${esc(accountName(e.to) || '—')}</span>` : `${esc(e.category || '其他')}${e.note ? ` <span class="dim">· ${esc(e.note)}</span>` : ''}`}</span>
+              <span class="li-sub">${[isTrans ? '' : accountName(e.account), e.pay, e.place, e.people ? `与 ${e.people}` : '', isTrans ? e.note : ''].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</span>
             </div>
-            <span class="amt ${e.type === 'income' ? 'inc' : 'exp'}">${e.type === 'income' ? '+' : '−'}${num(e.amount)}</span>
+            <span class="amt ${isTrans ? 'trans' : e.type === 'income' ? 'inc' : 'exp'}">${isTrans ? '' : e.type === 'income' ? '+' : '−'}${num(e.amount)}</span>
             <button class="btn quiet icon" data-del="${e.id}" title="删除">${icon('x', 13)}</button>
           </div>`;
         }
@@ -2134,6 +2601,17 @@ export function renderLedger(ctx) {
       const openBudgets = () => openBudgetEditor(ctx);
       if (root.querySelector('#bSet')) root.querySelector('#bSet').onclick = openBudgets;
       if (root.querySelector('#bSet2')) root.querySelector('#bSet2').onclick = openBudgets;
+      root.querySelector('#accAdd').onclick = () => openAccountEditor(null, ctx);
+      if (root.querySelector('#accMng')) root.querySelector('#accMng').onclick = () => openAccountsSheet(ctx);
+      root.querySelector('#recAdd').onclick = () => openRecurringEditor(null, ctx);
+      if (root.querySelector('#recMng')) root.querySelector('#recMng').onclick = () => openRecurringSheet(ctx);
+      root.querySelectorAll('[data-rec]').forEach((b) => b.onclick = () => {
+        const r = find('recurring', b.dataset.rec);
+        const e = recordRecurring(r);
+        if (!e) return toast('这笔金额是 0，先改一下', 'err');
+        toast(`已记一笔 · ${money(e.amount)}`);
+        ctx.rerender();
+      });
       root.querySelector('#prevMo').onclick = () => shift(-1);
       root.querySelector('#nextMo').onclick = () => shift(1);
       mountSelects(root);
@@ -2155,6 +2633,9 @@ export function renderLedger(ctx) {
         const amt = Number(root.querySelector('#lAmt').value);
         if (!amt || amt <= 0) return toast('请输入金额', 'err');
         const date = root.querySelector('#lDate').value || todayISO();
+        const accEl = root.querySelector('#lAcc');
+        const account = accEl ? accEl.value : '';
+        if (account) { try { localStorage.setItem('inksime.ledger.account', account); } catch { /* ignore */ } }
         put('ledger', makeRecord('ledger', {
           date, type: ledType, amount: amt,
           category: root.querySelector('#lCat').value,
@@ -2163,6 +2644,7 @@ export function renderLedger(ctx) {
           time: root.querySelector('#lTime').value || '',
           place: root.querySelector('#lPlace').value.trim(),
           people: root.querySelector('#lPeople').value.trim(),
+          account,
         }));
         if (!date.startsWith(ledMonth)) ledMonth = date.slice(0, 7);
         toast('已记账');
@@ -2191,15 +2673,25 @@ function openLedgerEditor(e, ctx) {
       <div class="grid cols-2" style="gap:0 16px">
         <div class="field"><span class="lab">方向</span>
           ${uiSelect({ id: 'leType', value: e.type, options: [
-            { value: 'expense', label: '支出' }, { value: 'income', label: '收入' },
+            { value: 'expense', label: '支出' }, { value: 'income', label: '收入' }, { value: 'transfer', label: '账户间转账' },
           ] })}</div>
         <label class="field"><span class="lab">金额</span>
           <input class="input" id="leAmt" type="number" inputmode="decimal" step="0.01" value="${e.amount}" style="font-family:var(--f-mono)"></label>
-        <div class="field"><span class="lab">分类</span>
+        <div class="field" id="leCatWrap"><span class="lab">分类</span>
           ${uiSelect({ id: 'leCat', value: e.category || '其他',
             options: (e.type === 'income' ? INC_CATS : EXP_CATS).map((c) => ({ value: c, label: c })) })}</div>
+        <div class="field" id="leAccWrap"><span class="lab">账户</span>
+          ${uiSelect({ id: 'leAcc', value: e.account || '', options: [{ value: '', label: '不指定' }, ...activeAccounts().map((a) => ({ value: a.id, label: a.name }))] })}</div>
         <label class="field"><span class="lab">日期</span>
           <input class="input" type="date" id="leDate" value="${esc(e.date || todayISO())}"></label>
+      </div>
+      <div id="leTransWrap" ${e.type === 'transfer' ? '' : 'hidden'}>
+        <div class="grid cols-2" style="gap:0 16px">
+          <div class="field"><span class="lab">从</span>
+            ${uiSelect({ id: 'leFrom', value: e.from || '', options: activeAccounts().map((a) => ({ value: a.id, label: a.name })) })}</div>
+          <div class="field"><span class="lab">到</span>
+            ${uiSelect({ id: 'leTo', value: e.to || '', options: activeAccounts().map((a) => ({ value: a.id, label: a.name })) })}</div>
+        </div>
       </div>
       <label class="field"><span class="lab">备注</span>
         <input class="input" id="leNote" value="${esc(e.note || '')}"></label>
@@ -2218,24 +2710,44 @@ function openLedgerEditor(e, ctx) {
     onMount(sheet) {
       mountSelects(sheet);
       const typeEl = sheet.querySelector('#leType');
+      const catWrap = sheet.querySelector('#leCatWrap');
+      const accWrap = sheet.querySelector('#leAccWrap');
+      const transWrap = sheet.querySelector('#leTransWrap');
+      const syncType = () => {
+        const tr = typeEl.value === 'transfer';
+        catWrap.hidden = tr;
+        accWrap.hidden = tr;
+        transWrap.hidden = !tr;
+      };
       typeEl.addEventListener('change', () => {
-        const cats = typeEl.value === 'income' ? INC_CATS : EXP_CATS;
-        setSelectOptions('leCat', cats.map((c) => ({ value: c, label: c })), cats[0]);
+        syncType();
+        if (typeEl.value !== 'transfer') {
+          const cats = typeEl.value === 'income' ? INC_CATS : EXP_CATS;
+          setSelectOptions('leCat', cats.map((c) => ({ value: c, label: c })), cats[0]);
+        }
       });
+      syncType();
       sheet.querySelector('#leSave').onclick = () => {
         const amt = Number(sheet.querySelector('#leAmt').value);
         if (!amt || amt <= 0) return toast('金额不对', 'err');
+        const tr = typeEl.value === 'transfer';
+        const from = sheet.querySelector('#leFrom').value;
+        const to = sheet.querySelector('#leTo').value;
+        if (tr && from === to) return toast('转出和转入不能是同一个账户', 'err');
         put('ledger', {
           ...e,
           type: typeEl.value,
           amount: amt,
-          category: sheet.querySelector('#leCat').value,
+          category: tr ? '转账' : sheet.querySelector('#leCat').value,
           date: sheet.querySelector('#leDate').value || e.date,
           note: sheet.querySelector('#leNote').value.trim(),
           pay: sheet.querySelector('#lePay').value || '',
           time: sheet.querySelector('#leTime').value || '',
           place: sheet.querySelector('#lePlace').value.trim(),
           people: sheet.querySelector('#lePeople').value.trim(),
+          account: tr ? '' : (sheet.querySelector('#leAcc').value || ''),
+          from: tr ? from : '',
+          to: tr ? to : '',
         });
         closeSheet(true); ctx.rerender();
       };
@@ -2277,6 +2789,266 @@ function openBudgetEditor(ctx) {
   });
 }
 
+/* ---------- 账户 ---------- */
+const ACC_KINDS = ['现金', '微信', '支付宝', '银行卡', '信用卡', '其他'];
+
+function openAccountsSheet(ctx) {
+  const accounts = list('accounts');
+  openSheet({
+    title: '账户',
+    sub: '余额 = 起始余额 + 之后记的收支',
+    body: `<div class="acc-manage">
+      ${accounts.length ? accounts.map((a) => `<div class="acc-manage-row ${a.archived ? 'off' : ''}">
+        <div class="am-main"><b>${esc(a.name)}</b>
+          <small>${esc(a.kind || '')} · 从 ${esc(a.start || '—')} 起算${a.archived ? ' · 已归档' : ''}</small></div>
+        <span class="mono">${money(accountBalance(a))}</span>
+        <button class="btn ghost sm" data-ae="${a.id}">改</button>
+        <button class="btn ghost sm" data-ar="${a.id}">对账</button>
+      </div>`).join('') : '<p class="hint" style="margin:4px 2px 12px">还没有账户。先建一个「现金」或「微信」，以后记账就能看见余额。</p>'}
+    </div>
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn ghost sm" id="accNew">＋ 新建账户</button>
+      ${accounts.length >= 2 ? '<button class="btn ghost sm" id="accTrans">账户间转账</button>' : ''}
+    </div>`,
+    footer: '<button class="btn sm" id="accDone" style="margin-left:auto">完成</button>',
+    onMount(sheet) {
+      sheet.querySelector('#accDone').onclick = () => { closeSheet(true); ctx.rerender(); };
+      sheet.querySelector('#accNew').onclick = () => openAccountEditor(null, ctx);
+      const trans = sheet.querySelector('#accTrans');
+      if (trans) trans.onclick = () => openTransferSheet(ctx);
+      sheet.querySelectorAll('[data-ae]').forEach((b) => b.onclick = () => openAccountEditor(find('accounts', b.dataset.ae), ctx));
+      sheet.querySelectorAll('[data-ar]').forEach((b) => b.onclick = () => openReconcileSheet(find('accounts', b.dataset.ar), ctx));
+    },
+    onClose() { ctx.rerender(); },
+  });
+}
+
+function openAccountEditor(a, ctx) {
+  const cur = a || makeRecord('accounts', { name: '', kind: '现金', initial: 0, start: todayISO(), archived: false });
+  openSheet({
+    title: a ? '改账户' : '新建账户',
+    sub: a ? '起始余额改大改小都不会动历史流水' : '先填一个现在的余额',
+    narrow: true,
+    body: `
+      <label class="field"><span class="lab">名称</span>
+        <input class="input" id="aName" value="${esc(cur.name || '')}" placeholder="现金 / 微信 / 工资卡" data-autofocus></label>
+      <div class="grid cols-2" style="gap:0 14px">
+        <div class="field"><span class="lab">类型</span>
+          ${uiSelect({ id: 'aKind', value: cur.kind || '现金', options: ACC_KINDS.map((k) => ({ value: k, label: k })) })}</div>
+        <label class="field"><span class="lab">起始余额</span>
+          <input class="input" id="aInit" type="number" step="0.01" value="${cur.initial ?? 0}"></label>
+        <label class="field"><span class="lab">从哪天开始算</span>
+          <input class="input" type="date" id="aStart" value="${esc(cur.start || todayISO())}"></label>
+        <div class="field"><span class="lab">当前余额</span>
+          <div class="mono" style="padding:8px 1px;font-size:13px">${a ? money(accountBalance(cur)) : '—'}</div></div>
+      </div>
+      <p class="hint" style="margin:2px 0 0">起始日之前的流水不算进这个账户，避免把旧账重复算一遍。</p>`,
+    footer: `${a ? `<button class="btn ghost sm" id="aArch">${cur.archived ? '取消归档' : '归档'}</button>` : '<span></span>'}
+      <button class="btn sm" id="aSave" style="margin-left:auto">保存</button>`,
+    onMount(sheet) {
+      mountSelects(sheet);
+      const arch = sheet.querySelector('#aArch');
+      if (arch) arch.onclick = () => { put('accounts', { ...cur, archived: !cur.archived }); closeSheet(true); ctx.rerender(); };
+      sheet.querySelector('#aSave').onclick = () => {
+        const name = sheet.querySelector('#aName').value.trim();
+        if (!name) return toast('给账户起个名字', 'err');
+        put('accounts', {
+          ...cur,
+          name,
+          kind: sheet.querySelector('#aKind').value,
+          initial: Number(sheet.querySelector('#aInit').value) || 0,
+          start: sheet.querySelector('#aStart').value || todayISO(),
+        });
+        closeSheet(true); ctx.rerender();
+      };
+    },
+  });
+}
+
+function openReconcileSheet(a, ctx) {
+  if (!a) return;
+  const now = accountBalance(a);
+  openSheet({
+    title: '对账',
+    sub: a.name,
+    narrow: true,
+    body: `<p class="hint" style="margin:0 0 14px">账上算出来 <b class="mono">${money(now)}</b>。填实际有多少，差额会记成一笔「对账」，原来的流水一条都不改。</p>
+      <div class="grid cols-2" style="gap:0 14px">
+        <label class="field"><span class="lab">实际余额</span>
+          <input class="input" id="rcVal" type="number" step="0.01" value="${now}" data-autofocus></label>
+        <label class="field"><span class="lab">日期</span>
+          <input class="input" type="date" id="rcDate" value="${todayISO()}"></label>
+      </div>`,
+    footer: '<button class="btn ghost sm" data-close>取消</button><button class="btn sm" id="rcGo" style="margin-left:auto">记差额</button>',
+    onMount(sheet) {
+      sheet.querySelector('[data-close]').onclick = () => closeSheet();
+      sheet.querySelector('#rcGo').onclick = () => {
+        const v = Number(sheet.querySelector('#rcVal').value);
+        const d = sheet.querySelector('#rcDate').value || todayISO();
+        const r = reconcileAccount(a.id, v, d);
+        closeSheet(true);
+        toast(r ? `已记一笔对账 · ${money(Math.abs(Number(r.amount)))}` : '账是对的，不用调');
+        ctx.rerender();
+      };
+    },
+  });
+}
+
+function openTransferSheet(ctx) {
+  const accs = activeAccounts();
+  if (accs.length < 2) return toast('至少要有两个账户才能转账', 'err');
+  openSheet({
+    title: '账户间转账',
+    sub: '不算收入也不算支出',
+    narrow: true,
+    body: `<div class="grid cols-2" style="gap:0 14px">
+        <div class="field"><span class="lab">从</span>
+          ${uiSelect({ id: 'trFrom', value: accs[0].id, options: accs.map((a) => ({ value: a.id, label: a.name })) })}</div>
+        <div class="field"><span class="lab">到</span>
+          ${uiSelect({ id: 'trTo', value: accs[1].id, options: accs.map((a) => ({ value: a.id, label: a.name })) })}</div>
+        <label class="field"><span class="lab">金额</span>
+          <input class="input" id="trAmt" type="number" step="0.01" min="0" data-autofocus></label>
+        <label class="field"><span class="lab">日期</span>
+          <input class="input" type="date" id="trDate" value="${todayISO()}"></label>
+      </div>
+      <label class="field"><span class="lab">备注</span>
+        <input class="input" id="trNote" placeholder="比如：取现 / 还信用卡"></label>`,
+    footer: '<button class="btn ghost sm" data-close>取消</button><button class="btn sm" id="trGo" style="margin-left:auto">转账</button>',
+    onMount(sheet) {
+      mountSelects(sheet);
+      sheet.querySelector('[data-close]').onclick = () => closeSheet();
+      sheet.querySelector('#trGo').onclick = () => {
+        const from = sheet.querySelector('#trFrom').value;
+        const to = sheet.querySelector('#trTo').value;
+        const amt = Number(sheet.querySelector('#trAmt').value);
+        if (!amt || amt <= 0) return toast('金额不对', 'err');
+        if (from === to) return toast('转出和转入不能是同一个账户', 'err');
+        put('ledger', makeRecord('ledger', {
+          date: sheet.querySelector('#trDate').value || todayISO(),
+          type: 'transfer', amount: amt, category: '转账',
+          note: sheet.querySelector('#trNote').value.trim(), from, to, account: '',
+        }));
+        closeSheet(true);
+        toast('已转账');
+        ctx.rerender();
+      };
+    },
+  });
+}
+
+/* ---------- 定期账单 ---------- */
+function nextOccurrence(freq, day, month) {
+  const now = new Date();
+  const mk = (y, mth) => {
+    const last = new Date(y, mth + 1, 0).getDate();
+    return new Date(y, mth, Math.min(Math.max(1, Number(day) || 1), last));
+  };
+  const mth = freq === 'yearly' ? (Math.max(1, Number(month) || 1) - 1) : now.getMonth();
+  let d = mk(now.getFullYear(), mth);
+  if (isoOf(d) < todayISO()) {
+    d = freq === 'yearly' ? mk(now.getFullYear() + 1, mth) : mk(now.getFullYear(), now.getMonth() + 1);
+  }
+  return isoOf(d);
+}
+
+function openRecurringEditor(r, ctx) {
+  const cur = r || makeRecord('recurring', {
+    name: '', type: 'expense', amount: 0, category: '居住', account: '',
+    pay: '', freq: 'monthly', day: new Date().getDate(), month: new Date().getMonth() + 1,
+  });
+  openSheet({
+    title: r ? '改定期账单' : '新的定期账单',
+    sub: '到期前 3 天会在今日页提醒',
+    narrow: true,
+    body: `
+      <label class="field"><span class="lab">名称</span>
+        <input class="input" id="reName" value="${esc(cur.name || '')}" placeholder="房租 / 视频会员 / 还信用卡" data-autofocus></label>
+      <div class="grid cols-2" style="gap:0 14px">
+        <div class="field"><span class="lab">方向</span>
+          ${uiSelect({ id: 'reType', value: cur.type || 'expense', options: [
+            { value: 'expense', label: '支出' }, { value: 'income', label: '收入' },
+          ] })}</div>
+        <label class="field"><span class="lab">金额</span>
+          <input class="input" id="reAmt" type="number" step="0.01" min="0" value="${cur.amount || ''}"></label>
+        <div class="field"><span class="lab">分类</span>
+          ${uiSelect({ id: 'reCat', value: cur.category || '居住', options: EXP_CATS.map((c) => ({ value: c, label: c })) })}</div>
+        <div class="field"><span class="lab">账户</span>
+          ${uiSelect({ id: 'reAcc', value: cur.account || '', options: [{ value: '', label: '不指定' }, ...activeAccounts().map((a) => ({ value: a.id, label: a.name }))] })}</div>
+        <div class="field"><span class="lab">周期</span>
+          ${uiSelect({ id: 'reFreq', value: cur.freq || 'monthly', options: [
+            { value: 'monthly', label: '每月' }, { value: 'yearly', label: '每年' },
+          ] })}</div>
+        <label class="field"><span class="lab">几号</span>
+          <input class="input" id="reDay" type="number" min="1" max="31" value="${cur.day || 1}"></label>
+        <label class="field" id="reMonthWrap"><span class="lab">几月</span>
+          <input class="input" id="reMonth" type="number" min="1" max="12" value="${cur.month || 1}"></label>
+        <label class="field"><span class="lab">下次</span>
+          <input class="input" id="reNext" type="date" value="${esc(cur.next || nextOccurrence(cur.freq || 'monthly', cur.day, cur.month))}"></label>
+      </div>`,
+    footer: `${r ? '<button class="btn danger sm" id="reDel">删除</button>' : '<span></span>'}
+      <button class="btn sm" id="reSave" style="margin-left:auto">保存</button>`,
+    onMount(sheet) {
+      mountSelects(sheet);
+      const freq = sheet.querySelector('#reFreq');
+      const monthWrap = sheet.querySelector('#reMonthWrap');
+      const typeEl = sheet.querySelector('#reType');
+      typeEl.addEventListener('change', () => {
+        const cats = typeEl.value === 'income' ? INC_CATS : EXP_CATS;
+        setSelectOptions('reCat', cats.map((c) => ({ value: c, label: c })), cats[0]);
+      });
+      const sync = () => { monthWrap.hidden = freq.value !== 'yearly'; };
+      freq.addEventListener('change', sync);
+      sync();
+      sheet.querySelector('#reSave').onclick = () => {
+        const name = sheet.querySelector('#reName').value.trim();
+        const amount = Number(sheet.querySelector('#reAmt').value);
+        if (!name) return toast('给它起个名字', 'err');
+        if (!amount || amount <= 0) return toast('金额不对', 'err');
+        const freq2 = freq.value;
+        const day = Math.max(1, Math.min(31, Number(sheet.querySelector('#reDay').value) || 1));
+        const month = Math.max(1, Math.min(12, Number(sheet.querySelector('#reMonth').value) || 1));
+        const next = sheet.querySelector('#reNext').value || nextOccurrence(freq2, day, month);
+        put('recurring', {
+          ...cur, name, amount, freq: freq2, day, month, next,
+          type: sheet.querySelector('#reType').value,
+          category: sheet.querySelector('#reCat').value,
+          account: sheet.querySelector('#reAcc').value,
+        });
+        closeSheet(true); ctx.rerender();
+      };
+      const del = sheet.querySelector('#reDel');
+      if (del) del.onclick = async () => {
+        if (!await confirmDialog({ title: '删掉这条定期？', body: '已经记下的账不会删。', confirmText: '删除', danger: true })) return;
+        remove('recurring', cur.id); closeSheet(true); ctx.rerender();
+      };
+    },
+  });
+}
+
+function openRecurringSheet(ctx) {
+  const rows = recurringList().sort((a, b) => ((a.next || '') < (b.next || '') ? -1 : 1));
+  openSheet({
+    title: '定期账单',
+    sub: '到期前 3 天出现在今日',
+    body: `<div class="acc-manage">
+      ${rows.length ? rows.map((r) => `<div class="acc-manage-row">
+        <div class="am-main"><b>${esc(r.name)}</b>
+          <small>${r.freq === 'yearly' ? `每年 ${r.month} 月 ${r.day} 日` : `每月 ${r.day} 日`} · 下次 ${esc(r.next || '—')}${r.account ? ' · ' + esc(accountName(r.account)) : ''}</small></div>
+        <span class="mono">${money(r.amount)}</span>
+        <button class="btn ghost sm" data-re="${r.id}">改</button>
+      </div>`).join('') : '<p class="hint" style="margin:4px 2px 14px">还没有定期账单。</p>'}
+    </div>
+    <button class="btn ghost sm" id="reNew" style="margin-top:16px">＋ 新的定期账单</button>`,
+    footer: '<button class="btn sm" id="reDone" style="margin-left:auto">完成</button>',
+    onMount(sheet) {
+      sheet.querySelector('#reDone').onclick = () => { closeSheet(true); ctx.rerender(); };
+      sheet.querySelector('#reNew').onclick = () => openRecurringEditor(null, ctx);
+      sheet.querySelectorAll('[data-re]').forEach((b) => b.onclick = () => openRecurringEditor(find('recurring', b.dataset.re), ctx));
+    },
+    onClose() { ctx.rerender(); },
+  });
+}
+
 /* ============================== SHELF ============================== */
 const KINDS = { book: '书', film: '影', music: '音', link: '链', quote: '句' };
 const STATUS = { doing: '在读/看', done: '已完成', wish: '想读/看' };
@@ -2291,6 +3063,12 @@ export function renderShelf(ctx) {
   const counts = Object.keys(KINDS).map((k) => [k, all.filter((s) => s.kind === k).length]);
   const statusCounts = Object.keys(STATUS).map((k) => [k, all.filter((s) => (s.status || 'wish') === k).length]);
 
+  const hueOf = (str) => {
+    let h = 17;
+    for (const ch of String(str || '')) h = (h * 31 + (ch.codePointAt(0) || 0)) % 360;
+    return h;
+  };
+
   const html = `
     ${head('Shelf · 书影音与摘录', '收藏',
       `<button class="btn sm" data-act="new">${icon('plus', 15)} 添加</button>`)}
@@ -2302,19 +3080,29 @@ export function renderShelf(ctx) {
       <button class="chip ${!shelfStatus ? 'on' : ''}" data-st="">所有状态</button>
       ${statusCounts.filter(([, n]) => n).map(([k, n]) => `<button class="chip ${shelfStatus === k ? 'on' : ''}" data-st="${k}">${STATUS[k]} ${n}</button>`).join('')}
     </div>
-    ${items.length ? `<div class="shelf-grid">${items.map((s) => `
-      <article class="shelf-card" data-s="${s.id}">
-        <span class="kind">${KINDS[s.kind] || '书'} · ${STATUS[s.status] || '想读/看'}</span>
-        <div class="st">${esc(s.title || '未命名')}</div>
-        <div class="cr">${esc(s.creator || '')}</div>
-        ${s.progress ? `<div class="sp-bar"><i style="width:${Math.min(100, Number(s.progress))}%"></i></div>` : ''}
-        <div class="foot" style="margin-top:auto">
-          ${s.rating ? `<span class="rate">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= s.rating ? 'on' : ''}"></i>`).join('')}</span>` : ''}
-          ${s.progress ? `<span class="sp-n">${Number(s.progress)}%</span>` : ''}
-          ${(s.status === 'done' && s.finishedAt) ? `<span class="sp-n">完成于 ${esc(String(s.finishedAt).slice(5))}</span>` : ''}
-          ${s.note ? `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.note.slice(0, 30))}</span>` : ''}
+    ${items.length ? `<div class="shelf-grid">${items.map((s) => {
+      const first = (s.title || '?').trim().slice(0, 1) || '?';
+      const logs = Array.isArray(s.log) ? s.log : [];
+      return `
+      <article class="shelf-card ${s.cover ? 'has-cover' : ''}" data-s="${s.id}">
+        <div class="sh-cover" style="--cv-h:${hueOf(s.title)}">
+          ${s.cover ? `<img src="${s.cover}" alt="">` : `<span class="sh-glyph">${esc(first)}</span>`}
+          <span class="sh-kind">${KINDS[s.kind] || '书'} · ${STATUS[s.status] || '想读/看'}</span>
+          ${s.progress ? `<span class="sh-prog"><i style="width:${Math.min(100, Number(s.progress))}%"></i></span>` : ''}
         </div>
-      </article>`).join('')}</div>`
+        <div class="sh-body">
+          <div class="st">${esc(s.title || '未命名')}</div>
+          <div class="cr">${esc(s.creator || '')}</div>
+          <div class="foot">
+            ${s.rating ? `<span class="rate">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= s.rating ? 'on' : ''}"></i>`).join('')}</span>` : ''}
+            ${s.progress ? `<span class="sp-n">${Number(s.progress)}%</span>` : ''}
+            ${logs.length ? `<span class="sp-n dim">读了 ${new Set(logs.map((l) => l.date)).size} 天</span>` : ''}
+            ${(s.status === 'done' && s.finishedAt) ? `<span class="sp-n">完成于 ${esc(String(s.finishedAt).slice(5))}</span>` : ''}
+            ${s.note ? `<span class="sh-note">${esc(s.note.slice(0, 30))}</span>` : ''}
+          </div>
+        </div>
+      </article>`;
+    }).join('')}</div>`
       : emptyState('书架还是空的。记下正在读的书、想看的电影。', `<button class="btn sm" data-act="new">添加第一条</button>`)}`;
 
   return {
@@ -2330,10 +3118,20 @@ export function renderShelf(ctx) {
 
 function openShelfEditor(item, ctx) {
   const cur = item || makeRecord('shelf', { kind: 'book', title: '', creator: '', status: 'wish', rating: 0, note: '', url: '' });
+  let cover = cur.cover || '';
+  let logs = Array.isArray(cur.log) ? [...cur.log] : [];
+  let logDirty = false;
   openSheet({
     title: item ? '编辑收藏' : '添加收藏',
-    narrow: true,
     body: `
+      <div class="cover-pick">
+        <div class="cp-img" id="kCover">${cover ? `<img src="${cover}" alt="">` : '<span>还没有封面</span>'}</div>
+        <div class="cp-side">
+          <button class="btn ghost sm" id="kCoverPick">${icon('image', 14)} 选一张封面</button>
+          <button class="btn quiet sm" id="kCoverDel" ${cover ? '' : 'hidden'}>移除</button>
+          <p class="hint">2:3，压到 400×600 存在本机，不上传。</p>
+        </div>
+      </div>
       <div class="grid cols-2" style="gap:0 14px">
         <div class="field"><span class="lab">类型</span>
           ${uiSelect({ id: 'kKind', value: cur.kind || 'book',
@@ -2361,6 +3159,17 @@ function openShelfEditor(item, ctx) {
       </div>
       <label class="field"><span class="lab">笔记 / 摘录</span>
         <textarea class="textarea" id="kNote" rows="4">${esc(cur.note || '')}</textarea></label>
+
+      <div class="field"><span class="lab">阅读日志 <span class="dim" id="kLogN"></span></span>
+        <div class="rd-log" id="kLogList"></div>
+        <div class="rd-add">
+          <input class="input" id="kLogNote" placeholder="这次读到哪、想到什么（可留空）">
+          <input class="input" id="kLogProg" type="number" min="0" max="100" placeholder="%" style="width:64px;flex:0 0 auto">
+          <button class="btn ghost sm" id="kLogAdd">记一笔</button>
+        </div>
+        <p class="hint">点「记一笔」先攒着，保存时一起写进这本书。</p>
+      </div>
+
       <div class="grid cols-2" style="gap:0 14px">
         <label class="field"><span class="lab">标签</span>
           <input class="input" id="kTags" value="${esc((cur.tags || []).join(' '))}" placeholder="空格分隔"></label>
@@ -2371,6 +3180,35 @@ function openShelfEditor(item, ctx) {
       <button class="btn sm" id="kSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
+      const coverEl = sheet.querySelector('#kCover');
+      const delCover = sheet.querySelector('#kCoverDel');
+      const renderCover = () => {
+        coverEl.innerHTML = cover ? `<img src="${cover}" alt="">` : '<span>还没有封面</span>';
+        delCover.hidden = !cover;
+      };
+      renderCover();
+      sheet.querySelector('#kCoverPick').onclick = async () => {
+        const data = await pickCover();
+        if (!data) return;
+        cover = data;
+        renderCover();
+      };
+      delCover.onclick = () => { cover = ''; renderCover(); };
+
+      const logList = sheet.querySelector('#kLogList');
+      const logN = sheet.querySelector('#kLogN');
+      const renderLogs = () => {
+        logN.textContent = logs.length ? `${logs.length} 条 · ${new Set(logs.map((l) => l.date)).size} 天` : '';
+        logList.innerHTML = logs.length
+          ? logs.slice(-5).reverse().map((l) => `<div class="rd-row">
+              <span class="mono">${esc(l.date || '')}</span>
+              ${l.progress != null ? `<span class="rd-p">${Number(l.progress)}%</span>` : ''}
+              <span class="rd-t">${esc(l.note || '')}</span>
+            </div>`).join('')
+          : '<p class="hint" style="margin:2px 0 8px">还没有日志。每读一次记一句，日后能看见这本书陪你走了多久。</p>';
+      };
+      renderLogs();
+
       const statusEl = sheet.querySelector('#kStatus');
       const progEl = sheet.querySelector('#kProg');
       const endEl = sheet.querySelector('#kEnd');
@@ -2384,21 +3222,43 @@ function openShelfEditor(item, ctx) {
           setSelectOptions('kStatus', Object.entries(STATUS).map(([k, n]) => ({ value: k, label: n })), 'done');
         }
       });
+
+      const addLog = () => {
+        const note = sheet.querySelector('#kLogNote').value.trim();
+        const prog = Number(sheet.querySelector('#kLogProg').value);
+        if (!note && !prog) return toast('写一句，或者填个进度', 'err');
+        logs.push({ date: todayISO(), progress: Number.isFinite(prog) && prog > 0 ? Math.min(100, prog) : (Number(progEl.value) || 0), note, at: Date.now() });
+        logDirty = true;
+        sheet.querySelector('#kLogNote').value = '';
+        sheet.querySelector('#kLogProg').value = '';
+        renderLogs();
+      };
+      sheet.querySelector('#kLogAdd').onclick = addLog;
+      sheet.querySelector('#kLogNote').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addLog(); } });
+
       sheet.querySelector('#kSave').onclick = () => {
         const title = sheet.querySelector('#kTitle').value.trim();
         if (!title) return toast('标题不能为空', 'err');
+        const status = sheet.querySelector('#kStatus').value;
+        const progress = Math.max(0, Math.min(100, Number(progEl.value) || 0));
+        const pendingNote = sheet.querySelector('#kLogNote').value.trim();
+        if (!logDirty && (pendingNote || (item && progress !== (Number(cur.progress) || 0)))) {
+          logs.push({ date: todayISO(), progress, note: pendingNote, at: Date.now() });
+        }
         put('shelf', {
           ...cur, title,
           kind: sheet.querySelector('#kKind').value,
-          status: sheet.querySelector('#kStatus').value,
+          status,
           creator: sheet.querySelector('#kCreator').value.trim(),
           rating: Number(sheet.querySelector('#kRating').value) || 0,
-          progress: Math.max(0, Math.min(100, Number(sheet.querySelector('#kProg').value) || 0)),
+          progress,
           startedAt: sheet.querySelector('#kStart').value || '',
           finishedAt: sheet.querySelector('#kEnd').value || '',
           tags: sheet.querySelector('#kTags').value.split(/[\s,，]+/).map((x) => x.trim()).filter(Boolean).slice(0, 8),
           note: sheet.querySelector('#kNote').value,
           url: sheet.querySelector('#kUrl').value.trim(),
+          cover,
+          log: logs.slice(-200),
         });
         closeSheet(true); ctx.rerender();
       };
@@ -2629,7 +3489,7 @@ function hl(text, q) {
   return `${esc(src.slice(0, i))}<mark class="hl">${esc(src.slice(i, i + q.length))}</mark>${esc(src.slice(i + q.length))}`;
 }
 
-function collectItems(q, tag) {
+async function collectItems(q, tag) {
   const items = [];
   const hit = (s2) => !q || String(s2 || '').toLowerCase().includes(q);
   const noteRow = (n) => ({
@@ -2672,6 +3532,32 @@ function collectItems(q, tag) {
   boardList().forEach((b) => {
     if (hit(b.name)) items.push({ kind: '剪贴板', title: b.name, sub: `${b.count || 0} 张贴纸`, raw: '', href: '#/board/' + b.id });
   });
+
+  /* 贴纸里的字：板子列表只存名字，这里按需解密，命中即止。 */
+  if (q && q.length >= 2 && !tag) {
+    let n = 0;
+    for (const b of boardList()) {
+      if (n >= 30) break;
+      let data;
+      try { data = await loadBoard(b.id); } catch { continue; }
+      for (const st of data.stickers || []) {
+        if (n >= 30) break;
+        const text = [st.text, st.sub, st.title, st.creator,
+          ...(st.items || []).map((i) => (typeof i === 'string' ? i : i.text))]
+          .filter(Boolean).join(' ');
+        if (!hit(text)) continue;
+        items.push({
+          kind: '贴纸',
+          title: b.name,
+          sub: `剪贴板 · 点开定位到这张纸`,
+          raw: String(text).replace(/\s+/g, ' ').slice(0, 70),
+          board: b.id,
+          sticker: st.id,
+        });
+        n++;
+      }
+    }
+  }
   return items;
 }
 
@@ -2696,14 +3582,17 @@ function searchPanel(items, q, tag, hist) {
     <section style="margin-bottom:20px">
       <div class="card-head"><h3>${esc(kind)}</h3><span class="more">${arr.length}</span></div>
       <div class="list">
-        ${arr.slice(0, 20).map((it) => `
-          <div class="li" data-run style="cursor:pointer">
+        ${arr.slice(0, 20).map((it) => {
+          const idx = items.indexOf(it);
+          return `
+          <div class="li" data-run data-idx="${idx}" style="cursor:pointer">
             <div class="li-main">
               <span class="li-title">${hl(it.title, q)}</span>
               <span class="li-sub">${esc(it.sub || '')}${it.raw ? ` · ${hl(it.raw, q)}` : ''}</span>
             </div>
             ${icon('chevR', 13)}
-          </div>`).join('')}
+          </div>`;
+        }).join('')}
       </div>
     </section>`).join('');
 }
@@ -2734,9 +3623,13 @@ export function renderSearch(ctx) {
       const input = root.querySelector('#sq');
       const sr = root.querySelector('#sr');
 
-      const paint = () => {
+      let seq = 0;
+      const paint = async () => {
+        const my = ++seq;
         const q = sq.trim().toLowerCase();
-        const items = collectItems(q, sTag);
+        if (q.length >= 2) sr.innerHTML = '<div class="hint" style="padding:22px 4px">正在翻剪贴板里的字…</div>';
+        const items = await collectItems(q, sTag);
+        if (my !== seq) return;
         sr.innerHTML = searchPanel(items, q, sTag, searchHistory());
         sr.querySelectorAll('[data-hist]').forEach((b) => b.onclick = () => {
           sq = b.dataset.hist;
@@ -2747,13 +3640,14 @@ export function renderSearch(ctx) {
           try { localStorage.removeItem(HIST_KEY); } catch { /* ignore */ }
           paint();
         });
-        sr.querySelectorAll('[data-run]').forEach((el, i) => {
+        sr.querySelectorAll('[data-run]').forEach((el) => {
           el.onclick = () => {
             rememberSearch(sq);
-            const it = items[i];
+            const it = items[Number(el.dataset.idx)];
             if (!it) return;
             if (it.note) openNoteEditor(it.note, ctx);
             else if (it.shelf) openShelfEditor(it.shelf, ctx);
+            else if (it.board) { focusStickerOnBoard(it.sticker); ctx.go('#/board/' + it.board); }
             else if (it.journal) ctx.goJournal?.(it.journal);
             else if (it.href) ctx.go(it.href);
           };
@@ -3307,6 +4201,7 @@ export const VIEWS = {
   '#/boards': { title: '剪贴板', render: (ctx) => (ctx.boardId ? renderBoard(ctx) : renderBoards(ctx)) },
   '#/calendar': { title: '日历', render: renderCalendar },
   '#/stats': { title: '统计', render: renderStats },
+  '#/year': { title: '年度回顾', render: renderYear },
   '#/booklet': { title: '装订', render: renderBooklet },
   '#/ledger': { title: '账目', render: renderLedger },
   '#/shelf': { title: '收藏', render: renderShelf },

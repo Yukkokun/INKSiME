@@ -1,8 +1,9 @@
 // insights.js — 全局日历与统计：把所有模块的时间汇到一起看
-import { list, visibleNotes, isSealed, isRest, completeTodo, toggleHabitToday, whenMs, capsuleList } from './store.js';
+import { list, visibleNotes, isSealed, isRest, toggleHabitToday, whenMs, capsuleList, put } from './store.js';
 import { icon } from './icons.js';
-import { esc, todayISO, isoOf, parseISO, addDays, WEEK_CN, fmtDateCN, fmtClock, money, num, sum, pad } from './utils.js';
-import { openSheet, closeSheet } from './ui.js';
+import { esc, todayISO, isoOf, parseISO, addDays, WEEK_CN, fmtDateCN, fmtClock, money, num, sum, pad, stripMd } from './utils.js';
+import { openSheet, closeSheet, finishTodo, toast } from './ui.js';
+import { buildShareHtml, downloadShare } from './share.js';
 import * as SND from './audio.js';
 
 function insightHead(eyebrow, title, actions = '') {
@@ -53,6 +54,8 @@ function monthCells(y, m) {
 
 /* ============================== 全局日历 ============================== */
 let calCursor = null;
+let calView = 'month';
+let weekCursor = null;
 
 export function renderCalendar(ctx) {
   const today = todayISO();
@@ -62,6 +65,10 @@ export function renderCalendar(ctx) {
   }
   const idx = dayIndex();
   const cells = monthCells(calCursor.y, calCursor.m);
+  if (!weekCursor) weekCursor = today;
+  const wStart = addDays(weekCursor, -parseISO(weekCursor).getDay());
+  const wDays = Array.from({ length: 7 }, (_, i) => addDays(wStart, i));
+  const wLabel = `${wStart.slice(2, 4)}.${wStart.slice(5).replace('-', '.')} – ${wDays[6].slice(2, 4)}.${wDays[6].slice(5).replace('-', '.')}`;
 
   const ym = `${calCursor.y}-${pad(calCursor.m + 1)}`;
   let daysWithJournal = 0;
@@ -102,12 +109,44 @@ export function renderCalendar(ctx) {
     ${insightHead('Calendar · 一天里发生的所有事', '日历')}
     <div class="card" style="margin-bottom:18px">
       <div class="cal-head">
-        <button class="btn quiet icon" id="calPrev" aria-label="上个月">${icon('chevL', 15)}</button>
-        <span class="m">${calCursor.y} 年 ${calCursor.m + 1} 月</span>
+        <button class="btn quiet icon" id="calPrev" aria-label="${calView === 'week' ? '上一周' : '上个月'}">${icon('chevL', 15)}</button>
+        <span class="m">${calView === 'week' ? `本周 · ${wLabel}` : `${calCursor.y} 年 ${calCursor.m + 1} 月`}</span>
         <button class="btn ghost sm" id="calToday" style="margin-left:8px">回到今天</button>
-        <button class="btn quiet icon" id="calNext" style="margin-left:auto" aria-label="下个月">${icon('chevR', 15)}</button>
+        <div class="seg cal-view" id="calView">
+          <button data-cv="month" class="${calView === 'month' ? 'on' : ''}">月</button>
+          <button data-cv="week" class="${calView === 'week' ? 'on' : ''}">周</button>
+        </div>
+        <button class="btn quiet icon" id="calNext" style="margin-left:auto" aria-label="${calView === 'week' ? '下一周' : '下个月'}">${icon('chevR', 15)}</button>
       </div>
-      <div class="cb-head">${WEEK_CN.map((w) => `<span>${w}</span>`).join('')}</div>
+      ${calView === 'week' ? `<div class="week-grid">
+        ${wDays.map((iso) => {
+          const b = idx.get(iso);
+          const dayTodos = (() => {
+            const m = new Map();
+            for (const t of list('todos')) {
+              const doneIso = t.status === 'done' && t.doneAt ? isoOf(new Date(t.doneAt)) : '';
+              if (t.due === iso || doneIso === iso) m.set(t.id, t);
+            }
+            return [...m.values()].sort((a, b2) => (b2.priority || 0) - (a.priority || 0));
+          })();
+          const spend = b ? sum(b.ledger.filter((e) => e.type === 'expense'), (e) => e.amount) : 0;
+          const dd = parseISO(iso);
+          return `<div class="wk-col ${iso === today ? 'today' : ''}" data-wk="${iso}">
+            <button class="wk-head" data-day="${iso}">
+              <b>${dd.getDate()}</b><span>周${WEEK_CN[dd.getDay()]}</span>
+            </button>
+            <div class="wk-body">
+              ${b && b.journal ? '<span class="wk-pill j">日记</span>' : ''}
+              ${spend ? `<span class="wk-pill l">−${num(Math.round(spend))}</span>` : ''}
+              ${b && b.habits.length ? `<span class="wk-pill h">${b.habits.length} 次打卡</span>` : ''}
+              ${dayTodos.map((t) => `<div class="wk-todo ${t.status === 'done' ? 'done' : ''}" draggable="true" data-wt="${t.id}" title="拖到别的日子改期">${esc(t.title || '未命名')}</div>`).join('')}
+              ${!dayTodos.length && !(b && (b.journal || b.ledger.length)) ? '<span class="wk-empty">—</span>' : ''}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+      <p class="hint" style="margin:10px 2px 0">把一条待办拖到另一天，截止日期就跟着改；点日期头上的数字看那天的全部记录。</p>`
+      : `<div class="cb-head">${WEEK_CN.map((w) => `<span>${w}</span>`).join('')}</div>
       <div class="calbig">${cells.map(cell).join('')}</div>
       <div class="cb-legend">
         <span><i class="d-j"></i>日记</span>
@@ -117,7 +156,7 @@ export function renderCalendar(ctx) {
         <span><i class="d-n"></i>笔记</span>
         <span><i class="d-c"></i>胶囊</span>
         <span><i class="d-rest"></i>休息日</span>
-      </div>
+      </div>`}
     </div>
 
     <div class="stats">
@@ -131,21 +170,57 @@ export function renderCalendar(ctx) {
     html,
     bind(root) {
       root.querySelector('#calPrev').onclick = () => {
-        calCursor = calCursor.m === 0 ? { y: calCursor.y - 1, m: 11 } : { y: calCursor.y, m: calCursor.m - 1 };
+        if (calView === 'week') weekCursor = addDays(weekCursor, -7);
+        else calCursor = calCursor.m === 0 ? { y: calCursor.y - 1, m: 11 } : { y: calCursor.y, m: calCursor.m - 1 };
         SND.pageTurn();
         ctx.rerender();
       };
       root.querySelector('#calNext').onclick = () => {
-        calCursor = calCursor.m === 11 ? { y: calCursor.y + 1, m: 0 } : { y: calCursor.y, m: calCursor.m + 1 };
+        if (calView === 'week') weekCursor = addDays(weekCursor, 7);
+        else calCursor = calCursor.m === 11 ? { y: calCursor.y + 1, m: 0 } : { y: calCursor.y, m: calCursor.m + 1 };
         SND.pageTurn();
         ctx.rerender();
       };
       root.querySelector('#calToday').onclick = () => {
         const d = parseISO(todayISO());
         calCursor = { y: d.getFullYear(), m: d.getMonth() };
+        weekCursor = todayISO();
         ctx.rerender();
       };
+      root.querySelectorAll('#calView [data-cv]').forEach((b) => b.onclick = () => {
+        calView = b.dataset.cv;
+        weekCursor = weekCursor || todayISO();
+        ctx.rerender();
+      });
       root.querySelectorAll('[data-day]').forEach((b) => b.onclick = () => openDay(b.dataset.day, idx, ctx));
+
+      // 周视图：拖一条待办到另一天 = 改 due
+      let dragId = '';
+      root.querySelectorAll('[data-wt]').forEach((el) => {
+        el.addEventListener('dragstart', (e) => {
+          dragId = el.dataset.wt;
+          el.classList.add('dragging');
+          try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch { /* ignore */ }
+        });
+        el.addEventListener('dragend', () => { el.classList.remove('dragging'); root.querySelectorAll('.wk-col').forEach((c) => c.classList.remove('over')); });
+      });
+      root.querySelectorAll('.wk-col').forEach((col) => {
+        col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('over'); });
+        col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
+        col.addEventListener('drop', (e) => {
+          e.preventDefault();
+          col.classList.remove('over');
+          const id = dragId || e.dataTransfer.getData('text/plain');
+          const t = list('todos').find((x) => x.id === id);
+          dragId = '';
+          if (!t) return;
+          if (t.due === col.dataset.wk) return;
+          put('todos', { ...t, due: col.dataset.wk });
+          SND.tick(0.03);
+          toast(`已挪到 ${col.dataset.wk.slice(5).replace('-', '.')}`);
+          ctx.rerender();
+        });
+      });
     },
   };
 }
@@ -284,9 +359,13 @@ function openDay(iso, idx, ctx) {
         };
 
         bodyEl.querySelectorAll('[data-tday]').forEach((c) => {
-          c.onclick = (ev) => {
+          c.onclick = async (ev) => {
             ev.stopPropagation();
-            completeTodo(c.dataset.tday);
+            const t0 = list('todos').find((x) => x.id === c.dataset.tday);
+            if (!t0) return;
+            let ok = false;
+            await finishTodo(t0, { onDone: () => { ok = true; } });
+            if (!ok) return;
             SND.tick();
             idx = dayIndex();                       // 数据变了，索引重算
             const t = list('todos').find((x) => x.id === c.dataset.tday);
@@ -449,6 +528,20 @@ export function renderStats(ctx) {
   const chars = yJournals.reduce((n, j) => n + (j.body || '').length, 0);
   const longestEntry = yJournals.reduce((best, j) => ((j.body || '').length > (best.body || '').length ? j : best), { body: '' });
 
+  /* 预计 vs 实际：只有两边都记了才算，免得一堆 0 把平均拉平 */
+  const estCmp = yTodos.filter((t) => t.status === 'done' && Number(t.est) > 0 && Number(t.actual) > 0);
+  const sumEst = estCmp.reduce((n, t) => n + Number(t.est), 0);
+  const sumAct = estCmp.reduce((n, t) => n + Number(t.actual), 0);
+  const accurate = estCmp.filter((t) => Math.abs(Number(t.actual) - Number(t.est)) <= Number(t.est) * 0.25).length;
+  const worstEst = [...estCmp].sort((a, b) => (Number(b.actual) / Number(b.est)) - (Number(a.actual) / Number(a.est))).slice(0, 3);
+  const hm = (mins) => {
+    const n = Math.max(0, Math.round(Number(mins) || 0));
+    if (n < 60) return `${n} 分`;
+    const h = Math.floor(n / 60);
+    const r = n % 60;
+    return r ? `${h} 小时 ${r} 分` : `${h} 小时`;
+  };
+
   // 待办 / 收藏 / 胶囊
   const doneTodos = yTodos.filter((t) => t.status === 'done').length;
   const todoRate = yTodos.length ? Math.round((doneTodos / yTodos.length) * 100) : 0;
@@ -462,6 +555,7 @@ export function renderStats(ctx) {
         <button class="btn quiet icon" id="yrPrev">${icon('chevL', 15)}</button>
         <span class="mono" style="font-size:12.5px">${statYear}</span>
         <button class="btn quiet icon" id="yrNext">${icon('chevR', 15)}</button>
+        <button class="btn ghost sm" id="yrOpen" style="margin-left:8px">这一年 ${icon('chevR', 13)}</button>
       </div>`)}
 
     <div class="stats">
@@ -530,6 +624,28 @@ export function renderStats(ctx) {
     </div>
 
     <section class="card" style="margin-top:18px">
+      <div class="card-head"><h3>预估 vs 实际</h3>
+        <span class="more">${estCmp.length ? `${estCmp.length} 件都记了时间` : '还没有同时记下预计和实际'}</span></div>
+      ${estCmp.length ? `
+        <div class="ec-sum">
+          <span>预计 <b class="mono">${hm(sumEst)}</b></span>
+          <span>实际 <b class="mono">${hm(sumAct)}</b></span>
+          <span class="${sumAct > sumEst ? 'accent' : ''}">${sumAct > sumEst ? '多花' : '省下'} <b class="mono">${hm(Math.abs(sumAct - sumEst))}</b></span>
+          <span>估得准 <b>${accurate}</b>/${estCmp.length}（±25%）</span>
+        </div>
+        <div class="ec-bars">
+          <div class="ec-row"><span>预计</span><i class="ec-track"><b style="width:${Math.max(4, (sumEst / Math.max(sumEst, sumAct)) * 100)}%"></b></i></div>
+          <div class="ec-row act"><span>实际</span><i class="ec-track"><b style="width:${Math.max(4, (sumAct / Math.max(sumEst, sumAct)) * 100)}%"></b></i></div>
+        </div>
+        ${worstEst.length ? `<div class="ec-worst">
+          <span class="hint">最容易估错的</span>
+          ${worstEst.map((t) => `<div class="ec-item"><span>${esc(t.title || '未命名')}</span>
+            <i>${hm(t.est)} → ${hm(t.actual)}</i></div>`).join('')}
+        </div>` : ''}`
+        : '<p class="hint" style="margin:8px 2px 0">给待办填一个「预计用时」，完成时记下实际用了多久，这里就会出现偏差。</p>'}
+    </section>
+
+    <section class="card" style="margin-top:18px">
       <div class="card-head"><h3>这一年里</h3><span class="more">${statYear}</span></div>
       <div class="stat-grid">
         <div><b>${chars.toLocaleString('zh-CN')}</b><span>日记字数</span></div>
@@ -559,6 +675,7 @@ export function renderStats(ctx) {
     bind(root) {
       root.querySelector('#yrPrev').onclick = () => { statYear -= 1; ctx.rerender(); };
       root.querySelector('#yrNext').onclick = () => { statYear += 1; ctx.rerender(); };
+      root.querySelector('#yrOpen').onclick = () => ctx.go('#/year/' + statYear);
     },
   };
 }
@@ -619,6 +736,192 @@ export function renderBooklet(ctx) {
       root.querySelector('#bkPrev').onclick = () => shift(-1);
       root.querySelector('#bkNext').onclick = () => shift(1);
       root.querySelector('#bkPrint').onclick = () => window.print();
+    },
+  };
+}
+
+/* ============================== 年度回顾 ============================== */
+const YR_MONTHS = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '腊月'];
+
+function askYearPass() {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (v) => { if (settled) return; settled = true; closeSheet(true); resolve(v); };
+    openSheet({
+      title: '加密分享这一年',
+      sub: '对方需要这个口令才能打开',
+      narrow: true,
+      body: `<label class="field" style="margin:0"><span class="lab">口令</span>
+          <input class="input" id="ypPw" type="password" placeholder="至少 4 位" data-autofocus></label>
+        <p class="hint" style="margin-top:12px">导出的文件里只有密文。口令请通过另一个渠道发给对方。</p>`,
+      footer: `<button class="btn ghost sm" id="ypCancel">取消</button>
+        <button class="btn sm" id="ypGo" style="margin-left:auto">生成文件</button>`,
+      onMount(sheet) {
+        const go = () => {
+          const v = sheet.querySelector('#ypPw').value;
+          if (v.length < 4) return toast('口令至少 4 位', 'err');
+          done(v);
+        };
+        sheet.querySelector('#ypGo').onclick = go;
+        sheet.querySelector('#ypPw').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+        sheet.querySelector('#ypCancel').onclick = () => done(null);
+      },
+      onClose() { if (!settled) { settled = true; resolve(null); } },
+    });
+  });
+}
+
+export function renderYear(ctx) {
+  const year = Number(ctx.year) || Number(todayISO().slice(0, 4));
+  const ystr = String(year);
+  const inYear = (r) => new Date(whenMs(r) || 0).getFullYear() === year;
+
+  const journals = list('journal').filter((j) => (j.date || '').startsWith(ystr) && (j.body || '').trim());
+  const notes = visibleNotes().filter((n) => new Date(n.createdAt || n.updatedAt || 0).getFullYear() === year);
+  const todos = list('todos').filter(inYear);
+  const doneTodos = todos.filter((t) => t.status === 'done');
+  const ledger = list('ledger').filter((e) => (e.date || '').startsWith(ystr));
+  const spend = sum(ledger.filter((e) => e.type === 'expense'), (e) => e.amount);
+  const income = sum(ledger.filter((e) => e.type === 'income'), (e) => e.amount);
+  const chars = journals.reduce((n, j) => n + (j.body || '').length, 0);
+  const books = list('shelf').filter((s) => s.status === 'done' && String(s.finishedAt || '').slice(0, 4) === ystr);
+
+  const active = new Set();
+  journals.forEach((j) => active.add(j.date));
+  doneTodos.forEach((t) => { if (t.doneAt) active.add(isoOf(new Date(t.doneAt))); });
+  ledger.forEach((e) => { if (e.date) active.add(e.date); });
+  notes.forEach((n) => { if (n.at) active.add(n.at.slice(0, 10)); else active.add(isoOf(new Date(n.updatedAt || n.createdAt || 0))); });
+  list('habits').forEach((h) => Object.keys(h.history || {}).filter((d) => d.startsWith(ystr)).forEach((d) => active.add(d)));
+  const activeDays = [...active].filter((d) => d.startsWith(ystr)).sort();
+  let longest = 0;
+  let run = 0;
+  let prev = null;
+  for (const d of activeDays) {
+    run = prev && addDays(prev, 1) === d ? run + 1 : 1;
+    if (run > longest) longest = run;
+    prev = d;
+  }
+
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const mm = `${ystr}-${pad(i + 1)}`;
+    const js = journals.filter((j) => j.date.startsWith(mm));
+    const longestEntry = js.reduce((best, j) => ((j.body || '').length > (best.body || '').length ? j : best), { body: '' });
+    const led = ledger.filter((e) => (e.date || '').startsWith(mm));
+    const done = doneTodos.filter((t) => t.doneAt && isoOf(new Date(t.doneAt)).startsWith(mm));
+    return {
+      i: i + 1,
+      js: js.length,
+      done: done.length,
+      spend: sum(led.filter((e) => e.type === 'expense'), (e) => e.amount),
+      quote: longestEntry.body ? stripMd(longestEntry.body).replace(/\s+/g, ' ').trim().slice(0, 88) : '',
+      title: longestEntry.title || '',
+    };
+  });
+
+  const tagMap = new Map();
+  notes.forEach((n) => (n.tags || []).forEach((t) => tagMap.set(t, (tagMap.get(t) || 0) + 1)));
+  const tags = [...tagMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+  /* 当年的热力图：和统计页同一套 weight，只是放在年度页上 */
+  const yIdx = dayIndex();
+  const heatStart = `${year}-01-01`;
+  const heatDays = Math.round((parseISO(`${year}-12-31`) - parseISO(heatStart)) / 86400000) + 1;
+  const heatCells = [];
+  for (let i = 0; i < parseISO(heatStart).getDay(); i++) heatCells.push('<i class="hm-cell out"></i>');
+  for (let i = 0; i < heatDays; i++) {
+    const iso = addDays(heatStart, i);
+    const w = weight(yIdx.get(iso));
+    const lvl = w === 0 ? 0 : w <= 1 ? 1 : w <= 3 ? 2 : w <= 6 ? 3 : 4;
+    heatCells.push(`<i class="hm-cell l${lvl}" title="${iso} · ${w || 0} 条"></i>`);
+  }
+  while (heatCells.length % 7) heatCells.push('<i class="hm-cell out"></i>');
+
+  const yearText = () => {
+    const lines = [`${year} · 这一年`, '', `记录 ${activeDays.length} 天 · 日记 ${journals.length} 篇 · ${chars} 字`,
+      `待办完成 ${doneTodos.length}/${todos.length} · 收支 ${money(income)} / ${money(spend)}`, ''];
+    for (const m of months) {
+      if (!m.js && !m.done && !m.spend) continue;
+      lines.push(`${YR_MONTHS[m.i - 1]}${m.quote ? `：${m.quote}` : `：${m.js} 篇日记${m.done ? `，完成 ${m.done} 件事` : ''}`}`);
+    }
+    lines.push('', '来自 INKSiME');
+    return lines.join('\n');
+  };
+
+  const html = `
+    <div class="yr-head">
+      <button class="btn ghost sm" id="yrBack">${icon('chevL', 14)} 统计</button>
+      <div class="yr-actions">
+        <button class="btn ghost sm" id="yrCopy">复制文字</button>
+        <button class="btn sm" id="yrShare">加密分享</button>
+      </div>
+    </div>
+
+    <article class="year-sheet">
+      <header class="yr-hero">
+        <div class="yr-kicker">THE YEAR IN INK</div>
+        <h1>${year}</h1>
+        <p>这一年，你在 ${activeDays.length} 天里留下过字。<br>
+          共 ${journals.length} 篇日记、${notes.length} 则笔记、${doneTodos.length} 件做完的事。</p>
+      </header>
+
+      <div class="yr-stats">
+        <div><b>${chars.toLocaleString('zh-CN')}</b><span>日记字数</span></div>
+        <div><b>${journals.length}</b><span>篇日记</span></div>
+        <div><b>${doneTodos.length}<small>/${todos.length}</small></b><span>待办完成</span></div>
+        <div><b>${longest}<small>天</small></b><span>最长连续</span></div>
+        <div><b>${books.length}</b><span>读完的书影</span></div>
+        <div><b class="mono">${money(spend)}</b><span>这一年支出</span></div>
+      </div>
+
+      <div class="yr-heat">
+        <div class="heat">${heatCells.join('')}</div>
+        <div class="hm-legend"><span>少</span><i class="hm-cell l0"></i><i class="hm-cell l1"></i><i class="hm-cell l2"></i><i class="hm-cell l3"></i><i class="hm-cell l4"></i><span>多</span></div>
+      </div>
+
+      <div class="yr-months">
+        ${months.map((m) => `<section class="yr-m ${m.quote ? '' : 'empty'}">
+          <div class="yr-mh"><b>${pad(m.i)}</b><span>${YR_MONTHS[m.i - 1]}</span>
+            <i>${m.js ? `${m.js} 篇` : ''}${m.done ? ` · ${m.done} 件` : ''}${m.spend ? ` · ${money(m.spend)}` : ''}</i></div>
+          <p class="yr-q">${m.quote ? `「${esc(m.quote)}${m.quote.length >= 88 ? '…' : ''}」` : '<span class="dim">这个月没有留下字。</span>'}</p>
+        </section>`).join('')}
+      </div>
+
+      ${tags.length ? `<div class="yr-tags">
+        <span class="yr-tag-h">这一年想得最多的是</span>
+        ${tags.map(([t, n]) => `<span class="yr-tag">#${esc(t)}<i>${n}</i></span>`).join('')}
+      </div>` : ''}
+
+      <footer class="yr-foot">
+        <span>INKS<span class="bi">ı<span class="idot"></span></span>ME</span>
+        <i>${year} · 私人记录馆</i>
+      </footer>
+    </article>`;
+
+  return {
+    html,
+    bind(root) {
+      root.querySelector('#yrBack').onclick = () => ctx.go('#/stats');
+      root.querySelector('#yrCopy').onclick = async () => {
+        const text = yearText();
+        try {
+          await navigator.clipboard.writeText(text);
+          toast('已复制这一年的文字');
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); toast('已复制'); } catch { toast('复制失败', 'err'); }
+          ta.remove();
+        }
+      };
+      root.querySelector('#yrShare').onclick = async () => {
+        const pw = await askYearPass();
+        if (!pw) return;
+        const html2 = await buildShareHtml({ title: `${year} 年 · 这一年`, body: yearText(), passphrase: pw });
+        downloadShare(html2, `INKSiME-${year}`);
+        toast('已生成加密文件');
+      };
     },
   };
 }

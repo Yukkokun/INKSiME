@@ -1,6 +1,7 @@
 // ui.js — toasts, confirmations, the editor sheet.
 import { $, esc } from './utils.js';
 import { icon } from './icons.js';
+import { completeTodo } from './store.js';
 import * as SND from './audio.js';
 
 export function toast(msg, kind = 'ok', ms = 2800) {
@@ -92,13 +93,13 @@ export function sheetOpen() {
   return $('#overlay')?.classList.contains('open');
 }
 
-export function openSheet({ title, sub = '', body, footer = '', narrow = false, silent = false, onMount, onClose }) {
+export function openSheet({ title, sub = '', body, footer = '', narrow = false, wide = false, silent = false, onMount, onClose }) {
   const ov = $('#overlay');
   if (!ov) return;
   onCloseHook = onClose || null;
   ov.innerHTML = `
     <div class="sheet-bg" data-sheet-close></div>
-    <section class="sheet ${narrow ? 'narrow' : ''}" role="dialog" aria-modal="true">
+    <section class="sheet ${narrow ? 'narrow' : ''} ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">
       <header class="sheet-head">
         <h2>${esc(title)}</h2>
         ${sub ? `<span class="hint" style="margin-left:2px">${esc(sub)}</span>` : ''}
@@ -604,3 +605,75 @@ export function contextMenu({ x, y, items, onClose } = {}) {
   return { close: closeContextMenu };
 }
 
+
+/* ---------- 完成待办时问一句：实际用了多久 ----------
+   用独立的浮层而不是 openSheet：日历的"当天"抽屉本身就是一个 sheet，
+   再开一个会把底下那个直接冲掉。 */
+function askActual(todo) {
+  return new Promise((resolve) => {
+    const est = Math.max(1, Math.round(Number(todo.est) || 0));
+    const presets = [...new Set([est, Math.round(est / 2), Math.round(est * 1.5), 15, 30, 60, 90]
+      .filter((n) => n >= 1))].slice(0, 5);
+    const host = document.createElement('div');
+    host.className = 'tp-wrap';
+    host.innerHTML = `
+      <div class="tp-bg"></div>
+      <div class="tp-card" role="dialog" aria-modal="true" aria-label="实际用时">
+        <div class="tp-head">${icon('clock', 14)}<span>做完了，实际用了多久？</span></div>
+        <p class="tp-sub">预计 ${est} 分钟 · 记下来，统计里才看得出你估得准不准</p>
+        <div class="tp-chips">${presets.map((n) => `<button type="button" data-min="${n}">${n} 分</button>`).join('')}</div>
+        <label class="tp-input"><input type="number" min="0" max="1440" step="1" inputmode="numeric" value="${est}" aria-label="实际分钟"><span>分钟</span></label>
+        <div class="tp-foot">
+          <button type="button" class="btn ghost sm" data-skip>不记时间</button>
+          <button type="button" class="btn sm" data-ok>完成</button>
+        </div>
+      </div>`;
+    document.body.appendChild(host);
+    const input = host.querySelector('input');
+    let settled = false;
+    const done = (v) => {
+      if (settled) return;
+      settled = true;
+      host.remove();
+      document.removeEventListener('keydown', onKey, true);
+      SND.tick(0.02);
+      resolve(v);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); done(null); }
+      if (e.key === 'Enter' && document.activeElement === input) { e.preventDefault(); done(Math.max(0, Number(input.value) || 0)); }
+    };
+    host.querySelectorAll('[data-min]').forEach((b) => b.onclick = () => { input.value = b.dataset.min; input.focus(); });
+    host.querySelector('[data-ok]').onclick = () => done(Math.max(0, Number(input.value) || 0));
+    host.querySelector('[data-skip]').onclick = () => done('skip');
+    host.querySelector('.tp-bg').onclick = () => done(null);
+    document.addEventListener('keydown', onKey, true);
+    setTimeout(() => { input.focus(); input.select(); }, 30);
+  });
+}
+
+/** 勾一条待办：有预计时间就先问实际，没有就直接完成。取消问询 = 不完成。 */
+let finishingTodo = false;
+
+export async function finishTodo(todo, { onDone } = {}) {
+  if (!todo || finishingTodo) return null;
+  finishingTodo = true;
+  try {
+    if (todo.status === 'done') {
+      const r = completeTodo(todo.id);
+      onDone?.(r);
+      return r;
+    }
+    let actual = null;
+    if (Number(todo.est) > 0) {
+      const v = await askActual(todo);
+      if (v == null) return null;
+      if (v !== 'skip') actual = v;
+    }
+    const r = completeTodo(todo.id, { actual });
+    onDone?.(r);
+    return r;
+  } finally {
+    finishingTodo = false;
+  }
+}
