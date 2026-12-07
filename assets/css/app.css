@@ -5358,3 +5358,168 @@ body.branching .board-view{cursor:cell}
 @media (max-width:900px){
   .yr-heat .hm-cell{width:7px;height:7px}
 }
+
+/* ==========================================================================
+   2026-12-07 · 引用 / 此刻 / 主动打卡 / 子任务门禁
+   ========================================================================== */
+
+/* ---------- 富文本正文 ---------- */
+.rich-input{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;outline:none;cursor:text}
+.rich-input:empty::before{content:attr(data-placeholder);color:var(--ink-4);pointer-events:none}
+.rich-input img{max-width:100%;border-radius:2px;margin:8px 0;display:block}
+.rich-input br{line-height:1.85}
+
+/* ---------- 行内引用 chip ---------- */
+.mention{
+  display:inline;white-space:nowrap;cursor:pointer;text-decoration:none;
+  color:var(--ink);border-bottom:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));
+  background:color-mix(in srgb,var(--accent) 7%,transparent);
+  border-radius:2px;padding:0 2px;transition:background-color .15s,border-color .15s;
+}
+.mention:hover{background:color-mix(in srgb,var(--accent) 14%,transparent);border-bottom-color:var(--accent)}
+.mention::selection{background:color-mix(in srgb,var(--accent) 24%,transparent)}
+::highlight(mention-hit){background-color:color-mix(in srgb,var(--accent) 20%,transparent);color:inherit}
+
+/* 从引用跳过来时，告诉你可以回去 */
+.note-return{
+  display:inline-flex;align-items:center;gap:5px;margin:0 0 12px;padding:4px 9px;
+  border:1px solid var(--line);border-radius:99px;background:var(--paper-2);
+  font:inherit;font-size:10.5px;color:var(--ink-3);cursor:pointer;
+}
+.note-return:hover{border-color:var(--ink-4);color:var(--ink)}
+
+/* ---------- 引用选择器 ---------- */
+.ref-pop{position:fixed;inset:0;z-index:95}
+.ref-bg{position:absolute;inset:0;background:rgba(18,16,13,.38);animation:fade .16s var(--ease)}
+.ref-card{
+  position:absolute;left:50%;top:16%;transform:translateX(-50%);
+  width:min(520px,92vw);max-height:min(70vh,560px);display:flex;flex-direction:column;
+  background:var(--paper);border:1px solid var(--line);border-radius:3px;box-shadow:var(--sh-lg);
+  animation:viewIn .2s var(--ease);overflow:hidden;
+}
+.ref-head{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.ref-head button{margin-left:auto}
+.ref-input{
+  margin:0 14px 8px;padding:8px 1px;border:0;border-bottom:1px solid var(--line);
+  background:none;font:inherit;font-size:14px;color:var(--ink);outline:none;
+}
+.ref-list{flex:1;overflow:auto;padding:2px 6px 8px;min-height:80px}
+.ref-item{
+  display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;
+  border:0;background:none;border-radius:3px;padding:8px 9px;cursor:pointer;min-width:0;
+}
+.ref-item:hover,.ref-item.on{background:var(--paper-3)}
+.ref-kind{flex:0 0 auto;font-family:var(--f-mono);font-size:8.5px;letter-spacing:.08em;color:var(--ink-4);border:1px solid var(--line);border-radius:2px;padding:2px 4px;margin-top:2px}
+.ref-main{flex:1;min-width:0}
+.ref-main b{display:block;font-family:var(--f-serif);font-size:13.5px;font-weight:500;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ref-main small{display:block;font-size:10.5px;color:var(--ink-3);line-height:1.45;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ref-pin{flex:0 0 auto;font-size:8.5px;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:99px;padding:1px 5px}
+.ref-empty{font-size:11px;color:var(--ink-4);text-align:center;padding:26px 10px;margin:0}
+.ref-foot{padding:8px 14px;border-top:1px solid var(--line-2);font-size:9.5px;color:var(--ink-4);letter-spacing:.02em}
+
+/* ---------- 右键引用 ---------- */
+.quote-menu{
+  position:fixed;z-index:96;min-width:150px;padding:4px;background:var(--paper);
+  border:1px solid var(--line);border-radius:3px;box-shadow:var(--sh-lg);animation:viewIn .12s var(--ease);
+}
+.quote-menu button{
+  display:flex;align-items:center;gap:7px;width:100%;text-align:left;border:0;background:none;
+  padding:7px 9px;border-radius:2px;font:inherit;font-size:12px;color:var(--ink);cursor:pointer;
+}
+.quote-menu button:hover{background:var(--paper-3)}
+
+/* ---------- 此刻 FAB / 面板 ---------- */
+.moment-fab{
+  position:fixed;right:22px;bottom:24px;z-index:70;width:58px;height:58px;border-radius:50%;
+  border:1px solid color-mix(in srgb,var(--ink) 82%,transparent);background:var(--ink);color:var(--paper);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  cursor:pointer;box-shadow:0 10px 24px -12px rgba(20,16,10,.55),0 2px 0 rgba(255,255,255,.08) inset;
+  transition:transform .18s var(--ease),box-shadow .18s var(--ease);animation:viewIn .24s var(--ease);
+}
+.moment-fab:hover{transform:translateY(-2px) scale(1.03)}
+.moment-fab .mf-label{font-size:8px;letter-spacing:.12em;line-height:1}
+.moment-fab .mf-n{
+  position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:99px;
+  background:var(--accent);color:#fff;font-family:var(--f-mono);font-size:9px;font-weight:500;
+  display:flex;align-items:center;justify-content:center;padding:0 4px;border:2px solid var(--paper);
+}
+.moment-panel{
+  position:fixed;right:22px;bottom:92px;z-index:70;width:min(360px,92vw);max-height:min(58vh,480px);
+  background:var(--paper);border:1px solid var(--line);border-radius:3px;box-shadow:var(--sh-lg);
+  display:flex;flex-direction:column;animation:viewIn .2s var(--ease);
+}
+.moment-panel[hidden]{display:none}
+.mp-head{display:flex;align-items:baseline;gap:8px;padding:12px 14px 9px;border-bottom:1px solid var(--line-2)}
+.mp-head span{font-family:var(--f-serif);font-size:15px}
+.mp-head i{font-family:var(--f-mono);font-size:8px;letter-spacing:.18em;font-style:normal;color:var(--ink-4)}
+.mp-head button{margin-left:auto}
+.mp-list{overflow:auto;padding:4px}
+.mp-item{display:flex;align-items:center;gap:9px;padding:8px 8px;border-radius:3px;cursor:pointer;min-width:0}
+.mp-item:hover{background:var(--paper-3)}
+.mp-ico{flex:0 0 auto;color:var(--ink-3)}
+.mp-main{flex:1;min-width:0}
+.mp-main b{display:block;font-family:var(--f-serif);font-size:12.5px;font-weight:500;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-main small{display:block;font-size:9.5px;color:var(--ink-3);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-pin{flex:0 0 auto;font-size:8px;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:99px;padding:1px 4px}
+.mp-x{flex:0 0 auto;opacity:.55}
+.mp-x:hover{opacity:1}
+.mp-empty{padding:22px 16px;text-align:center;font-size:11px;line-height:1.7;color:var(--ink-4);margin:0}
+.mp-foot{padding:8px 14px;border-top:1px solid var(--line-2);font-size:9.5px;color:var(--ink-4)}
+
+.moment-ask{
+  position:fixed;right:22px;bottom:92px;z-index:96;width:min(300px,92vw);
+  background:var(--paper);border:1px solid var(--line);border-radius:3px;box-shadow:var(--sh-lg);
+  padding:14px 15px 12px;animation:viewIn .18s var(--ease);
+}
+.ma-head{font-size:12px;font-weight:500}
+.ma-sub{font-size:10px;color:var(--ink-3);margin:4px 0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ma-lab{display:block;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-bottom:4px}
+.ma-input{width:100%;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-size:13px;color:var(--ink);padding:5px 1px;outline:none}
+.ma-foot{display:flex;gap:6px;justify-content:flex-end;margin-top:12px}
+
+/* ---------- 子任务门禁 ---------- */
+.check.locked{opacity:.32;cursor:not-allowed;border-style:dashed;background:transparent}
+.sub-all{
+  margin:3px 0 2px 20px;align-self:flex-start;border:0;background:none;padding:2px 0;
+  font:inherit;font-size:10.5px;color:var(--accent);cursor:pointer;border-bottom:1px dotted color-mix(in srgb,var(--accent) 45%,transparent);
+}
+.sub-all:hover{border-bottom-style:solid}
+
+/* ---------- 主动打卡 ---------- */
+.adhoc-card{margin-bottom:18px}
+.adhoc-sug{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}
+.adhoc-sug .chip i{font-family:var(--f-mono);font-size:8.5px;font-style:normal;color:var(--ink-4);margin-left:4px}
+.adhoc-row{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--line-2);min-width:0}
+.adhoc-row:last-child{border-bottom:0}
+.adhoc-row .li-main{flex:1;min-width:0}
+.adhoc-row b{display:block;font-size:12.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adhoc-row small{display:block;font-size:10px;color:var(--ink-3);margin-top:1px}
+.adhoc-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:0 0 auto;opacity:.75}
+.adhoc-line{margin-top:9px;padding-top:8px;border-top:1px dashed var(--line);font-size:10px;color:var(--ink-3)}
+.adhoc-habit{display:flex;align-items:flex-start;gap:7px;font-size:11px;color:var(--ink-2);line-height:1.5;margin:0 0 12px}
+.adhoc-habit input{margin-top:2px}
+
+@media (max-width:640px){
+  .moment-fab{right:14px;bottom:16px;width:52px;height:52px}
+  .moment-panel{right:14px;left:14px;width:auto;bottom:78px}
+  .moment-ask{right:14px;left:14px;width:auto;bottom:78px}
+  .ref-card{top:10%;max-height:80vh}
+  .note-return{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+
+/* 抽屉打开时，把「此刻」抬到抽屉底栏上方，别挡住"保存/完成" */
+body.sheet-open .moment-fab{bottom:88px}
+body.sheet-open .moment-panel,body.sheet-open .moment-ask{bottom:156px}
+@media (max-width:640px){
+  body.sheet-open .moment-fab{bottom:82px}
+  body.sheet-open .moment-panel,body.sheet-open .moment-ask{bottom:142px}
+}
+
+/* 双击引用改显示文字 */
+.mention-edit{
+  position:fixed;z-index:97;width:232px;padding:10px 11px 9px;background:var(--paper);
+  border:1px solid var(--line);border-radius:3px;box-shadow:var(--sh-lg);animation:viewIn .14s var(--ease);
+}
+.mention-edit label{display:block;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin-bottom:4px}
+.mention-edit input{width:100%;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-size:13px;color:var(--ink);padding:4px 1px;outline:none}
+.mention-edit .me-foot{display:flex;justify-content:flex-end;gap:6px;margin-top:9px}

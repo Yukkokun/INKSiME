@@ -1,5 +1,5 @@
 // insights.js — 全局日历与统计：把所有模块的时间汇到一起看
-import { list, visibleNotes, isSealed, isRest, toggleHabitToday, whenMs, capsuleList, put } from './store.js';
+import { list, visibleNotes, isSealed, isRest, toggleHabitToday, whenMs, capsuleList, put, todoProgress } from './store.js';
 import { icon } from './icons.js';
 import { esc, todayISO, isoOf, parseISO, addDays, WEEK_CN, fmtDateCN, fmtClock, money, num, sum, pad, stripMd } from './utils.js';
 import { openSheet, closeSheet, finishTodo, toast } from './ui.js';
@@ -254,14 +254,18 @@ function openDay(iso, idx, ctx) {
           <button class="mini" data-open-journal>这天还是空白，去写一句</button></div>`}
 
       <div class="day-sec"><h4>待办 <span class="cnt" data-count="todos">${b.todos.filter((t) => t.status === 'done').length}/${b.todos.length}</span></h4>
-        ${b.todos.length ? b.todos.map((t) => `<button type="button" class="li day-todo${t.status === 'done' ? ' done' : ''}"
+        ${b.todos.length ? b.todos.map((t) => {
+          const p = todoProgress(t);
+          const locked = !!(p && p.done < p.total && t.status !== 'done');
+          return `<button type="button" class="li day-todo${t.status === 'done' ? ' done' : ''}"
           data-tday="${t.id}" role="checkbox" aria-checked="${t.status === 'done' ? 'true' : 'false'}"
-          title="点一下${t.status === 'done' ? '取消完成' : '标记完成'}">
-          <span class="check ${t.status === 'done' ? 'on' : ''}">${icon('check', 10)}</span>
+          ${locked ? 'disabled aria-disabled="true"' : ''}
+          title="${locked ? '先把子任务做完' : `点一下${t.status === 'done' ? '取消完成' : '标记完成'}`}">
+          <span class="check ${t.status === 'done' ? 'on' : ''} ${locked ? 'locked' : ''}">${icon('check', 10)}</span>
           <div class="li-main"><span class="li-title${t.status === 'done' ? ' strike' : ''}">${esc(t.title)}</span>
           ${(t.place || t.people) ? `<span class="li-sub">${[t.place, t.people ? `与 ${t.people}` : ''].filter(Boolean).map(esc).join(' · ')}</span>` : ''}</div>
           ${t.priority ? `<span class="pri p${t.priority}"></span>` : ''}
-        </button>`).join('')
+        </button>`; }).join('')
           : '<div class="hint">这天没有待办。想加一条？用下面的「加待办」。</div>'}
       </div>
 
@@ -548,6 +552,7 @@ export function renderStats(ctx) {
   const shelf = list('shelf');
   const shelfDone = shelf.filter((x) => x.status === 'done').length;
   const caps = capsuleList();
+  const yCheckins = list('checkins').filter((c) => (c.date || '').startsWith(String(statYear))).length;
 
   const html = `
     ${insightHead('Stats · 回头看看', '统计',
@@ -654,6 +659,7 @@ export function renderStats(ctx) {
         <div><b>${money(exp)}</b><span>这一年支出</span></div>
         <div><b>${shelfDone}<small>/${shelf.length}</small></b><span>收藏完成</span></div>
         <div><b>${caps.filter((c) => c.sealedUntil && new Date(c.sealedUntil).getFullYear() === statYear).length}</b><span>时间胶囊</span></div>
+        <div><b>${yCheckins}</b><span>主动打卡</span></div>
       </div>
       ${longestEntry.body ? `<p class="hint" style="margin:12px 2px 0">最长的一篇：${esc(longestEntry.title || '无标题')} · ${(longestEntry.body || '').length} 字</p>` : ''}
     </section>
@@ -785,6 +791,7 @@ export function renderYear(ctx) {
   const income = sum(ledger.filter((e) => e.type === 'income'), (e) => e.amount);
   const chars = journals.reduce((n, j) => n + (j.body || '').length, 0);
   const books = list('shelf').filter((s) => s.status === 'done' && String(s.finishedAt || '').slice(0, 4) === ystr);
+  const yCheckins = list('checkins').filter((c) => (c.date || '').startsWith(ystr)).length;
 
   const active = new Set();
   journals.forEach((j) => active.add(j.date));

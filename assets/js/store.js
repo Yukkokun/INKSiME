@@ -5,7 +5,7 @@ import { MemoryBackend } from './backend.js';
 import { demoVault, demoBoard } from './demo.js';
 import { uid, todayISO, addDays, isoOf, parseISO, debounce, sealMs } from './utils.js';
 
-export const COLLECTIONS = ['notes', 'todos', 'journal', 'habits', 'ledger', 'shelf', 'accounts', 'recurring'];
+export const COLLECTIONS = ['notes', 'todos', 'journal', 'habits', 'ledger', 'shelf', 'accounts', 'recurring', 'checkins'];
 
 export const S = {
   backend: null,
@@ -72,7 +72,7 @@ function emptyVault(username, displayName) {
     profile: { username, displayName: displayName || username },
     settings: { theme: 'light', weekStart: 1, sound: true, soundVol: 0.75, soundTouch: 'std', soundWrite: false, unsealRitual: true },
     notes: [], todos: [], journal: [], habits: [], ledger: [], shelf: [],
-    accounts: [], recurring: [],
+    accounts: [], recurring: [], checkins: [],
     boards: [],
     restDays: {},
     digests: {},
@@ -945,6 +945,10 @@ export function completeTodo(id, { actual = null } = {}) {
   if (!t) return null;
   if (t.status === 'done') return put('todos', { ...t, status: 'todo', doneAt: null });
 
+  // 有子任务就必须先把它们做完：界面会把勾选框锁住，这里再兜一层。
+  const prog = todoProgress(t);
+  if (prog && prog.done < prog.total) return null;
+
   const doneAt = Date.now();
   const patch = { ...t, status: 'done', doneAt };
   if (actual != null && Number.isFinite(Number(actual))) patch.actual = Math.max(0, Math.round(Number(actual)));
@@ -1197,4 +1201,30 @@ export function recordRecurring(r, { date = todayISO(), amount = null } = {}) {
 export function recurringDueList(iso = todayISO(), days = 3) {
   return recurringList().filter((r) => recurringDue(r, iso, days))
     .sort((a, b) => (a.next < b.next ? -1 : 1));
+}
+
+/* ---------- 主动打卡：今天做了，但不在计划里 ---------- */
+export const checkinList = () => list('checkins');
+export const checkinsOn = (date = todayISO()) => list('checkins').filter((c) => c.date === date);
+
+export function addCheckin(name, { date = todayISO(), note = '' } = {}) {
+  const n = String(name || '').trim().slice(0, 40);
+  if (!n) return null;
+  return put('checkins', makeRecord('checkins', {
+    name: n, date, note: String(note || '').trim().slice(0, 120), at: Date.now(),
+  }));
+}
+
+export const removeCheckin = (id) => remove('checkins', id);
+
+/** 以前做过的事：按次数排，给"主动打卡"的联想用。 */
+export function checkinNameStats() {
+  const m = new Map();
+  for (const c of list('checkins')) {
+    const cur = m.get(c.name) || { name: c.name, count: 0, last: '' };
+    cur.count += 1;
+    if ((c.date || '') > cur.last) cur.last = c.date || '';
+    m.set(c.name, cur);
+  }
+  return [...m.values()].sort((a, b) => b.count - a.count || (b.last < a.last ? -1 : 1));
 }

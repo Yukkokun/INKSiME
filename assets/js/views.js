@@ -9,6 +9,7 @@ import {
   todoProgress, toggleSubtask, habitMode, habitTarget, habitCountOn, habitDoneOn, habitDueOn, habitNextDue,
   bumpHabitToday, activeAccounts, accountBalance, accountName, reconcileAccount,
   recurringList, recurringDueList, recurringNext, recordRecurring, loadBoard,
+  checkinsOn, addCheckin, removeCheckin, checkinNameStats,
 } from './store.js';
 import { icon } from './icons.js';
 import {
@@ -22,6 +23,8 @@ import { renderCalendar, renderStats, renderBooklet, renderYear } from './insigh
 import { buildShareHtml, downloadShare } from './share.js';
 import { pickImage, pickAvatar, pickCover } from './media.js';
 import { lunarLabel, monthTerms } from './lunar.js';
+import { fillRich, richToText, insertRichMention, insertRichImage, attachRichTyping, bindMentionClicks, flashText } from './mentions.js';
+import { setMomentInsertHandler } from './moment.js';
 import { openSheet, closeSheet, toast, confirmDialog, uiSelect, mountSelects, setSelectOptions, finishTodo } from './ui.js';
 import * as SND from './audio.js';
 
@@ -187,6 +190,7 @@ export function renderToday(ctx) {
 
   const jr = journalFor(todayISO());
   const habits = list('habits').filter((h) => habitDueOn(h) || habitDoneOn(h));
+  const adhocToday = checkinsOn(todayISO());
   const rate = todayHabitRate();
   const recent = [...visibleNotes()].sort(byRev).slice(0, 3);
   const weekNew = ['notes', 'todos', 'journal', 'ledger', 'shelf']
@@ -256,9 +260,10 @@ export function renderToday(ctx) {
           <span class="more" data-act="go-todos">全部 ${icon('chevR', 13)}</span></div>
         ${taskList.length ? `<div class="list">${taskList.map((t) => {
           const prog = todoProgress(t);
+          const locked = !!(prog && prog.done < prog.total);
           return `
           <div class="li" data-todo="${t.id}">
-            <span class="check" data-toggle="${t.id}">${icon('check', 10)}</span>
+            <span class="check ${locked ? 'locked' : ''}" ${locked ? 'title="先把子任务做完"' : `data-toggle="${t.id}"`}>${icon('check', 10)}</span>
             ${t.priority ? priDot(t.priority) : ''}
             <div class="li-main">
               <span class="li-title">${esc(t.title || '未命名')}${prog ? `<span class="subprog">${prog.done}/${prog.total}</span>` : ''}</span>
@@ -289,6 +294,7 @@ export function renderToday(ctx) {
         }).join('') : (list('habits').length
           ? emptyState('今天没有到期的打卡。')
           : emptyState('还没有习惯，去添加一个。', `<span class="more" data-act="go-habits">添加 ${icon('chevR', 12)}</span>`))}
+        ${adhocToday.length ? `<div class="adhoc-line">主动做了 ${adhocToday.map((c) => esc(c.name)).join('、')}</div>` : ''}
       </section>
 
       <section class="card">
@@ -870,11 +876,11 @@ function openCheckup(ctx) {
 
 /** Follow a [[wiki]] link: open the note, or create it on the spot. */
 /** 给日历/统计这类跨模块的地方用：按 id 打开一条笔记。 */
-export function openNoteById(id, ctx) {
+export function openNoteById(id, ctx, opts = {}) {
   const n = find('notes', id);
   if (!n) return toast('这条笔记不在了', 'err');
   if (isSealed(n)) return toast('这条还封存着', 'err');
-  openNoteEditor(n, ctx);
+  openNoteEditor(n, ctx, false, opts);
 }
 
 function openNoteByTitle(title, ctx) {
@@ -1237,16 +1243,18 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
   let previewOn = false;
 
   const body = `
+    ${opts.fromNote ? `<button class="note-return" id="nReturn">${icon('chevL', 13)} 回到《${esc(opts.fromNote.title || '上一则笔记')}》</button>` : ''}
     <input class="note-title-input" id="nTitle" placeholder="标题" value="${esc(current.title || '')}" data-autofocus>
     ${metaGrid(current, { seal: true })}
-    <div class="note-split">
+    <div class="note-split" data-moment-kind="note" data-moment-ref="${current.id}" data-moment-display="${esc(current.title || '一则笔记')}">
       <div class="note-main">
         <div class="tag-input" id="nTagRow" style="margin-top:0;padding-top:12px;border-top:0;border-bottom:1px solid var(--line-2);padding-bottom:12px">
           <span class="hint">标签</span>
         </div>
         <div class="note-back" id="nBack" hidden></div>
         <div style="padding-top:14px">
-          <textarea class="note-body-input" id="nBody" placeholder="开始写。支持 **粗体**、- 列表、> 引用，以及 [[另一篇笔记]] 互链">${esc(current.body || '')}</textarea>
+          <div class="note-body-input rich-input" id="nBody" contenteditable="true" role="textbox" aria-multiline="true"
+            data-placeholder="开始写。输入 @ 引用一篇笔记，/ 引用日记、收藏或贴纸；也支持 **粗体**、- 列表、> 引用。"></div>
           <div class="md" id="nPreview" hidden style="min-height:44vh"></div>
         </div>
       </div>
@@ -1279,6 +1287,16 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       const pEl = sheet.querySelector('#nPreview');
       const st = sheet.querySelector('#nStatus');
       const tagRow = sheet.querySelector('#nTagRow');
+      fillRich(bEl, current.body || '');
+      if (opts.highlight) {
+        setTimeout(() => {
+          if (!flashText(bEl, opts.highlight)) {
+            tEl.classList.add('mention-flash');
+            setTimeout(() => tEl.classList.remove('mention-flash'), 2000);
+          }
+        }, 60);
+      }
+      const getBody = () => richToText(bEl);
       const readMeta = bindMeta(sheet, current, () => onChange());
       const sealEl = sheet.querySelector('#mSeal');
       const pinBtn = sheet.querySelector('#nPin');
@@ -1314,7 +1332,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       let refreshRel = () => {};
       const save = () => {
         const title = tEl.value.trim();
-        const text = bEl.value;
+        const text = getBody();
         const m = readMeta();
         if (!title && !text.trim() && !tags.length && !m.at && !m.place && !m.people
             && !m.sealedUntil && !current.pinned) {
@@ -1322,6 +1340,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
           return;
         }
         current = put('notes', { ...current, title, body: text, tags, ...m });
+        sheet.querySelector('.note-split')?.setAttribute('data-moment-display', title || '一则笔记');
         dirtyNew = false;
       };
       // persist on every keystroke (sync itself is debounced) so nothing is ever lost
@@ -1331,11 +1350,19 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       }, 700);
       const words = sheet.querySelector('#nWords');
       const countWords = () => {
-        const n = (bEl.value || '').replace(/\s+/g, '').length;
+        const n = getBody().replace(/\s+/g, '').length;
         words.textContent = n ? `${n} 字 · 约 ${Math.max(1, Math.round(n / 300))} 分钟` : '';
       };
       countWords();
       const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); refreshRel(); };
+
+      attachRichTyping(bEl, { onChange, excludeNote: current.id });
+      bindMentionClicks(bEl, ctx, current);
+      bindMentionClicks(pEl, ctx, current);
+      setMomentInsertHandler((item, display) => {
+        insertRichMention(bEl, { kind: item.kind, id: item.ref, display });
+        onChange();
+      });
 
       tEl.addEventListener('input', onChange);
       bEl.addEventListener('input', onChange);
@@ -1347,6 +1374,10 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       });
       mountSelects(sheet);
 
+      sheet.querySelector('#nReturn')?.addEventListener('click', () => {
+        openNoteEditor(opts.fromNote, ctx);
+      });
+
       pinBtn.onclick = () => {
         current = put('notes', { ...current, pinned: !current.pinned });
         dirtyNew = false;
@@ -1357,7 +1388,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       sheet.querySelector('#nPrev').onclick = () => {
         previewOn = !previewOn;
         save();
-        pEl.innerHTML = md(bEl.value);
+        pEl.innerHTML = md(getBody());
         pEl.hidden = !previewOn;
         bEl.hidden = previewOn;
         sheet.querySelector('#nPrev').textContent = previewOn ? '编辑' : '预览';
@@ -1402,10 +1433,18 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         const title = (current.title || '').trim();
         const bodyText = current.body || '';
         const linkTitles = [...new Set([...bodyText.matchAll(/\[\[([^[\]\n]+)\]\]/g)].map((m) => m[1].trim()).filter(Boolean))];
+        const linkIds = [...new Set([...bodyText.matchAll(/@\[[^\]\n]*\]\(note:([^)\n]+)\)/g)].map((m) => m[1].trim()).filter(Boolean))];
         const others = visibleNotes().filter((n) => n.id !== current.id);
         const byTitle = new Map(others.map((n) => [(n.title || '').trim(), n]));
-        const outs = linkTitles.map((t) => ({ title: t, note: byTitle.get(t) || null }));
-        const backs = title ? others.filter((n) => (n.body || '').includes(`[[${title}]]`)) : [];
+        const byId = new Map(others.map((n) => [n.id, n]));
+        const outs = [
+          ...linkIds.map((id) => ({ title: (byId.get(id) || {}).title || '', note: byId.get(id) || null })),
+          ...linkTitles.map((t) => ({ title: t, note: byTitle.get(t) || null })),
+        ];
+        const backs = title ? others.filter((n) => {
+          const b = n.body || '';
+          return b.includes(`[[${title}]]`) || b.includes(`(note:${current.id})`);
+        }) : [];
         const mentions = title.length >= 2
           ? others.filter((n) => {
             const b = n.body || '';
@@ -1430,6 +1469,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         };
         const outItems = outs.map(({ title: t, note }) => {
           if (note) return item(note, '已连接');
+          if (!t) return '<button class="rel-item missing" disabled><b>（引用已失效）</b><small>这篇笔记不在了</small></button>';
           return `<button class="rel-item missing" data-relmake="${esc(t)}">
             <b>${esc(t)}</b><small>还没有这篇 · 点一下创建</small></button>`;
         }).join('');
@@ -1439,7 +1479,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
 
         const html = `
           <div class="rel-head">${icon('notes', 13)}<span>关系</span></div>
-          ${group('链出', outItems, linkTitles.length ? '' : '正文里写 [[标题]] 就会连过去')}
+          ${group('链出', outItems, linkTitles.length || linkIds.length ? '' : '输入 @ 选一篇笔记，或写 [[标题]]')}
           ${group('被引', backs.slice(0, 6).map((n) => item(n, '提到这篇')).join(''), '')}
           ${group('未链接提及', mentions.slice(0, 5).map((n) => item(n, '正文出现标题，但没加双链')).join(''), '')}
           ${group('同标签', same.map((x) => item(x.n, x.shared.map((t) => '#' + t).join(' '))).join(''), mine.size ? '' : '先给这篇加个标签')}
@@ -1449,8 +1489,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         relEl.querySelectorAll('[data-relnote]').forEach((b) => b.onclick = () => {
           const target = find('notes', b.dataset.relnote);
           if (!target) return;
-          closeSheet(true);
-          openNoteEditor(target, ctx);
+          openNoteEditor(target, ctx, false, { fromNote: current });
         });
         relEl.querySelectorAll('[data-relmake]').forEach((b) => b.onclick = () => {
           closeSheet(true);
@@ -1470,9 +1509,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       sheet.querySelector('#nImg').onclick = async () => {
         const data = await pickImage();
         if (!data) return;
-        const pos = bEl.selectionStart ?? bEl.value.length;
-        const snippet = `${bEl.value.slice(0, pos)}\n\n![](${data})\n\n${bEl.value.slice(pos)}`;
-        bEl.value = snippet;
+        insertRichImage(bEl, data);
         onChange();
         toast('图片已插入（已压缩到约 1100px 宽）');
       };
@@ -1485,7 +1522,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         const bEl2 = sheet.querySelector('#nBody');
         const html = await buildShareHtml({
           title: tEl2.value.trim() || '一条记录',
-          body: bEl2.value,
+          body: richToText(bEl2),
           passphrase: pass,
         });
         downloadShare(html, tEl2.value.trim() || '一条记录');
@@ -1493,7 +1530,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       };
 
       sheet.querySelector('#nMd').onclick = () => {
-        const text = `# ${tEl.value.trim() || '无标题'}\n\n${bEl.value}`;
+        const text = `# ${tEl.value.trim() || '无标题'}\n\n${getBody()}`;
         const blob = new Blob([text], { type: 'text/markdown' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -1519,9 +1556,18 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
           st.textContent = '已保存 · ' + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
         }
       });
-      if (isNewFromCapture) { bEl.focus(); }
+      if (isNewFromCapture) {
+        bEl.focus();
+        const r = document.createRange();
+        r.selectNodeContents(bEl);
+        r.collapse(false);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
     },
     onClose() {
+      setMomentInsertHandler(null);
       if (!current.title && !(current.body || '').trim() && !(current.tags || []).length && !current.pinned) {
         // opened, typed nothing, closed — don't leave a ghost record behind
         remove('notes', current.id);
@@ -1616,10 +1662,11 @@ export function renderTodos(ctx) {
 
   const row = (t) => {
     const prog = todoProgress(t);
+    const locked = !!(prog && prog.done < prog.total && t.status !== 'done');
     return `
     <div class="todo-item ${t.status === 'done' ? 'done' : ''}">
       <div class="li" data-row="${t.id}">
-        <span class="check ${t.status === 'done' ? 'on' : ''}" data-toggle="${t.id}">${icon('check', 10)}</span>
+        <span class="check ${t.status === 'done' ? 'on' : ''} ${locked ? 'locked' : ''}" ${locked ? 'title="先把子任务做完"' : `data-toggle="${t.id}"`}>${icon('check', 10)}</span>
         ${t.priority ? priDot(t.priority) : ''}
         ${t.repeat ? `<span class="rep" title="${t.repeat === 'daily' ? '每天' : t.repeat === 'weekly' ? '每周' : '每月'}重复">↻</span>` : ''}
         <div class="li-main">
@@ -1634,7 +1681,9 @@ export function renderTodos(ctx) {
         <div class="sub-row ${s.done ? 'done' : ''}" data-sub="${s.id}">
           <span class="check sm ${s.done ? 'on' : ''}" data-parent="${t.id}" data-subtoggle="${s.id}">${icon('check', 8)}</span>
           <span class="sub-text">${esc(s.text)}</span>
-        </div>`).join('')}</div>` : ''}
+        </div>`).join('')}
+        ${prog.done < prog.total ? `<button class="sub-all" data-suball="${t.id}">全部完成子任务</button>` : ''}
+      </div>` : ''}
     </div>`;
   };
 
@@ -1726,10 +1775,19 @@ export function renderTodos(ctx) {
           return;
         }
         if (prog.done === prog.total && updated.status !== 'done') {
-          await finishTodo(updated, { onDone: () => ctx.rerender() });
+          const r = await finishTodo(updated, { onDone: () => ctx.rerender() });
+          if (!r) ctx.rerender();
           return;
         }
         ctx.rerender();
+      });
+      root.querySelectorAll('[data-suball]').forEach((b) => b.onclick = async (e) => {
+        e.stopPropagation();
+        const t = find('todos', b.dataset.suball);
+        if (!t) return;
+        const updated = put('todos', { ...t, subtasks: (t.subtasks || []).map((s) => ({ ...s, done: true })) });
+        const r = await finishTodo(updated, { onDone: () => ctx.rerender() });
+        if (!r) ctx.rerender();
       });
       root.querySelectorAll('[data-edit]').forEach((b) => {
         b.onclick = (e) => { e.stopPropagation(); openTodoEditor(find('todos', b.dataset.edit), ctx); };
@@ -1821,6 +1879,8 @@ function openTodoEditor(todo, ctx) {
         const est = Math.max(0, Math.round(Number(sheet.querySelector('#dEst').value) || 0));
         const actualEl = sheet.querySelector('#dActual');
         const actual = actualEl ? Math.max(0, Math.round(Number(actualEl.value) || 0)) : (cur.actual || 0);
+        const nextSubs = subs.filter((s) => s.text.trim()).map((s) => ({ ...s, text: s.text.trim() }));
+        const reopen = cur.status === 'done' && nextSubs.some((s) => !s.done);
         put('todos', {
           ...cur,
           title,
@@ -1830,7 +1890,8 @@ function openTodoEditor(todo, ctx) {
           note: sheet.querySelector('#dNote').value,
           est,
           actual,
-          subtasks: subs.filter((s) => s.text.trim()).map((s) => ({ ...s, text: s.text.trim() })),
+          subtasks: nextSubs,
+          ...(reopen ? { status: 'todo', doneAt: null } : {}),
           ...readMeta(),
         });
         closeSheet(true); ctx.rerender();
@@ -1938,7 +1999,7 @@ export function renderJournal(ctx) {
           <span class="jp-q">${esc(S.vault.settings?.journalPrompt || dailyPrompt(jDate))}</span>
           <button class="mini" id="jpEdit">改</button>
         </div>
-        <textarea class="j-input" id="jBody" placeholder="从这里往下写…">${esc(entry?.body || '')}</textarea>
+        <div class="j-input rich-input" id="jBody" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="从这里往下写… 输入 /n 引用笔记" data-moment-kind="journal" data-moment-ref="${jDate}" data-moment-display="${esc(jDate)} 的日记"></div>
         ${past.length ? `<div class="j-past">
           <div class="jp-head">往年今日 <span>${past.length}</span></div>
           ${past.map(({ iso, y, e }) => `<div class="jp-row">
@@ -2062,19 +2123,28 @@ export function renderJournal(ctx) {
       const ta = root.querySelector('#jBody');
       const count = root.querySelector('#jCount');
       const saved = root.querySelector('#jSaved');
+      fillRich(ta, entry?.body || '');
+      const getBody = () => richToText(ta);
       const markSaved = debounce(() => { saved.textContent = '已保存'; }, 700);
-      ta.addEventListener('input', () => {
-        count.textContent = `${ta.value.length} 字`;
+      const onBody = () => {
+        const text = getBody();
+        count.textContent = `${text.length} 字`;
         saved.textContent = '…';
         // write through immediately: a mood click or a re-render must never swallow text
-        upsertJournal(jDate, { body: ta.value });
+        upsertJournal(jDate, { body: text });
         markSaved();
         const cell = document.querySelector(`.cal-cell[data-iso="${jDate}"]`);
-        if (cell && ta.value.trim() && !cell.querySelector('.dot')) {
+        if (cell && text.trim() && !cell.querySelector('.dot')) {
           const dot = document.createElement('span');
           dot.className = 'dot';
           cell.appendChild(dot);
         }
+      };
+      ta.addEventListener('input', onBody);
+      attachRichTyping(ta, { onChange: onBody, atKind: 'journal' });
+      bindMentionClicks(ta, ctx);
+      setMomentInsertHandler((item, display) => {
+        insertRichMention(ta, { kind: item.kind, id: item.ref, display });
       });
     },
   };
@@ -2113,6 +2183,7 @@ export function renderHabits(ctx) {
   const dueYesterday = habits.filter((h) => habitDueOn(h, yesterday)).length;
   const doneYesterday = habits.filter((h) => habitDoneOn(h, yesterday)).length;
   const monthDays = habits.reduce((n, h) => n + habitMonthCount(h, todayISO().slice(0, 7)), 0);
+  const todayCheckins = checkinsOn(todayISO());
   const streakLabel = (h) => (habitMode(h) === 'interval' ? `连续 ${habitStreak(h)} 次` : `连续 ${habitStreak(h)} 天`);
   const dotClass = (h, iso) => {
     if (habitMode(h) === 'count') {
@@ -2127,7 +2198,8 @@ export function renderHabits(ctx) {
 
   const html = `
     ${head('Habits · 每日打卡', '习惯打卡',
-      `<button class="btn sm" data-act="new">${icon('plus', 15)} 新打卡项</button>`)}
+      `<button class="btn ghost sm" data-act="adhoc">${icon('spark', 14)} 主动打卡</button>
+       <button class="btn sm" data-act="new">${icon('plus', 15)} 新打卡项</button>`)}
 
     <div class="card" style="margin-bottom:18px">
       <div class="habit-progress">
@@ -2190,6 +2262,18 @@ export function renderHabits(ctx) {
       }).join('') : emptyState('还没有打卡项。从最小的一件开始：喝水、读书、早睡。', `<button class="btn sm" data-act="new">添加打卡项</button>`)}
     </div>
 
+    <section class="card adhoc-card">
+      <div class="card-head"><h3>主动打卡</h3>
+        <span class="more" id="adhocAdd">＋ 记一件</span></div>
+      <p class="hint" style="margin:2px 2px 6px">不是计划里的习惯，只是今天刚好做了。不计连续、不用每天做。</p>
+      ${todayCheckins.length ? todayCheckins.map((c) => `<div class="adhoc-row">
+        <span class="adhoc-dot"></span>
+        <div class="li-main"><b>${esc(c.name)}</b>${c.note ? `<small>${esc(c.note)}</small>` : ''}</div>
+        <span class="hint mono">${esc(c.date.slice(5))}</span>
+        <button class="btn quiet icon" data-del-checkin="${c.id}" title="删掉这条">${icon('x', 12)}</button>
+      </div>`).join('') : ''}
+    </section>
+
     <div class="capture">
       <input id="hInput" placeholder="新的打卡项… 回车添加" data-autofocus aria-label="新打卡项">
       <button class="btn sm" id="hGo">添加</button>
@@ -2221,12 +2305,81 @@ export function renderHabits(ctx) {
       root.querySelector('#hGo').onclick = add;
       root.querySelector('#hInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
       root.querySelectorAll('[data-act="new"]').forEach((b) => b.onclick = () => { root.querySelector('#hInput').focus(); });
+      root.querySelectorAll('[data-act="adhoc"], #adhocAdd').forEach((b) => b.onclick = () => openAdhocCheckin(ctx));
+      root.querySelectorAll('[data-del-checkin]').forEach((b) => b.onclick = async () => {
+        if (!await confirmDialog({ title: '删掉这条主动打卡？', confirmText: '删除', danger: true })) return;
+        removeCheckin(b.dataset.delCheckin);
+        ctx.rerender();
+      });
       root.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => {
         const h = find('habits', b.dataset.edit);
         if (h) openHabitSettings(h, ctx);
       });
     },
   };
+}
+
+function openAdhocCheckin(ctx) {
+  const stats = checkinNameStats();
+  const habits = list('habits');
+  const names = [...new Set([...habits.map((h) => h.name), ...stats.map((s) => s.name)])].slice(0, 12);
+  openSheet({
+    title: '主动打卡',
+    sub: '今天刚好做了，不在计划里',
+    narrow: true,
+    body: `
+      <label class="field"><span class="lab">做了什么</span>
+        <input class="input" id="adName" placeholder="比如：跑了 3 公里 / 修好了台灯" data-autofocus></label>
+      ${names.length ? `<div class="adhoc-sug" id="adSug">
+        ${names.map((n) => {
+          const c = stats.find((x) => x.name === n);
+          return `<button type="button" class="chip" data-adname="${esc(n)}">${esc(n)}${c && c.count > 1 ? `<i>${c.count}</i>` : ''}</button>`;
+        }).join('')}
+      </div>` : ''}
+      <label class="field"><span class="lab">备注（可选）</span>
+        <input class="input" id="adNote" placeholder="一句话，比如：绕湖一圈"></label>
+      <label class="adhoc-habit" id="adHabitWrap" hidden>
+        <input type="checkbox" id="adHabit"> 这也是习惯「<span id="adHabitName"></span>」，顺便记到习惯上
+      </label>
+      <p class="hint" style="margin:2px 0 0">主动打卡只记这一次，不进入连续天数，也不要求明天再做。</p>`,
+    footer: '<button class="btn ghost sm" data-close>取消</button><button class="btn sm" id="adGo" style="margin-left:auto">记下</button>',
+    onMount(sheet) {
+      const nameEl = sheet.querySelector('#adName');
+      const wrap = sheet.querySelector('#adHabitWrap');
+      const check = sheet.querySelector('#adHabit');
+      const syncHabit = () => {
+        const h = habits.find((x) => x.name === nameEl.value.trim());
+        wrap.hidden = !h;
+        if (h) sheet.querySelector('#adHabitName').textContent = h.name;
+        if (!h) check.checked = false;
+      };
+      const sugChips = [...sheet.querySelectorAll('[data-adname]')];
+      const syncSug = () => {
+        const q = nameEl.value.trim();
+        sugChips.forEach((b) => { b.hidden = !!q && !b.dataset.adname.includes(q); });
+      };
+      nameEl.addEventListener('input', () => { syncHabit(); syncSug(); });
+      sheet.querySelectorAll('[data-adname]').forEach((b) => b.onclick = () => {
+        nameEl.value = b.dataset.adname;
+        syncHabit();
+        nameEl.focus();
+      });
+      sheet.querySelector('[data-close]').onclick = () => closeSheet();
+      sheet.querySelector('#adGo').onclick = () => {
+        const name = nameEl.value.trim();
+        if (!name) return toast('写一句做了什么', 'err');
+        addCheckin(name, { date: todayISO(), note: sheet.querySelector('#adNote').value.trim() });
+        if (!wrap.hidden && check.checked) {
+          const h = habits.find((x) => x.name === name);
+          if (h && !habitDoneOn(h, todayISO())) toggleHabitToday(h.id);
+        }
+        closeSheet(true);
+        toast('记下了 · 今天这件事');
+        ctx.rerender();
+      };
+      nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') sheet.querySelector('#adGo').click(); });
+    },
+  });
 }
 
 /** Month-by-month check-in grid, with backfilling. */
@@ -3084,7 +3237,7 @@ export function renderShelf(ctx) {
       const first = (s.title || '?').trim().slice(0, 1) || '?';
       const logs = Array.isArray(s.log) ? s.log : [];
       return `
-      <article class="shelf-card ${s.cover ? 'has-cover' : ''}" data-s="${s.id}">
+      <article class="shelf-card ${s.cover ? 'has-cover' : ''}" data-s="${s.id}" data-moment-shelf="${s.id}">
         <div class="sh-cover" style="--cv-h:${hueOf(s.title)}">
           ${s.cover ? `<img src="${s.cover}" alt="">` : `<span class="sh-glyph">${esc(first)}</span>`}
           <span class="sh-kind">${KINDS[s.kind] || '书'} · ${STATUS[s.status] || '想读/看'}</span>
@@ -3112,6 +3265,12 @@ export function renderShelf(ctx) {
       root.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { shelfStatus = b.dataset.st; ctx.rerender(); });
       root.querySelectorAll('[data-s]').forEach((c) => c.onclick = () => openShelfEditor(find('shelf', c.dataset.s), ctx));
       root.querySelector('[data-act="new"]')?.addEventListener('click', () => openShelfEditor(null, ctx));
+      let pending = '';
+      try { pending = sessionStorage.getItem('inksime.openShelf') || ''; } catch { /* ignore */ }
+      if (pending) {
+        try { sessionStorage.removeItem('inksime.openShelf'); } catch { /* ignore */ }
+        setTimeout(() => { const s = find('shelf', pending); if (s) openShelfEditor(s, ctx); }, 60);
+      }
     },
   };
 }
@@ -3158,7 +3317,7 @@ function openShelfEditor(item, ctx) {
           <input class="input" type="date" id="kEnd" value="${esc(cur.finishedAt || '')}"></label>
       </div>
       <label class="field"><span class="lab">笔记 / 摘录</span>
-        <textarea class="textarea" id="kNote" rows="4">${esc(cur.note || '')}</textarea></label>
+        <textarea class="textarea" id="kNote" rows="4" data-moment-kind="shelf" data-moment-ref="${cur.id}" data-moment-display="${esc(cur.title || '一条收藏')}">${esc(cur.note || '')}</textarea></label>
 
       <div class="field"><span class="lab">阅读日志 <span class="dim" id="kLogN"></span></span>
         <div class="rd-log" id="kLogList"></div>

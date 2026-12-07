@@ -8,6 +8,8 @@ import {
 import { loadConfig, saveConfig, clearConfig, makeBackend, cfgId } from './backend.js';
 import { idbGet } from './idb.js';
 import { VIEWS, setJournalDate, openNoteById } from './views.js';
+import { focusStickerOnBoard } from './board.js';
+import { initMoment, setMomentInsertHandler } from './moment.js';
 import { lookToken, openLook } from './look.js';
 import { icon } from './icons.js';
 import { $, $$, esc, initial, todayISO, debounce, withTimeout, isDataImage } from './utils.js';
@@ -588,6 +590,7 @@ let enterTimer = null;
 
 function paint({ scroll = false, animate = false } = {}) {
   if (!S.ready) return;
+  setMomentInsertHandler(null);
   const route = currentRoute();
   const h = route.key;
   ctx.boardId = route.boardId;
@@ -641,7 +644,15 @@ const ctx = {
   openHelp,
   resetIdle,
   goJournal: (date) => { if (date) setJournalDate(date); go('#/journal'); },
-  openNote: (id) => openNoteById(id, ctx),
+  openNote: (id, opts) => openNoteById(id, ctx, opts),
+  openShelf: (id) => {
+    try { sessionStorage.setItem('inksime.openShelf', id); } catch { /* ignore */ }
+    go('#/shelf');
+  },
+  openSticker: (boardId, stickerId) => {
+    focusStickerOnBoard(stickerId);
+    go('#/board/' + boardId);
+  },
 };
 
 /* ============================== palette ============================== */
@@ -867,6 +878,7 @@ function enterApp() {
   appEl.hidden = false;
   if (!renderShellOnce) { renderShell(); renderShellOnce = true; }
   paint({ scroll: true, animate: true });
+  initMoment(ctx);
 }
 
 async function boot() {

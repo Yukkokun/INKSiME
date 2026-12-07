@@ -337,7 +337,7 @@ function closeSub(immediate = false) {
 }
 
 /** 鼠标移出父条目 / 子菜单时延迟收起来，留出"斜着走过去"的时间 */
-function scheduleCloseSub(ms = 160) {
+function scheduleCloseSub(ms = 280) {
   clearTimeout(ctSubTimer);
   ctSubTimer = setTimeout(() => { ctSubTimer = 0; closeSub(); }, ms);
 }
@@ -502,7 +502,7 @@ export function contextMenu({ x, y, items, onClose } = {}) {
     b.addEventListener('pointerenter', () => {
       if (!pointerMoved) return;
       if (it?.submenu) openSub(b);
-      else if (ctSub) closeSub();
+      else if (ctSub) scheduleCloseSub(200);
     });
     if (it?.submenu) b.addEventListener('pointerleave', () => scheduleCloseSub());
   });
@@ -522,7 +522,7 @@ export function contextMenu({ x, y, items, onClose } = {}) {
     };
   });
   // 指针离开整块菜单：子菜单也收起来
-  el.addEventListener('pointerleave', () => { if (ctSub) scheduleCloseSub(120); });
+  el.addEventListener('pointerleave', () => { if (ctSub) scheduleCloseSub(360); });
 
   // 键盘：上下移动、回车、→ 展开子菜单、← / Esc 收起
   let idx = -1;

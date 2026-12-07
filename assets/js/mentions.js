@@ -1,0 +1,540 @@
+// mentions.js — 行内引用（@ / /n /d /c /s）与富文本小编辑器。
+//
+// 正文里存的是一种可读的 token：
+//   @[显示文字](note:笔记id)
+//   @[显示文字](journal:2026-12-07)
+//   @[显示文字](shelf:收藏id)
+//   @[显示文字](sticker:板子id/贴纸id)
+// 编辑时 token 变成一枚不可拆的 chip（@ 自动消失），预览与导出仍是普通文本。
+
+import { list, visibleNotes, boardList, loadBoard, find } from './store.js';
+import { esc, stripMd } from './utils.js';
+import { icon } from './icons.js';
+
+const KIND_LABEL = { note: '笔记', journal: '日记', shelf: '收藏', sticker: '贴纸' };
+const TOKEN_RE = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\n]+)\)/g;
+
+export function mentionToken(kind, id, display) {
+  const d = String(display || '').replace(/[\]\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return `@[${d || KIND_LABEL[kind] || '引用'}](${kind}:${id})`;
+}
+
+export function parseMentions(text) {
+  const out = [];
+  const src = String(text || '');
+  let m;
+  TOKEN_RE.lastIndex = 0;
+  while ((m = TOKEN_RE.exec(src))) out.push({ raw: m[0], display: m[1], kind: m[2], id: m[3], index: m.index });
+  return out;
+}
+
+export function mentionDisplay(kind, id) {
+  if (kind === 'note') return (find('notes', id) || {}).title || '一则笔记';
+  if (kind === 'journal') return `${id} 的日记`;
+  if (kind === 'shelf') {
+    const s = find('shelf', id);
+    return s ? (s.title || '一条收藏') : '一条收藏';
+  }
+  if (kind === 'sticker') {
+    const [bid] = String(id).split('/');
+    return (boardList().find((b) => b.id === bid) || {}).name || '一张贴纸';
+  }
+  return '引用';
+}
+
+/* ---------- 富文本：token <-> DOM ---------- */
+function mentionEl(kind, id, display) {
+  const span = document.createElement('span');
+  span.className = 'mention';
+  span.contentEditable = 'false';
+  span.dataset.mk = kind;
+  span.dataset.mid = id;
+  span.dataset.display = display;
+  span.textContent = display;
+  span.title = `引用 · ${KIND_LABEL[kind] || ''} · 点击打开`;
+  return span;
+}
+
+function appendText(root, text) {
+  const parts = String(text).split('\n');
+  parts.forEach((part, i) => {
+    if (i) root.appendChild(document.createElement('br'));
+    if (part) root.appendChild(document.createTextNode(part));
+  });
+}
+
+/** 把存储用的纯文本灌进 contenteditable。 */
+export function fillRich(root, text) {
+  if (!root) return;
+  root.innerHTML = '';
+  const src = String(text || '');
+  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\n]+)\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(src))) {
+    if (m.index > last) appendText(root, src.slice(last, m.index));
+    if (m[0].startsWith('![')) {
+      const img = document.createElement('img');
+      img.src = m[4];
+      img.alt = '';
+      img.className = 'rich-img';
+      root.appendChild(img);
+    } else {
+      root.appendChild(mentionEl(m[2], m[3], m[1] || KIND_LABEL[m[2]]));
+    }
+    last = re.lastIndex;
+  }
+  if (last < src.length) appendText(root, src.slice(last));
+}
+
+/** contenteditable -> 存储文本。保留换行、图片和 token。 */
+export function richToText(root) {
+  if (!root) return '';
+  let out = '';
+  const walk = (node) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === 3) { out += child.nodeValue.replace(/\u00a0/g, ' '); continue; }
+      if (child.nodeType !== 1) continue;
+      const el = child;
+      if (el.classList && el.classList.contains('mention')) {
+        out += mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || el.textContent);
+        continue;
+      }
+      if (el.tagName === 'BR') { out += '\n'; continue; }
+      if (el.tagName === 'IMG') {
+        const src = el.getAttribute('src') || '';
+        if (src) out += `\n\n![](${src})\n\n`;
+        continue;
+      }
+      if (el.tagName === 'DIV' || el.tagName === 'P' || el.tagName === 'LI') {
+        if (out && !out.endsWith('\n')) out += '\n';
+        walk(el);
+        if (!out.endsWith('\n')) out += '\n';
+        continue;
+      }
+      walk(el);
+    }
+  };
+  walk(root);
+  return out.replace(/\u200b/g, '').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').replace(/\n+$/, '');
+}
+
+/* ---------- 插入 ---------- */
+let savedRange = null;
+
+function saveRange(el) {
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount) {
+    const r = sel.getRangeAt(0);
+    if (el.contains(r.startContainer)) savedRange = r.cloneRange();
+  }
+}
+
+function restoreRange(el) {
+  el.focus();
+  const sel = window.getSelection();
+  if (!sel) return;
+  sel.removeAllRanges();
+  if (savedRange && el.contains(savedRange.startContainer)) sel.addRange(savedRange);
+  else {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    sel.addRange(r);
+  }
+}
+
+function caretAfter(el) {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return;
+  const r = sel.getRangeAt(0);
+  r.collapse(false);
+  sel.removeAllRanges();
+  sel.addRange(r);
+}
+
+export function insertRichMention(el, { kind, id, display }, { range = null } = {}) {
+  if (!el) return;
+  el.focus();
+  const sel = window.getSelection();
+  let use = range || savedRange;
+  if (!use && sel && sel.rangeCount) {
+    const cur = sel.getRangeAt(0);
+    if (el.contains(cur.startContainer)) use = cur.cloneRange();
+  }
+  if (use) {
+    sel.removeAllRanges();
+    sel.addRange(use);
+  }
+  const r = sel.rangeCount ? sel.getRangeAt(0) : null;
+  if (r) r.deleteContents();
+  const chip = mentionEl(kind, id, display || mentionDisplay(kind, id));
+  const space = document.createTextNode(' ');
+  if (r) {
+    r.insertNode(chip);
+    r.insertNode(space);
+    r.setStartAfter(space);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  } else {
+    el.appendChild(chip);
+    el.appendChild(space);
+  }
+  savedRange = null;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+export function insertRichImage(el, src) {
+  if (!el || !src) return;
+  el.focus();
+  const sel = window.getSelection();
+  if (savedRange) { sel.removeAllRanges(); sel.addRange(savedRange); }
+  const r = sel.rangeCount ? sel.getRangeAt(0) : null;
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = '';
+  img.className = 'rich-img';
+  if (r) {
+    r.deleteContents();
+    r.insertNode(img);
+    r.setStartAfter(img);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  } else el.appendChild(img);
+  savedRange = null;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/* ---------- 选择器 ---------- */
+let popEl = null;
+let popKey = null;
+
+function closePop() {
+  if (popKey) document.removeEventListener('keydown', popKey, true);
+  popKey = null;
+  if (popEl) { popEl.remove(); popEl = null; }
+}
+
+function popShell(title, placeholder) {
+  closePop();
+  popEl = document.createElement('div');
+  popEl.className = 'ref-pop';
+  popEl.innerHTML = `
+    <div class="ref-bg"></div>
+    <div class="ref-card" role="dialog" aria-label="${esc(title)}">
+      <div class="ref-head">${esc(title)}<button class="btn quiet icon" data-refclose aria-label="关闭">${icon('x', 14)}</button></div>
+      <input class="ref-input" placeholder="${esc(placeholder)}" aria-label="搜索">
+      <div class="ref-list"></div>
+      <div class="ref-foot">↑↓ 选择 · ↵ 插入 · esc 取消</div>
+    </div>`;
+  document.body.appendChild(popEl);
+  popEl.querySelector('.ref-bg').onclick = closePop;
+  popEl.querySelector('[data-refclose]').onclick = closePop;
+  return popEl;
+}
+
+function paintList(host, items, onPick, active = 0) {
+  const listEl = host.querySelector('.ref-list');
+  if (!items.length) {
+    listEl.innerHTML = '<p class="ref-empty">没有找到。换个词试试。</p>';
+    return;
+  }
+  listEl.innerHTML = items.map((it, i) => `
+    <button class="ref-item ${i === active ? 'on' : ''}" data-i="${i}">
+      <span class="ref-kind">${esc(KIND_LABEL[it.kind] || '')}</span>
+      <span class="ref-main"><b>${esc(it.display)}</b><small>${esc(it.sub || '')}</small></span>
+      ${it.pinned ? '<span class="ref-pin">固定</span>' : ''}
+    </button>`).join('');
+  listEl.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => onPick(items[Number(b.dataset.i)]));
+  listEl.querySelector('.ref-item.on')?.scrollIntoView({ block: 'nearest' });
+}
+
+function wireKeys(host, getItems, onPick) {
+  let active = 0;
+  const input = host.querySelector('.ref-input');
+  const refresh = () => {
+    const q = input.value.trim().toLowerCase();
+    const items = getItems().filter((it) => !q || `${it.display} ${it.sub || ''}`.toLowerCase().includes(q));
+    active = 0;
+    paintList(host, items, onPick, active);
+    return items;
+  };
+  input.addEventListener('input', refresh);
+  input.addEventListener('keydown', (e) => {
+    const items = getItems().filter((it) => !input.value.trim() || `${it.display} ${it.sub || ''}`.toLowerCase().includes(input.value.trim().toLowerCase()));
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(items.length - 1, active + 1); paintList(host, items, onPick, active); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); paintList(host, items, onPick, active); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (items[active]) onPick(items[active]); }
+    else if (e.key === 'Escape') { e.preventDefault(); closePop(); }
+  });
+  popKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePop(); } };
+  document.addEventListener('keydown', popKey, true);
+  refresh();
+  setTimeout(() => input.focus(), 20);
+}
+
+function noteItems(exclude = '') {
+  return visibleNotes().filter((n) => n.id !== exclude).map((n) => ({
+    kind: 'note', id: n.id, display: n.title || '无标题',
+    sub: stripMd(n.body || '').slice(0, 54),
+  }));
+}
+
+function journalItems() {
+  return list('journal').filter((j) => (j.body || '').trim())
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .map((j) => ({
+      kind: 'journal', id: j.date, display: `${j.date} 的日记`,
+      sub: stripMd(j.body).slice(0, 54),
+    }));
+}
+
+function shelfItems() {
+  return list('shelf').map((s) => ({
+    kind: 'shelf', id: s.id, display: s.title || '未命名',
+    sub: [s.creator, s.kind === 'book' ? '书' : s.kind === 'film' ? '影' : s.kind === 'music' ? '音' : '摘录'].filter(Boolean).join(' · '),
+  }));
+}
+
+async function stickerItems() {
+  const out = [];
+  for (const b of boardList()) {
+    let data;
+    try { data = await loadBoard(b.id); } catch { continue; }
+    for (const st of data.stickers || []) {
+      const text = String(st.text || (st.items || []).map((i) => (typeof i === 'string' ? i : i.text)).filter(Boolean).join(' · ') || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      out.push({ kind: 'sticker', id: `${b.id}/${st.id}`, display: b.name || '贴纸', sub: text.slice(0, 54) });
+      if (out.length >= 160) return out;
+    }
+  }
+  return out;
+}
+
+export function openRefPicker(kind, { onPick, title, exclude = '' } = {}) {
+  const host = popShell(title || `引用${KIND_LABEL[kind] || ''}`, '搜索标题或内容');
+  let items = [];
+  let ready = false;
+  const pick = (it) => { if (!it) return; closePop(); onPick?.(it); };
+  let active = 0;
+  const hitsNow = () => {
+    const q = host.querySelector('.ref-input').value.trim().toLowerCase();
+    return items.filter((it) => !q || `${it.display} ${it.sub || ''}`.toLowerCase().includes(q));
+  };
+  const refresh = () => {
+    active = 0;
+    paintList(host, hitsNow(), pick, active);
+  };
+  const input = host.querySelector('.ref-input');
+  input.addEventListener('input', refresh);
+  input.addEventListener('keydown', (e) => {
+    const hits = hitsNow();
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(hits.length - 1, active + 1); paintList(host, hits, pick, active); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); paintList(host, hits, pick, active); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (hits[active]) pick(hits[active]); }
+    else if (e.key === 'Escape') { e.preventDefault(); closePop(); }
+  });
+  popKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePop(); } };
+  document.addEventListener('keydown', popKey, true);
+
+  if (kind === 'sticker') {
+    host.querySelector('.ref-list').innerHTML = '<p class="ref-empty">正在翻剪贴板…</p>';
+    stickerItems().then((arr) => {
+      if (!popEl || popEl !== host) return;
+      items = arr;
+      ready = true;
+      refresh();
+    });
+  } else {
+    items = kind === 'journal' ? journalItems() : kind === 'shelf' ? shelfItems() : noteItems(exclude);
+    ready = true;
+    refresh();
+  }
+  setTimeout(() => input.focus(), 20);
+  return { close: closePop, ready: () => ready };
+}
+
+export function openSlashPalette({ onPick } = {}) {
+  const opts = [
+    { key: 'n', kind: 'note', label: '笔记', sub: '引用一则笔记' },
+    { key: 'd', kind: 'journal', label: '日记', sub: '引用某一天的日记' },
+    { key: 'c', kind: 'shelf', label: '收藏', sub: '引用一本书 / 一部电影' },
+    { key: 's', kind: 'sticker', label: '贴纸', sub: '引用剪贴板里的一张纸' },
+  ];
+  const host = popShell('插入引用', '输入 n / d / c / s');
+  const input = host.querySelector('.ref-input');
+  let hits = opts;
+  const paint = () => {
+    const q = input.value.trim().toLowerCase();
+    hits = opts.filter((o) => !q || o.key === q || (q.length > 1 && o.kind.includes(q)));
+    host.querySelector('.ref-list').innerHTML = hits.map((o, i) => `
+      <button class="ref-item ${i === 0 ? 'on' : ''}" data-k="${o.kind}">
+        <span class="ref-kind">/${o.key}</span>
+        <span class="ref-main"><b>${esc(o.label)}</b><small>${esc(o.sub)}</small></span>
+      </button>`).join('');
+    host.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
+      const k = b.dataset.k;
+      closePop();
+      onPick?.(k);
+    });
+  };
+  input.addEventListener('input', paint);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const k = hits[0]?.kind;
+      if (k) { closePop(); onPick?.(k); }
+    } else if (e.key === 'Escape') { e.preventDefault(); closePop(); }
+  });
+  popKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePop(); } };
+  document.addEventListener('keydown', popKey, true);
+  paint();
+  setTimeout(() => input.focus(), 20);
+}
+
+/** 跳到被引用的笔记后，把显示文字所在的那一段轻轻亮一下。 */
+export function flashText(root, text) {
+  const needle = String(text || '').trim().slice(0, 80);
+  if (!root || !needle) return false;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    const i = String(node.nodeValue || '').indexOf(needle);
+    if (i < 0) continue;
+    try {
+      const r = document.createRange();
+      r.setStart(node, i);
+      r.setEnd(node, i + needle.length);
+      if (window.CSS && CSS.highlights && typeof Highlight === 'function') {
+        const h = new Highlight(r);
+        CSS.highlights.set('mention-hit', h);
+        setTimeout(() => { try { CSS.highlights.delete('mention-hit'); } catch { /* ignore */ } }, 2400);
+      } else {
+        const el = node.parentElement;
+        el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        el?.classList.add('mention-flash');
+        setTimeout(() => el?.classList.remove('mention-flash'), 2000);
+      }
+      return true;
+    } catch { return false; }
+  }
+  return false;
+}
+
+/* ---------- 绑定 ---------- */
+let mentionEditEl = null;
+function closeMentionEdit() {
+  if (mentionEditEl) { mentionEditEl.remove(); mentionEditEl = null; }
+}
+
+function editMentionDisplay(chip) {
+  closeMentionEdit();
+  const old = chip.dataset.display || chip.textContent || '';
+  const r = chip.getBoundingClientRect();
+  mentionEditEl = document.createElement('div');
+  mentionEditEl.className = 'mention-edit';
+  mentionEditEl.style.left = `${Math.min(window.innerWidth - 240, Math.max(8, r.left))}px`;
+  mentionEditEl.style.top = `${Math.min(window.innerHeight - 92, r.bottom + 6)}px`;
+  mentionEditEl.innerHTML = `<label>显示为</label><input value="${esc(old)}" maxlength="80">
+    <div class="me-foot"><button class="btn ghost sm" data-mecancel>取消</button><button class="btn sm" data-meok>改</button></div>`;
+  document.body.appendChild(mentionEditEl);
+  const input = mentionEditEl.querySelector('input');
+  const done = (save) => {
+    if (save) {
+      const v = input.value.trim();
+      if (v) {
+        chip.dataset.display = v;
+        chip.textContent = v;
+        chip.closest('[contenteditable="true"]')?.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+    closeMentionEdit();
+  };
+  mentionEditEl.querySelector('[data-mecancel]').onclick = () => done(false);
+  mentionEditEl.querySelector('[data-meok]').onclick = () => done(true);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); done(true); }
+    if (e.key === 'Escape') { e.preventDefault(); done(false); }
+  });
+  setTimeout(() => { input.focus(); input.select(); }, 20);
+}
+
+export function bindMentionClicks(root, ctx, fromNote = null) {
+  if (!root) return;
+  let clickTimer = null;
+  root.addEventListener('click', (e) => {
+    const a = e.target.closest('.mention');
+    if (!a) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearTimeout(clickTimer);
+    clickTimer = setTimeout(() => openMentionTarget(a.dataset.mk, a.dataset.mid, ctx, fromNote, a.dataset.display || a.textContent), 210);
+  });
+  root.addEventListener('dblclick', (e) => {
+    const a = e.target.closest('.mention');
+    if (!a) return;
+    if (!a.closest('[contenteditable="true"]')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearTimeout(clickTimer);
+    editMentionDisplay(a);
+  });
+}
+
+export function openMentionTarget(kind, id, ctx, fromNote = null, hitText = '') {
+  if (!kind || !id) return;
+  if (kind === 'note') ctx.openNote?.(id, { fromNote, highlight: hitText || mentionDisplay('note', id) });
+  else if (kind === 'journal') ctx.goJournal?.(id);
+  else if (kind === 'shelf') ctx.openShelf?.(id);
+  else if (kind === 'sticker') {
+    const [bid, sid] = String(id).split('/');
+    if (bid && sid) ctx.openSticker?.(bid, sid);
+  }
+}
+
+/** 在 contenteditable 里接住 @ 与 /：@ 只选笔记，/ 先选类型。 */
+export function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = {}) {
+  if (!el) return;
+  const onSel = () => {
+    if (!el.isConnected) { document.removeEventListener('selectionchange', onSel); return; }
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && el.contains(sel.anchorNode)) savedRange = sel.getRangeAt(0).cloneRange();
+  };
+  document.addEventListener('selectionchange', onSel);
+  el.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === '@') {
+      e.preventDefault();
+      saveRange(el);
+      openRefPicker(atKind, {
+        exclude: excludeNote,
+        onPick: (it) => {
+          insertRichMention(el, it);
+          onChange?.();
+        },
+      });
+    } else if (e.key === '/') {
+      e.preventDefault();
+      saveRange(el);
+      openSlashPalette({
+        onPick: (kind) => openRefPicker(kind, {
+          onPick: (it) => {
+            insertRichMention(el, it);
+            onChange?.();
+          },
+        }),
+      });
+    }
+  });
+  el.addEventListener('paste', (e) => {
+    const text = e.clipboardData?.getData('text/plain');
+    if (text == null) return;
+    e.preventDefault();
+    saveRange(el);
+    el.focus();
+    document.execCommand('insertText', false, text);
+    onChange?.();
+  });
+}

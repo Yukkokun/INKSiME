@@ -132,6 +132,7 @@ export function stripMd(s) {
   return String(s || '')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/@\[([^\]]*)\]\((?:note|journal|shelf|sticker):[^)]*\)/g, '$1')
     .replace(/\[\[([^\]]*)\]\]/g, '$1')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[#>*_~`]/g, '')

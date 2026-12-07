@@ -11,6 +11,7 @@ import * as SND from './audio.js';
 import { qrMatrix } from './qr.js';
 import { packShare } from './sharelink.js';
 import { foldSizeFor, FOLD_OPEN, FOLD_SHUT } from './fold3d.js';
+import { addMoment } from './moment.js';
 
 function boardHead(eyebrow, title, actions = '') {
   return `<div class="page-head"><div class="ph-main"><div class="eyebrow">${esc(eyebrow)}</div>` +
@@ -6101,6 +6102,18 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       },
       '-',
       { label: '复制贴纸', icon: 'copy', key: '⌘C', onClick: () => copySticker(s) },
+      {
+        label: '引用到「此刻」', icon: 'quote',
+        onClick: () => {
+          const txt = String(s.text || (s.items || []).map((i) => (typeof i === 'string' ? i : i.text)).filter(Boolean).join('\n') || s.title || '').trim();
+          if (!txt) return toast('这张纸没有字可以引用');
+          const bname = boardById(st.boardId)?.name || '一张贴纸';
+          addMoment({
+            kind: 'sticker', ref: `${st.boardId}/${s.id}`, text: txt, display: bname,
+            source: { kind: 'sticker', ref: `${st.boardId}/${s.id}`, title: bname },
+          });
+        },
+      },
       {
         label: '剪切', icon: 'scissors', key: '⌘X',
         onClick: async () => { await copySticker(s, { silent: true }); tearOff(s); },
