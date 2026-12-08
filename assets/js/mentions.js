@@ -13,6 +13,7 @@ import { list, visibleNotes, boardList, loadBoard, find } from './store.js';
 import { esc, stripMd } from './utils.js';
 import { icon } from './icons.js';
 import { openInstant } from './preview.js';
+import { sanitizeTag, richTagName, cleanRichStyle, fontStyleOf, richAlignOf } from './richtags.js';
 
 const KIND_LABEL = { note: '笔记', journal: '日记', shelf: '收藏', sticker: '贴纸' };
 const TOKEN_RE = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)/g;
@@ -122,70 +123,155 @@ function appendText(root, text) {
   });
 }
 
-/** 把存储用的纯文本灌进 contenteditable。 */
+/* ---------- 富文本排版：白名单标签 <-> DOM ---------- */
+
+function elFromTag(tag) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = tag;
+  return tpl.content.firstChild;
+}
+
+/** 把存储用的混合文本灌进 contenteditable：引用 token、图片、白名单排版标签。 */
 export function fillRich(root, text) {
   if (!root) return;
   root.innerHTML = '';
   const src = String(text || '');
-  const re = /@(!?)\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  const re = /@(!?)\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)|<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
+  const stack = [root];
+  const cur = () => stack[stack.length - 1];
   let last = 0;
   let m;
   while ((m = re.exec(src))) {
-    if (m.index > last) appendText(root, src.slice(last, m.index));
+    if (m.index > last) appendText(cur(), src.slice(last, m.index));
     if (m[0].startsWith('![')) {
       const img = document.createElement('img');
       img.src = m[6];
       img.alt = '';
       img.className = 'rich-img';
-      root.appendChild(img);
-    } else if (m[1]) {
-      const blk = mentionBlockEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]);
-      if (root.lastChild && root.lastChild.nodeName === 'BR') root.lastChild.remove();
-      root.appendChild(blk);
-      root.appendChild(document.createElement('br'));
-    } else {
-      root.appendChild(mentionEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]));
+      cur().appendChild(img);
+    } else if (m[3]) {                       // 引用 token
+      if (m[1]) {
+        const blk = mentionBlockEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]);
+        const parent = cur();
+        if (parent.lastChild && parent.lastChild.nodeName === 'BR') parent.lastChild.remove();
+        parent.appendChild(blk);
+        parent.appendChild(document.createElement('br'));
+      } else {
+        cur().appendChild(mentionEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]));
+      }
+    } else {                                 // 排版标签
+      const closing = !!m[7];
+      if (closing) {
+        const want = richTagName(m[0]);
+        let k = stack.length - 1;
+        while (k > 0 && stack[k].tagName.toLowerCase() !== want) k--;
+        if (k > 0) stack.length = k;
+      } else {
+        const safe = sanitizeTag(m[0]);
+        if (!safe) { appendText(cur(), m[0]); }
+        else {
+          const node = elFromTag(safe);
+          if (!node) appendText(cur(), m[0]);
+          else {
+            cur().appendChild(node);
+            if (node.tagName !== 'BR') stack.push(node);
+          }
+        }
+      }
     }
     last = re.lastIndex;
   }
-  if (last < src.length) appendText(root, src.slice(last));
+  if (last < src.length) appendText(cur(), src.slice(last));
 }
 
-/** contenteditable -> 存储文本。保留换行、图片和 token。 */
+const RICH_SIMPLE = { B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', S: 's', DEL: 's', STRIKE: 's', MARK: 'mark', SUB: 'sub', SUP: 'sup', CODE: 'code' };
+
+/** contenteditable -> 存储文本。保留换行、图片、引用 token 和排版标签。 */
 export function richToText(root) {
   if (!root) return '';
-  let out = '';
-  const walk = (node) => {
+  const ser = (node) => {
+    let s = '';
+    const nl = () => { if (s && !s.endsWith('\n')) s += '\n'; };
     for (const child of node.childNodes) {
-      if (child.nodeType === 3) { out += child.nodeValue.replace(/\u00a0/g, ' '); continue; }
+      if (child.nodeType === 3) { s += child.nodeValue.replace(/\u00a0/g, ' '); continue; }
       if (child.nodeType !== 1) continue;
       const el = child;
-      if (el.classList && el.classList.contains('mention-bq')) {
+      const cls = el.classList;
+      if (cls && cls.contains('mention-bq')) {
         const tok = mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || '', el.dataset.at);
-        out += `${out.trim() ? '\n\n' : ''}${tok.replace('@[', '@![')}\n\n`;
+        s = `${s.replace(/\s*$/, '')}${s.trim() ? '\n\n' : ''}${tok.replace('@[', '@![')}\n\n`;
         continue;
       }
-      if (el.classList && el.classList.contains('mention')) {
-        out += mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || el.textContent, el.dataset.at);
+      if (cls && cls.contains('mention')) {
+        s += mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || el.textContent, el.dataset.at);
         continue;
       }
-      if (el.tagName === 'BR') { out += '\n'; continue; }
+      if (el.tagName === 'BR') { s += '\n'; continue; }
       if (el.tagName === 'IMG') {
         const src = el.getAttribute('src') || '';
-        if (src) out += `\n\n![](${src})\n\n`;
+        if (src) s += `\n\n![](${src})\n\n`;
         continue;
       }
-      if (el.tagName === 'DIV' || el.tagName === 'P' || el.tagName === 'LI') {
-        if (out && !out.endsWith('\n')) out += '\n';
-        walk(el);
-        if (!out.endsWith('\n')) out += '\n';
+      const tag = el.tagName;
+      if (/^H[1-6]$/.test(tag)) {
+        const st = cleanRichStyle(el.getAttribute('style') || '', richAlignOf(el) ? { 'text-align': richAlignOf(el) } : null);
+        const inner = ser(el).replace(/\n+$/, '').replace(/\n/g, '<br>');
+        nl();
+        s += `<${tag.toLowerCase()}${st ? ` style="${st}"` : ''}>${inner}</${tag.toLowerCase()}>\n`;
         continue;
       }
-      walk(el);
+      if (tag === 'UL' || tag === 'OL') {
+        nl();
+        let idx = 1;
+        for (const li of el.children) {
+          if (li.tagName !== 'LI') continue;
+          const task = li.classList.contains('task') ? (li.querySelector('.tbox.on') ? '[x] ' : '[ ] ') : '';
+          const inner = ser(li).replace(/\s+/g, ' ').trim();
+          s += `${tag === 'OL' ? `${idx}.` : '-'} ${task}${inner}\n`;
+          idx++;
+        }
+        s += '\n';
+        continue;
+      }
+      if (tag === 'BLOCKQUOTE') {
+        const inner = ser(el).replace(/\n+$/, '').replace(/\n/g, '<br>');
+        nl();
+        s += `<blockquote>${inner}</blockquote>\n`;
+        continue;
+      }
+      if (tag === 'DIV' || tag === 'P') {
+        const align = richAlignOf(el);
+        const st = cleanRichStyle(el.getAttribute('style') || '', align ? { 'text-align': align } : null);
+        const inner = ser(el);
+        nl();
+        if (/text-align:/.test(st)) s += `<div style="${st}">${inner.replace(/\n+$/, '').replace(/\n/g, '<br>')}</div>`;
+        else s += inner;
+        if (s && !s.endsWith('\n')) s += '\n';
+        continue;
+      }
+      if (RICH_SIMPLE[tag]) {
+        s += `<${RICH_SIMPLE[tag]}>${ser(el)}</${RICH_SIMPLE[tag]}>`;
+        continue;
+      }
+      if (tag === 'SPAN' || tag === 'FONT') {
+        const st = cleanRichStyle(el.getAttribute('style') || '') || fontStyleOf(el);
+        const deco = (el.style && el.style.textDecoration) || '';
+        const inner = ser(el);
+        if (/underline/.test(deco)) s += `<u>${inner}</u>`;
+        else if (/line-through/.test(deco)) s += `<s>${inner}</s>`;
+        else if (st) s += `<span style="${st}">${inner}</span>`;
+        else s += inner;
+        continue;
+      }
+      s += ser(el);
     }
+    return s;
   };
-  walk(root);
-  return out.replace(/\u200b/g, '').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').replace(/\n+$/, '');
+  return ser(root)
+    .replace(/\u200b/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n+$/, '');
 }
 
 /* ---------- 插入 ---------- */

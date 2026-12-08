@@ -6171,6 +6171,164 @@ body.reading{overflow:hidden}
 .yr-top i{font-style:normal;font-size:10.5px;color:var(--ink-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:640px){.yr-shelf-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* ==========================================================================
+   2026-12-09 · 笔记 / 日记：Markdown 模式 + 右键排版
+   ========================================================================== */
+
+/* ---------- 编辑器里的块级排版 ---------- */
+.rich-input h1,.rich-input h2,.rich-input h3,.rich-input h4,.rich-input h5,.rich-input h6{
+  font-family:var(--f-serif);font-weight:500;color:var(--ink);letter-spacing:-.01em;
+  line-height:1.4;margin:1.25em 0 .45em;
+}
+.rich-input h1{font-size:25px}
+.rich-input h2{font-size:20px}
+.rich-input h3{font-size:17px}
+.rich-input h4{font-size:15px}
+.rich-input h5{font-size:14px;color:var(--ink-2)}
+.rich-input h6{font-size:13px;color:var(--ink-3);letter-spacing:.02em}
+.rich-input blockquote{
+  margin:.6em 0;padding:2px 0 2px 14px;border-left:2px solid var(--accent);
+  color:var(--ink-3);font-family:var(--f-serif);
+}
+.rich-input ul,.rich-input ol{margin:.4em 0 .7em;padding-left:1.3em}
+.rich-input li{margin:.15em 0}
+.rich-input mark{background:#ffe9a8;color:inherit;padding:0 1px;border-radius:2px}
+.rich-input code{font-family:var(--f-mono);font-size:.88em;background:var(--paper-3);padding:1px 5px;border-radius:2px}
+.rich-input u{text-decoration:underline;text-underline-offset:2px}
+.rich-input [style*="text-align: center"],.rich-input [style*="text-align:center"]{text-align:center}
+.rich-input [style*="text-align: right"],.rich-input [style*="text-align:right"]{text-align:right}
+.rich-input [style*="text-align: justify"],.rich-input [style*="text-align:justify"]{text-align:justify}
+.toc-hit{animation:tocHit 1.5s var(--ease)}
+@keyframes tocHit{
+  0%{background:color-mix(in srgb,var(--accent) 22%,transparent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 10%,transparent)}
+  100%{background:transparent;box-shadow:0 0 0 6px transparent}
+}
+
+/* ---------- Markdown 面板 ---------- */
+.mde-host{margin-top:6px}
+.mde{border:1px solid var(--line);border-radius:3px;background:var(--paper-2);overflow:hidden}
+.mde-bar{
+  display:flex;align-items:center;gap:9px;padding:7px 11px;
+  border-bottom:1px solid var(--line-2);background:var(--paper-3);
+}
+.mde-tag{
+  font-family:var(--f-mono);font-size:8.5px;letter-spacing:.14em;color:var(--ink-3);
+  border:1px solid var(--line);border-radius:2px;padding:1px 5px;line-height:1.5;
+}
+.mde-note{flex:1;min-width:0;font-size:10px;color:var(--ink-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mde-btn{
+  border:1px solid var(--line);background:var(--paper-2);color:var(--ink-2);
+  font:inherit;font-size:10.5px;padding:3px 10px;border-radius:99px;cursor:pointer;
+  transition:color .15s,border-color .15s,background-color .15s;
+}
+.mde-btn:hover{color:var(--ink);border-color:var(--ink-3)}
+.mde-tools{
+  display:flex;align-items:center;gap:2px;padding:4px 9px;
+  border-bottom:1px solid var(--line-2);background:var(--paper-2);
+}
+.mde-tools button{
+  border:0;background:none;font:inherit;font-family:var(--f-mono);font-size:9px;
+  letter-spacing:.03em;color:var(--ink-3);padding:3px 7px;border-radius:3px;cursor:pointer;
+}
+.mde-tools button:hover{background:var(--paper-3);color:var(--ink)}
+.mde-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:42vh}
+.mde[data-mode="read"] .mde-body{grid-template-columns:1fr}
+.mde[data-mode="read"] .mde-src{display:none}
+.mde-src{display:flex;border-right:1px solid var(--line-2);background:var(--paper-2)}
+.mde-src textarea{
+  flex:1;width:100%;border:0;background:none;resize:none;outline:none;
+  padding:15px 18px;min-height:42vh;max-height:48vh;
+  font-family:var(--f-mono);font-size:12.5px;line-height:1.85;color:var(--ink);
+  tab-size:2;white-space:pre-wrap;
+}
+.mde-pv{padding:15px 20px 22px;overflow:auto;max-height:48vh;font-size:14px;line-height:1.85}
+.mde[data-mode="read"] .mde-pv{max-height:52vh}
+.mde-pv > :first-child{margin-top:0}
+.mde-empty{color:var(--ink-4);font-size:12px}
+.mde-foot{
+  display:flex;align-items:center;gap:10px;padding:6px 11px;
+  border-top:1px solid var(--line-2);background:var(--paper-3);
+  font-size:9.5px;color:var(--ink-4);
+}
+.mde-count{flex:0 0 auto;font-family:var(--f-mono);letter-spacing:.02em}
+.mde-help{margin-left:auto;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:820px){
+  .mde-body{grid-template-columns:1fr;min-height:0}
+  .mde-src{border-right:0;border-bottom:1px solid var(--line-2)}
+  .mde-src textarea{min-height:26vh;max-height:32vh}
+  .mde-pv{max-height:34vh}
+  .mde-help{display:none}
+}
+
+/* ---------- Markdown 渲染补充 ---------- */
+.md h5,.md h6{font-family:var(--f-serif);font-weight:500;color:var(--ink);margin:1.2em 0 .4em}
+.md h5{font-size:13.5px}
+.md h6{font-size:12.5px;color:var(--ink-3)}
+.md-al{margin:0 0 .9em}
+.md mark{background:#ffe9a8;color:inherit;padding:0 1px;border-radius:2px}
+.md b,.md strong{color:var(--ink);font-weight:600}
+.md del{color:var(--ink-3)}
+.md-table-wrap{margin:0 0 1em;overflow-x:auto;border:1px solid var(--line);border-radius:2px}
+.md table{border-collapse:collapse;width:100%;font-size:12.5px}
+.md th,.md td{border-bottom:1px solid var(--line-2);border-right:1px solid var(--line-2);padding:6px 10px;text-align:left;vertical-align:top}
+.md th:last-child,.md td:last-child{border-right:0}
+.md thead th{background:var(--paper-3);font-weight:500;color:var(--ink)}
+.md tbody tr:last-child td{border-bottom:0}
+.md li.task{list-style:none;margin-left:-1.1em}
+.md .tbox{
+  display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;
+  border:1px solid var(--ink-4);border-radius:2px;position:relative;
+}
+.md .tbox.on{background:var(--accent);border-color:var(--accent)}
+.md .tbox.on::after{
+  content:'';position:absolute;left:2px;top:0px;width:4px;height:7px;
+  border:solid var(--paper-2);border-width:0 1.4px 1.4px 0;transform:rotate(42deg);
+}
+.md pre.md-code{position:relative;padding-top:14px}
+.md pre.md-code[data-lang]::before{
+  content:attr(data-lang);position:absolute;right:8px;top:3px;
+  font-family:var(--f-mono);font-size:8px;letter-spacing:.1em;color:var(--ink-4);
+}
+
+/* ---------- 大纲：级别 / 当前行 / 数字 ---------- */
+.toc-row.lv-5{padding-left:50px;font-size:10.5px;color:var(--ink-4)}
+.toc-row.lv-6{padding-left:60px;font-size:10px;color:var(--ink-4)}
+.toc-row.on{background:var(--paper-3);color:var(--ink);font-weight:500}
+.toc-row.on::before{content:'';position:absolute;left:0;width:2px;height:14px;background:var(--accent);border-radius:2px}
+.toc-row{position:relative}
+.ns-num,.rel-num{
+  font-style:normal;font-family:var(--f-mono);font-size:8.5px;color:var(--ink-4);
+  margin-left:4px;padding:0 3px;border:1px solid var(--line-2);border-radius:99px;
+}
+.ns-tab.on .ns-num{color:var(--ink-2);border-color:var(--line)}
+.note-toc .rel-none{line-height:1.75}
+
+/* ---------- 日记的编辑工具条 ---------- */
+.j-tools{display:flex;align-items:center;gap:9px;margin:2px 0 8px;flex-wrap:wrap}
+.j-tools .mini{display:inline-flex;align-items:center;gap:4px}
+.j-tools .mini.on{color:var(--accent);border-color:var(--accent)}
+.j-tools .hint{margin-left:auto;font-size:10px;opacity:.85;text-align:right}
+
+/* Markdown 提示条 */
+.md-hint{
+  display:flex;align-items:center;gap:7px;margin:9px 0 -2px;padding:5px 9px;
+  border:1px solid var(--line-2);border-radius:3px;background:var(--paper-3);
+  font-size:10.5px;color:var(--ink-3);
+}
+.md-hint[hidden]{display:none}
+.mh-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+.mh-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mh-go{
+  border:0;background:none;font:inherit;font-size:10.5px;color:var(--accent);
+  cursor:pointer;padding:0 2px;flex:none;
+}
+.mh-go:hover{text-decoration:underline}
+.mh-x{
+  border:0;background:none;font:inherit;font-size:13px;line-height:1;color:var(--ink-4);
+  cursor:pointer;padding:0 2px;flex:none;
+}
+.mh-x:hover{color:var(--ink)}
+
 </style>
 </head>
 <body>
@@ -6480,6 +6638,7 @@ function groupBy(arr, key) {
 function stripMd(s) {
   return String(s || '')
     .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/<\/?(?:b|strong|i|em|u|s|del|strike|mark|sub|sup|code|blockquote|span|font|div|p|h[1-6]|br)\b[^>]*>/gi, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/@\[([^\]]*)\]\((?:note|journal|shelf|sticker):[^)]*\)/g, '$1')
     .replace(/\[\[([^\]]*)\]\]/g, '$1')
@@ -6597,6 +6756,16 @@ const P = {
   staple: '<path d="M4.6 7.2h14.8v4.2a7.4 7.4 0 01-14.8 0z"/><path d="M9 7.2v4.4a3 3 0 006 0V7.2"/>',
   /* 折角：一张被折下去一角的纸 */
   fold: '<path d="M5 5.2h14v8.6"/><path d="M19 13.8l-5.2 5H5z"/><path d="M13.8 18.8v-5h5"/>',
+  /* 排版：粗体 / 斜体 / 下划线 / 删除线 / 高亮 / 字号 / 标题 / 右对齐 / 代码 */
+  bold: '<path d="M8 4.8h5a3.4 3.4 0 010 6.8H8z"/><path d="M8 11.6h6a3.6 3.6 0 010 7.2H8z"/>',
+  italic: '<path d="M10.2 4.6h6.6"/><path d="M7.2 19.4h6.6"/><path d="M14.4 4.6L9.6 19.4"/>',
+  under: '<path d="M7 4.6v6.2a5 5 0 0010 0V4.6"/><path d="M5.6 20h12.8"/>',
+  strike: '<path d="M5 12h14"/><path d="M8 7.2c0-1.7 1.8-2.8 4-2.8s4 1 4 2.6c0 1.2-.6 2-1.8 2.6"/><path d="M8 16.6c0 1.8 1.8 2.8 4 2.8s4-1 4-2.8"/>',
+  highlighter: '<path d="M8.6 15.4 5 18.8l-1.2 1.2h4.4l2.2-2.2"/><path d="M9.4 14.6 15 9l3.6 3.6-5.6 5.6z"/><path d="M15.4 8.6 18 6l2.4 2.4-2.6 2.6"/>',
+  fontSize: '<path d="M4 19 8.8 5.4 13.6 19"/><path d="M5.9 14.6h5.8"/><path d="M15.4 19l3-8 3 8"/><path d="M16.6 16.4h3.6"/>',
+  heading: '<path d="M5 5v14M13 5v14M5 12h8"/><path d="M17.4 9.6h3.2M19 9.6V19"/>',
+  alignR: '<path d="M19.6 3.8v16.4"/><rect x="4.4" y="6.2" width="12.2" height="4.4" rx="1"/><rect x="9.2" y="13.4" width="7.4" height="4.4" rx="1"/>',
+  code: '<path d="M9 7.6 4.4 12 9 16.4"/><path d="M15 7.6 19.6 12 15 16.4"/>',
 };
 
 function icon(name, size = 18, cls = '') {
@@ -6728,8 +6897,158 @@ const idbSet = (k, v) => tx('readwrite', (s) => s.put(v, k));
 const idbDel = (k) => tx('readwrite', (s) => s.delete(k));
 
 
+/* ==================== richtags.js ==================== */
+// richtags.js — 富文本排版的白名单。
+//
+// 笔记和日记里的正文是一份"混合 Markdown"：正文还是纯文本 + 引用 token，
+// 右键改的字号 / 颜色 / 高亮 / 对齐 / 标题则存成一小撮内联 HTML，比如
+//   ## 标题                    Markdown 写法
+//   <span style="color:#a8382a">红字</span>
+//   <div style="text-align:center">居中一行</div>
+//   <h2 style="text-align:left">小标题</h2>
+// 只认下面这几种标签和声明，别的（脚本、事件、url()、外链样式）一律不认。
+// 这样 Markdown 预览、导出和编辑器装回去用的是同一套规则。
+
+const SIZE_ATTR = { 1: 11, 2: 13, 3: 16, 4: 19, 5: 24, 6: 32, 7: 48 };
+const SIMPLE = {
+  b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', s: 's', del: 's', strike: 's',
+  mark: 'mark', sub: 'sub', sup: 'sup', code: 'code', blockquote: 'blockquote',
+};
+const HEADING = /^h[1-6]$/;
+const HEX = /^#[0-9a-f]{3,8}$/i;
+const RGB = /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)$/i;
+
+/** 浏览器常常把 #1b1813 写成 rgb(27, 24, 19)，存回十六进制更短也更稳定。 */
+function rgbToHex(v) {
+  const m = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*(0|1|0?\.\d+)\s*)?\)$/i.exec(v);
+  if (!m) return v;
+  if (m[4] && Number(m[4]) < 1) return v;      // 半透明保留 rgba，别抹掉透明度
+  const hex2 = (n) => Math.min(255, Number(n)).toString(16).padStart(2, '0');
+  return `#${hex2(m[1])}${hex2(m[2])}${hex2(m[3])}`;
+}
+
+/** 只留下真正允许的声明，值也做一次范围/格式检查。 */
+function cleanRichStyle(raw, extra = null) {
+  const keep = new Map();
+  const eat = (part) => {
+    const i = String(part).indexOf(':');
+    if (i < 0) return;
+    const k = part.slice(0, i).trim().toLowerCase();
+    const v = part.slice(i + 1).trim().toLowerCase();
+    if (!v || v.length > 48) return;
+    if (k === 'font-size') {
+      const m = /^(\d{1,2}(?:\.\d)?)px$/.exec(v);
+      if (!m) return;
+      const n = Math.round(Number(m[1]));
+      if (n < 9 || n > 72) return;
+      keep.set('font-size', `${n}px`);
+    } else if (k === 'color' || k === 'background-color') {
+      if (!HEX.test(v) && !RGB.test(v)) return;
+      keep.set(k, rgbToHex(v));
+    } else if (k === 'text-align') {
+      if (!/^(left|center|right|justify)$/.test(v)) return;
+      keep.set('text-align', v);
+    } else if (k === 'font-weight') {
+      if (!/^(bold|600|700|800|900)$/.test(v)) return;
+      keep.set('font-weight', 'bold');
+    }
+  };
+  String(raw || '').split(';').forEach(eat);
+  Object.entries(extra || {}).forEach(([k, v]) => eat(`${k}:${v}`));
+  return [...keep.entries()].map(([k, v]) => `${k}:${v}`).join(';');
+}
+
+function richAlignOf(el) {
+  if (!el) return '';
+  const a = (el.getAttribute('align') || '').toLowerCase();
+  if (/^(left|center|right|justify)$/.test(a)) return a;
+  const st = cleanRichStyle(el.getAttribute('style') || '');
+  const m = /(?:^|;)text-align:([a-z]+)/.exec(st);
+  return m ? m[1] : '';
+}
+
+/** <font color size> 这种 execCommand 留下的老写法，换成等价的内联样式。 */
+function fontStyleOf(el) {
+  if (!el || el.tagName !== 'FONT') return '';
+  const extra = {};
+  const c = (el.getAttribute('color') || '').trim();
+  if (HEX.test(c) || RGB.test(c)) extra.color = c;
+  const s = Number(el.getAttribute('size'));
+  if (SIZE_ATTR[s]) extra['font-size'] = `${SIZE_ATTR[s]}px`;
+  return cleanRichStyle('', extra);
+}
+
+function attrsOf(raw) {
+  const out = {};
+  String(raw || '').replace(/([a-z-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/gi, (_, k, _v, dq, sq, bare) => {
+    out[k.toLowerCase()] = dq ?? sq ?? bare ?? '';
+    return '';
+  });
+  return out;
+}
+
+/**
+ * 把一段标签原文做成安全的 HTML 片段；不合法就返回 ''（调用方按纯文本处理）。
+ * 支持开标签与闭标签，p 统一成 div，font 统一成 span。
+ */
+function sanitizeTag(raw) {
+  const m = /^<\s*(\/?)\s*([a-z][a-z0-9]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>$/i.exec(String(raw || '').trim());
+  if (!m) return '';
+  const closing = !!m[1];
+  const name = m[2].toLowerCase();
+  const attr = attrsOf(m[3]);
+
+  if (name === 'br') return closing ? '' : '<br>';
+  if (SIMPLE[name]) return closing ? `</${SIMPLE[name]}>` : `<${SIMPLE[name]}>`;
+  if (HEADING.test(name)) {
+    if (closing) return `</${name}>`;
+    const align = attrsOf(m[3]).align || '';
+    const st = cleanRichStyle(attr.style || '', /^(left|center|right|justify)$/.test(align) ? { 'text-align': align } : null);
+    return `<${name}${st ? ` style="${st}"` : ''}>`;
+  }
+  if (name === 'div' || name === 'p') {
+    if (closing) return '</div>';
+    const align = /^(left|center|right|justify)$/i.test(attr.align || '') ? attr.align.toLowerCase() : '';
+    const st = cleanRichStyle(attr.style || '', align ? { 'text-align': align } : null);
+    return `<div${st ? ` style="${st}"` : ''}>`;
+  }
+  if (name === 'span' || name === 'font') {
+    if (closing) return '</span>';
+    const base = cleanRichStyle(attr.style || '');
+    const extra = {};
+    if (name === 'font') {
+      const c = (attr.color || '').trim();
+      if (HEX.test(c) || RGB.test(c)) extra.color = c;
+      const s = Number(attr.size);
+      if (SIZE_ATTR[s]) extra['font-size'] = `${SIZE_ATTR[s]}px`;
+    }
+    const st = cleanRichStyle(base, extra);
+    if (!st) return '<span>';
+    return `<span style="${st}">`;
+  }
+  return '';
+}
+
+/** 标签名 -> 归一化后的标签名，供 DOM 侧判断用。 */
+function richTagName(raw) {
+  const m = /^<\s*(\/?)\s*([a-z][a-z0-9]*)/i.exec(String(raw || '').trim());
+  if (!m) return '';
+  const name = m[2].toLowerCase();
+  if (name === 'p') return 'div';
+  if (name === 'font') return 'span';
+  return SIMPLE[name] || name;
+}
+
+const RICH_STYLE_TAGS = new Set(['SPAN', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+
+
 /* ==================== markdown.js ==================== */
-// markdown.js — a deliberately small renderer (no HTML passthrough, ever)
+// markdown.js — 一个小而稳的 Markdown 渲染器。
+//
+// 除了常用的块级语法（1-6 级标题、setext 标题、列表/任务列表/嵌套列表、引用、
+// 代码块、表格、分隔线、整段引用），还放行一小撮白名单内联 HTML：
+// 右键排版产生的字号 / 颜色 / 底色 / 对齐 / 标题，靠 richtags.js 统一清洗。
+// 别的 HTML 一律当纯文本转义，永远不做完整 HTML 透传。
 
 /* 整段引用：@![显示](kind:id@ms)，独占一段。摘一段原文 + 出处，点出处跳转。 */
 function blockQuoteHtml(kind, id, display, at) {
@@ -6744,22 +7063,84 @@ function blockQuoteHtml(kind, id, display, at) {
   </div>`;
 }
 
-function inline(s) {
-  let t = esc(s);
-  t = t.replace(/`([^`]+)`/g, (_, a) => `<code>${a}</code>`);
+/* 白名单标签先换成占位符，等 Markdown 规则处理完再放回去，
+   这样 **粗体** 之类的替换不会把标签里的属性改坏。 */
+const STASH_RE = /\u0001(\d+)\u0001/g;
+
+function stashTags(src) {
+  const saved = [];
+  const text = String(src || '').replace(/<\/?[a-zA-Z][a-zA-Z0-9]*(?:"[^"]*"|'[^']*'|[^<>"'])*>/g, (raw) => {
+    const safe = sanitizeTag(raw);
+    if (!safe) return raw;      // 不合法：原样留着，后面 esc 会把它显示成文字
+    saved.push(safe);
+    return `\u0001${saved.length - 1}\u0001`;
+  });
+  return { text, saved };
+}
+
+function inline(src) {
+  const { text, saved } = stashTags(src);
+  let t = esc(text);
+  t = t.replace(/`([^`\n]+)`/g, (_, a) => `<code>${a}</code>`);
   t = t.replace(/@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\s@]+)(?:@(\d{10,}))?\)/g,
     (_, txt, kind, id, at) => `<a class="mention" data-mk="${kind}" data-mid="${id}"${at ? ` data-at="${at}"` : ''}>${txt}</a>`);
   t = t.replace(/\[\[([^\]\n]{1,80})\]\]/g, (_, ttl) => `<a class="wiki" data-wiki="${ttl}">${ttl}</a>`);
-  t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) =>
-    /^(data:image\/|https?:\/\/)/i.test(src) ? `<img src="${src}" alt="${alt}" loading="lazy">` : m
+  t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src2) =>
+    /^(data:image\/|https?:\/\/)/i.test(src2) ? `<img src="${src2}" alt="${alt}" loading="lazy">` : m
   );
   t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, txt, href) =>
     /^(https?:\/\/|mailto:|\/|#)/i.test(href) ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${txt}</a>` : m
   );
+  t = t.replace(/==([^=\n]+)==/g, '<mark>$1</mark>');
   t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  t = t.replace(/__([^_]+)__/g, '<strong>$1</strong>');
   t = t.replace(/(^|[^*\w])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  t = t.replace(/(^|[^_\w])_([^_\n]+)_/g, '$1<em>$2</em>');
   t = t.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+  t = t.replace(STASH_RE, (_, i) => saved[Number(i)] || '');
   return t;
+}
+
+/** 给标题/大纲用：去掉标签、引用 token、图片和强调符号，只留可读文字。 */
+function plainInline(src) {
+  return String(src || '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/@!?\[([^\]\n]{0,160})\]\((?:note|journal|shelf|sticker):[^)]*\)/g, '$1')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/[*_~`#>|]/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function listCells(line) {
+  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((s) => s.trim());
+}
+
+function listHtml(items) {
+  const build = (start, indent) => {
+    const type = items[start].type;
+    let html = `<${type}>`;
+    let i = start;
+    while (i < items.length && items[i].indent >= indent) {
+      const it = items[i];
+      if (it.indent > indent || it.type !== type) break;
+      const inner = it.task === null ? inline(it.text)
+        : `<span class="tbox${it.task ? ' on' : ''}" aria-hidden="true"></span>${inline(it.text)}`;
+      let body = inner;
+      i++;
+      if (i < items.length && items[i].indent > indent) {
+        const [sub, ni] = build(i, items[i].indent);
+        body += sub;
+        i = ni;
+      }
+      html += `<li${it.task === null ? '' : ' class="task"'}>${body}</li>`;
+    }
+    return [html + `</${type}>`, i];
+  };
+  return build(0, items[0].indent)[0];
 }
 
 function md(src) {
@@ -6767,60 +7148,138 @@ function md(src) {
   const lines = String(src).replace(/\r\n?/g, '\n').split('\n');
   const out = [];
   let i = 0;
-  let list = null;
-  let buf = [];
+  const buf = [];
 
   const flushP = () => {
-    if (buf.length) { out.push(`<p>${inline(buf.join(' '))}</p>`); buf = []; }
+    if (buf.length) { out.push(`<p>${inline(buf.join(' '))}</p>`); buf.length = 0; }
   };
-  const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
 
   while (i < lines.length) {
     const line = lines[i];
 
     if (/^\s*```/.test(line)) {
-      flushP(); closeList();
+      flushP();
+      const lang = (line.replace(/^\s*```/, '').trim() || '').slice(0, 14);
       const code = [];
       i++;
       while (i < lines.length && !/^\s*```/.test(lines[i])) { code.push(lines[i]); i++; }
       i++;
-      out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+      out.push(`<pre class="md-code"${lang ? ` data-lang="${esc(lang)}"` : ''}><code>${esc(code.join('\n'))}</code></pre>`);
       continue;
     }
 
-    if (/^\s*$/.test(line)) { flushP(); closeList(); i++; continue; }
+    if (/^\s*$/.test(line)) { flushP(); i++; continue; }
 
-    const h = /^(#{1,4})\s+(.*)$/.exec(line);
-    if (h) {
-      flushP(); closeList();
-      const n = h[1].length;
-      out.push(`<h${n}>${inline(h[2].trim())}</h${n}>`);
+    // 写成 HTML 的标题（右键"标题"会存成这种）
+    const hTag = /^\s*<h([1-6])(?:\s[^>]*)?>(.*?)<\/h\1>\s*$/i.exec(line);
+    if (hTag) {
+      flushP();
+      out.push(`<h${hTag[1]}>${inline(hTag[2])}</h${hTag[1]}>`);
       i++; continue;
     }
 
+    // 排版存下来的引用块：<blockquote>…</blockquote>，可能占多行
+    if (/^\s*<blockquote(?:\s[^>]*)?>/i.test(line)) {
+      flushP();
+      const open = line.match(/^\s*<blockquote(?:\s[^>]*)?>/i)[0];
+      const inner = [line.slice(open.length)];
+      while (!/<\/blockquote>\s*$/i.test(inner[inner.length - 1]) && i + 1 < lines.length) {
+        i++;
+        inner.push(lines[i]);
+      }
+      const bodyTxt = inner.join('\n').replace(/<\/blockquote>\s*$/i, '');
+      out.push(`<blockquote>${inline(bodyTxt).replace(/\n/g, '<br>')}</blockquote>`);
+      i++; continue;
+    }
+
+    // 对齐段落：<div style="text-align:center">…</div>，可能占多行
+    if (/^\s*<div(?:\s[^>]*)?>/i.test(line)) {
+      flushP();
+      const open = line.match(/^\s*<div(\s[^>]*)?>/i)[0];
+      const alignM = /text-align:\s*(left|center|right|justify)/i.exec(open)
+        || /align\s*=\s*["']?(left|center|right|justify)/i.exec(open);
+      const align = alignM ? alignM[1].toLowerCase() : '';
+      const inner = [line.slice(open.length)];
+      while (!/<\/div>\s*$/i.test(inner[inner.length - 1]) && i + 1 < lines.length) {
+        i++;
+        inner.push(lines[i]);
+      }
+      const bodyTxt = inner.join('\n').replace(/<\/div>\s*$/i, '');
+      out.push(`<div class="md-al" style="text-align:${align || 'left'}">${inline(bodyTxt).replace(/\n/g, '<br>')}</div>`);
+      i++; continue;
+    }
+
+    const atx = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    if (atx) {
+      flushP();
+      const n = atx[1].length;
+      out.push(`<h${n}>${inline(atx[2])}</h${n}>`);
+      i++; continue;
+    }
+
+    // setext：下一行是 === 或 ---
+    if (line.trim() && i + 1 < lines.length && /^\s*(=+|-{2,})\s*$/.test(lines[i + 1])
+        && !/^\s*([-*+]|\d+[.)]|\||>|<)/.test(line)) {
+      flushP();
+      const n = /^\s*=/.test(lines[i + 1]) ? 1 : 2;
+      out.push(`<h${n}>${inline(line.trim())}</h${n}>`);
+      i += 2; continue;
+    }
+
     if (/^\s*>\s?/.test(line)) {
-      flushP(); closeList();
+      flushP();
       const q = [];
       while (i < lines.length && /^\s*>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
       out.push(`<blockquote>${md(q.join('\n'))}</blockquote>`);
       continue;
     }
 
-    if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
-      flushP();
-      const ordered = /^\s*\d+[.)]\s+/.test(line);
-      const type = ordered ? 'ol' : 'ul';
-      if (list && list !== type) closeList();
-      if (!list) { out.push(`<${type}>`); list = type; }
-      out.push(`<li>${inline(line.replace(/^\s*([-*+]|\d+[.)])\s+/, ''))}</li>`);
-      i++; continue;
+    // 表格：表头 + |---| 分隔行
+    if (/\|/.test(line) && i + 1 < lines.length) {
+      const head = listCells(line);
+      const sep = listCells(lines[i + 1]);
+      if (head.length > 1 && sep.length >= head.length && sep.every((c) => /^:?-{2,}:?$/.test(c))) {
+        flushP();
+        const full = sep.length === head.length ? sep : head.map((_, k) => sep[k] || '---');
+        const align = full.map((c) => (c.startsWith(':') && c.endsWith(':') ? 'center'
+          : c.endsWith(':') ? 'right' : c.startsWith(':') ? 'left' : ''));
+        const cell = (tag, txt, k) => `<${tag}${align[k] ? ` style="text-align:${align[k]}"` : ''}>${inline(txt)}</${tag}>`;
+        i += 2;
+        const rows = [];
+        while (i < lines.length && /\|/.test(lines[i]) && lines[i].trim()) {
+          const cells = listCells(lines[i]);
+          rows.push(`<tr>${head.map((_, k) => cell('td', cells[k] || '', k)).join('')}</tr>`);
+          i++;
+        }
+        out.push(`<div class="md-table-wrap"><table><thead><tr>${head.map((c, k) => cell('th', c, k)).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`);
+        continue;
+      }
     }
 
-    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flushP(); closeList(); out.push('<hr/>'); i++; continue; }
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
+      flushP();
+      const items = [];
+      while (i < lines.length) {
+        const m = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(lines[i]);
+        if (!m) break;
+        const task = /^\[([ xX])\]\s+(.*)$/.exec(m[3]);
+        items.push({
+          indent: m[1].replace(/\t/g, '    ').length,
+          type: /^[-*+]$/.test(m[2]) ? 'ul' : 'ol',
+          task: task ? task[1].toLowerCase() === 'x' : null,
+          text: task ? task[2] : m[3],
+        });
+        i++;
+      }
+      out.push(listHtml(items));
+      continue;
+    }
+
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flushP(); out.push('<hr/>'); i++; continue; }
 
     const bq = /^\s*@!\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\s]+)(?:@(\d{10,}))?\)\s*$/.exec(line);
     if (bq) {
-      flushP(); closeList();
+      flushP();
       out.push(blockQuoteHtml(bq[2], bq[3], bq[1], bq[4]));
       i++; continue;
     }
@@ -6828,8 +7287,44 @@ function md(src) {
     buf.push(line.trim());
     i++;
   }
-  flushP(); closeList();
+  flushP();
   return out.join('\n');
+}
+
+/**
+ * 大纲：从正文里找出所有标题，返回 [{ level, text, index }]。
+ * index 是行号，Markdown 模式下点大纲可以直接把光标送到那一行。
+ * 支持 1-6 级 # 标题、setext 标题、以及右键排版存下来的 <h1>-<h6>；
+ * 代码块里的 # 不算标题。
+ */
+function outlineOf(src) {
+  const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let fence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*```/.test(line)) { fence = !fence; continue; }
+    if (fence) continue;
+    const hTag = /^\s*<h([1-6])(?:\s[^>]*)?>(.*?)<\/h\1>\s*$/i.exec(line);
+    if (hTag) {
+      const text = plainInline(hTag[2]);
+      if (text) out.push({ level: Number(hTag[1]), text, index: i });
+      continue;
+    }
+    const atx = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    if (atx) {
+      const text = plainInline(atx[2]);
+      if (text) out.push({ level: atx[1].length, text, index: i });
+      continue;
+    }
+    if (line.trim() && i + 1 < lines.length && /^\s*(=+|-{2,})\s*$/.test(lines[i + 1])
+        && !/^\s*([-*+]|\d+[.)]|\||>|<)/.test(line)) {
+      const text = plainInline(line);
+      if (text) out.push({ level: /^\s*=/.test(lines[i + 1]) ? 1 : 2, text, index: i });
+      i++;
+    }
+  }
+  return out;
 }
 
 
@@ -11674,70 +12169,155 @@ function appendText(root, text) {
   });
 }
 
-/** 把存储用的纯文本灌进 contenteditable。 */
+/* ---------- 富文本排版：白名单标签 <-> DOM ---------- */
+
+function elFromTag(tag) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = tag;
+  return tpl.content.firstChild;
+}
+
+/** 把存储用的混合文本灌进 contenteditable：引用 token、图片、白名单排版标签。 */
 function fillRich(root, text) {
   if (!root) return;
   root.innerHTML = '';
   const src = String(text || '');
-  const re = /@(!?)\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  const re = /@(!?)\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)|<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
+  const stack = [root];
+  const cur = () => stack[stack.length - 1];
   let last = 0;
   let m;
   while ((m = re.exec(src))) {
-    if (m.index > last) appendText(root, src.slice(last, m.index));
+    if (m.index > last) appendText(cur(), src.slice(last, m.index));
     if (m[0].startsWith('![')) {
       const img = document.createElement('img');
       img.src = m[6];
       img.alt = '';
       img.className = 'rich-img';
-      root.appendChild(img);
-    } else if (m[1]) {
-      const blk = mentionBlockEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]);
-      if (root.lastChild && root.lastChild.nodeName === 'BR') root.lastChild.remove();
-      root.appendChild(blk);
-      root.appendChild(document.createElement('br'));
-    } else {
-      root.appendChild(mentionEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]));
+      cur().appendChild(img);
+    } else if (m[3]) {                       // 引用 token
+      if (m[1]) {
+        const blk = mentionBlockEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]);
+        const parent = cur();
+        if (parent.lastChild && parent.lastChild.nodeName === 'BR') parent.lastChild.remove();
+        parent.appendChild(blk);
+        parent.appendChild(document.createElement('br'));
+      } else {
+        cur().appendChild(mentionEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]));
+      }
+    } else {                                 // 排版标签
+      const closing = !!m[7];
+      if (closing) {
+        const want = richTagName(m[0]);
+        let k = stack.length - 1;
+        while (k > 0 && stack[k].tagName.toLowerCase() !== want) k--;
+        if (k > 0) stack.length = k;
+      } else {
+        const safe = sanitizeTag(m[0]);
+        if (!safe) { appendText(cur(), m[0]); }
+        else {
+          const node = elFromTag(safe);
+          if (!node) appendText(cur(), m[0]);
+          else {
+            cur().appendChild(node);
+            if (node.tagName !== 'BR') stack.push(node);
+          }
+        }
+      }
     }
     last = re.lastIndex;
   }
-  if (last < src.length) appendText(root, src.slice(last));
+  if (last < src.length) appendText(cur(), src.slice(last));
 }
 
-/** contenteditable -> 存储文本。保留换行、图片和 token。 */
+const RICH_SIMPLE = { B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', S: 's', DEL: 's', STRIKE: 's', MARK: 'mark', SUB: 'sub', SUP: 'sup', CODE: 'code' };
+
+/** contenteditable -> 存储文本。保留换行、图片、引用 token 和排版标签。 */
 function richToText(root) {
   if (!root) return '';
-  let out = '';
-  const walk = (node) => {
+  const ser = (node) => {
+    let s = '';
+    const nl = () => { if (s && !s.endsWith('\n')) s += '\n'; };
     for (const child of node.childNodes) {
-      if (child.nodeType === 3) { out += child.nodeValue.replace(/\u00a0/g, ' '); continue; }
+      if (child.nodeType === 3) { s += child.nodeValue.replace(/\u00a0/g, ' '); continue; }
       if (child.nodeType !== 1) continue;
       const el = child;
-      if (el.classList && el.classList.contains('mention-bq')) {
+      const cls = el.classList;
+      if (cls && cls.contains('mention-bq')) {
         const tok = mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || '', el.dataset.at);
-        out += `${out.trim() ? '\n\n' : ''}${tok.replace('@[', '@![')}\n\n`;
+        s = `${s.replace(/\s*$/, '')}${s.trim() ? '\n\n' : ''}${tok.replace('@[', '@![')}\n\n`;
         continue;
       }
-      if (el.classList && el.classList.contains('mention')) {
-        out += mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || el.textContent, el.dataset.at);
+      if (cls && cls.contains('mention')) {
+        s += mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || el.textContent, el.dataset.at);
         continue;
       }
-      if (el.tagName === 'BR') { out += '\n'; continue; }
+      if (el.tagName === 'BR') { s += '\n'; continue; }
       if (el.tagName === 'IMG') {
         const src = el.getAttribute('src') || '';
-        if (src) out += `\n\n![](${src})\n\n`;
+        if (src) s += `\n\n![](${src})\n\n`;
         continue;
       }
-      if (el.tagName === 'DIV' || el.tagName === 'P' || el.tagName === 'LI') {
-        if (out && !out.endsWith('\n')) out += '\n';
-        walk(el);
-        if (!out.endsWith('\n')) out += '\n';
+      const tag = el.tagName;
+      if (/^H[1-6]$/.test(tag)) {
+        const st = cleanRichStyle(el.getAttribute('style') || '', richAlignOf(el) ? { 'text-align': richAlignOf(el) } : null);
+        const inner = ser(el).replace(/\n+$/, '').replace(/\n/g, '<br>');
+        nl();
+        s += `<${tag.toLowerCase()}${st ? ` style="${st}"` : ''}>${inner}</${tag.toLowerCase()}>\n`;
         continue;
       }
-      walk(el);
+      if (tag === 'UL' || tag === 'OL') {
+        nl();
+        let idx = 1;
+        for (const li of el.children) {
+          if (li.tagName !== 'LI') continue;
+          const task = li.classList.contains('task') ? (li.querySelector('.tbox.on') ? '[x] ' : '[ ] ') : '';
+          const inner = ser(li).replace(/\s+/g, ' ').trim();
+          s += `${tag === 'OL' ? `${idx}.` : '-'} ${task}${inner}\n`;
+          idx++;
+        }
+        s += '\n';
+        continue;
+      }
+      if (tag === 'BLOCKQUOTE') {
+        const inner = ser(el).replace(/\n+$/, '').replace(/\n/g, '<br>');
+        nl();
+        s += `<blockquote>${inner}</blockquote>\n`;
+        continue;
+      }
+      if (tag === 'DIV' || tag === 'P') {
+        const align = richAlignOf(el);
+        const st = cleanRichStyle(el.getAttribute('style') || '', align ? { 'text-align': align } : null);
+        const inner = ser(el);
+        nl();
+        if (/text-align:/.test(st)) s += `<div style="${st}">${inner.replace(/\n+$/, '').replace(/\n/g, '<br>')}</div>`;
+        else s += inner;
+        if (s && !s.endsWith('\n')) s += '\n';
+        continue;
+      }
+      if (RICH_SIMPLE[tag]) {
+        s += `<${RICH_SIMPLE[tag]}>${ser(el)}</${RICH_SIMPLE[tag]}>`;
+        continue;
+      }
+      if (tag === 'SPAN' || tag === 'FONT') {
+        const st = cleanRichStyle(el.getAttribute('style') || '') || fontStyleOf(el);
+        const deco = (el.style && el.style.textDecoration) || '';
+        const inner = ser(el);
+        if (/underline/.test(deco)) s += `<u>${inner}</u>`;
+        else if (/line-through/.test(deco)) s += `<s>${inner}</s>`;
+        else if (st) s += `<span style="${st}">${inner}</span>`;
+        else s += inner;
+        continue;
+      }
+      s += ser(el);
     }
+    return s;
   };
-  walk(root);
-  return out.replace(/\u200b/g, '').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').replace(/\n+$/, '');
+  return ser(root)
+    .replace(/\u200b/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n+$/, '');
 }
 
 /* ---------- 插入 ---------- */
@@ -12566,6 +13146,8 @@ function closeQuoteMenu() {
 }
 
 function onContextMenu(e) {
+  // 笔记 / 日记正文的右键现在是排版菜单（菜单里保留"引用到此刻"），别抢
+  if (e.target.closest && e.target.closest('.note-body-input, .j-input')) return;
   const target = quoteTarget(e);
   if (!target) return;
   e.preventDefault();
@@ -12614,6 +13196,459 @@ function initMoment(ctx) {
 function toggleMomentPanel() {
   if (!panel) return;
   if (panel.hidden) openMomentPanel(); else closeMomentPanel();
+}
+
+
+/* ==================== mdedit.js ==================== */
+// mdedit.js — 笔记 / 日记的两套编辑方式。
+//
+// 1) 右键排版：像 Word 那样的基础文字编辑（粗斜体、字号、颜色、高亮、对齐、标题），
+//    结果存成小撮白名单内联 HTML，和 Markdown 共用一份正文。
+// 2) Markdown 面板：左边写源码、右边实时成稿；点"退出编辑"就把源码收起来看效果。
+
+
+const MDE_SIZES = [13, 14, 15, 16, 17, 18, 20, 22, 24, 28, 32, 40];
+const MDE_COLORS = ['#1b1813', '#a8382a', '#2f4f86', '#3f6b4a', '#8a5a2b', '#7a6a8a', '#c9765a', '#4f7a7a', '#b8a06a', '#6b6259'];
+
+/* ============================== 右键排版 ============================== */
+
+let fmtRange = null;
+
+function mdeRestoreRange(el) {
+  if (!el) return false;
+  const sel = window.getSelection();
+  const ok = fmtRange && el.contains(fmtRange.startContainer) && el.contains(fmtRange.endContainer);
+  el.focus();
+  if (!sel) return false;
+  sel.removeAllRanges();
+  if (ok) sel.addRange(fmtRange);
+  else {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    sel.addRange(r);
+  }
+  return true;
+}
+
+function mdeSaveRange(el) {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return;
+  const r = sel.getRangeAt(0);
+  if (el.contains(r.startContainer) && el.contains(r.endContainer)) fmtRange = r.cloneRange();
+}
+
+function mdeFireInput(el, onChange) {
+  mdeSaveRange(el);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  onChange?.();
+}
+
+function mdeExec(el, cmd, val, onChange) {
+  mdeRestoreRange(el);
+  document.execCommand('styleWithCSS', false, false);
+  document.execCommand(cmd, false, val ?? null);
+  mdeFireInput(el, onChange);
+}
+
+/** 推理浏览器留下的 <font color>，换成干净的 span，存起来更稳定。 */
+function mdeNormalizeFonts(el) {
+  el.querySelectorAll('font[color]').forEach((f) => {
+    const span = document.createElement('span');
+    const color = f.getAttribute('color') || '';
+    if (/^#|^rgb/i.test(color)) span.style.color = color;
+    while (f.firstChild) span.appendChild(f.firstChild);
+    f.replaceWith(span);
+  });
+}
+
+function mdeApplySize(el, px, onChange) {
+  mdeRestoreRange(el);
+  document.execCommand('styleWithCSS', false, false);
+  document.execCommand('fontSize', false, '7');
+  const hit = [...el.querySelectorAll('font[size="7"]')];
+  hit.forEach((f) => {
+    const span = document.createElement('span');
+    span.style.fontSize = `${px}px`;
+    while (f.firstChild) span.appendChild(f.firstChild);
+    f.replaceWith(span);
+  });
+  if (!hit.length) {
+    // 没有选中文字：字号只对"接着写的字"生效，这里给个提示，别让人以为坏了
+    toast('先选中要改的字，再调字号');
+  }
+  mdeFireInput(el, onChange);
+}
+
+function mdeApplyColor(el, hex, onChange, background = false) {
+  mdeRestoreRange(el);
+  document.execCommand('styleWithCSS', false, false);
+  if (background) document.execCommand('hiliteColor', false, hex);
+  else document.execCommand('foreColor', false, hex);
+  if (!background) mdeNormalizeFonts(el);
+  mdeFireInput(el, onChange);
+}
+
+function mdeApplyBlock(el, tag, onChange) {
+  mdeRestoreRange(el);
+  document.execCommand('styleWithCSS', false, false);
+  document.execCommand('formatBlock', false, tag);
+  mdeFireInput(el, onChange);
+}
+
+function mdeClearFormat(el, onChange) {
+  mdeRestoreRange(el);
+  document.execCommand('styleWithCSS', false, false);
+  document.execCommand('removeFormat');
+  document.execCommand('formatBlock', false, '<div>');
+  mdeFireInput(el, onChange);
+}
+
+function mdeWrapTag(el, tag, onChange) {
+  if (!mdeRestoreRange(el)) return;
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return;
+  const r = sel.getRangeAt(0);
+  if (r.collapsed) { toast('先选中要改的字'); return; }
+  const box = document.createElement(tag);
+  box.appendChild(r.extractContents());
+  r.insertNode(box);
+  sel.removeAllRanges();
+  const nr = document.createRange();
+  nr.selectNodeContents(box);
+  sel.addRange(nr);
+  mdeFireInput(el, onChange);
+}
+
+function mdeOpenFormatMenu(x, y, el, onChange) {
+  const act = (fn) => () => { mdeRestoreRange(el); fn(); };
+  contextMenu({
+    x,
+    y,
+    items: [
+      { head: '文字' },
+      { label: '粗体', icon: 'bold', key: '⌘B', onClick: act(() => mdeExec(el, 'bold', null, onChange)) },
+      { label: '斜体', icon: 'italic', key: '⌘I', onClick: act(() => mdeExec(el, 'italic', null, onChange)) },
+      { label: '下划线', icon: 'under', key: '⌘U', onClick: act(() => mdeExec(el, 'underline', null, onChange)) },
+      { label: '删除线', icon: 'strike', onClick: act(() => mdeExec(el, 'strikeThrough', null, onChange)) },
+      { label: '高亮', icon: 'highlighter', onClick: act(() => mdeApplyColor(el, '#ffe9a8', onChange, true)) },
+      '-',
+      {
+        label: '字号',
+        icon: 'fontSize',
+        submenu: () => [
+          { head: '字号（选中文字后点）' },
+          {
+            chips: {
+              value: '16',
+              options: MDE_SIZES.map((n) => ({ id: String(n), label: `${n}` })),
+              onPick: (id) => mdeApplySize(el, Number(id), onChange),
+            },
+          },
+        ],
+      },
+      {
+        label: '颜色',
+        icon: 'palette',
+        submenu: () => [
+          { head: '文字颜色' },
+          {
+            swatches: {
+              value: '',
+              stay: true,
+              options: MDE_COLORS.map((c) => ({ id: c, color: c, label: c })),
+              onPick: (c) => mdeApplyColor(el, c, onChange),
+            },
+          },
+          {
+            label: '自定义颜色…',
+            icon: 'palette',
+            onClick: () => {
+              pickColorAt('#a8382a', null).then((hex) => { if (hex) mdeApplyColor(el, hex, onChange); });
+            },
+          },
+        ],
+      },
+      {
+        label: '对齐',
+        icon: 'alignL',
+        submenu: () => [
+          { label: '左对齐', icon: 'alignL', onClick: act(() => mdeExec(el, 'justifyLeft', null, onChange)) },
+          { label: '居中', icon: 'alignC', onClick: act(() => mdeExec(el, 'justifyCenter', null, onChange)) },
+          { label: '右对齐', icon: 'alignR', onClick: act(() => mdeExec(el, 'justifyRight', null, onChange)) },
+          { label: '两端对齐', icon: 'alignV', onClick: act(() => mdeExec(el, 'justifyFull', null, onChange)) },
+        ],
+      },
+      {
+        label: '标题',
+        icon: 'heading',
+        submenu: () => [
+          { label: '大标题 H1', onClick: act(() => mdeApplyBlock(el, '<h1>', onChange)) },
+          { label: '标题 H2', onClick: act(() => mdeApplyBlock(el, '<h2>', onChange)) },
+          { label: '小标题 H3', onClick: act(() => mdeApplyBlock(el, '<h3>', onChange)) },
+          '-',
+          { label: '正文', onClick: act(() => mdeApplyBlock(el, '<div>', onChange)) },
+        ],
+      },
+      {
+        label: '段落样式',
+        icon: 'quote',
+        submenu: () => [
+          { label: '引用块', desc: '独立成段的摘录，左边一条竖线', onClick: act(() => mdeApplyBlock(el, '<blockquote>', onChange)) },
+          { label: '行内代码', desc: '等宽小字，适合命令、文件名', onClick: act(() => mdeWrapTag(el, 'code', onChange)) },
+        ],
+      },
+      '-',
+      { label: '剪切', icon: 'scissors', key: '⌘X', onClick: act(() => mdeExec(el, 'cut', null, onChange)) },
+      { label: '复制', icon: 'copy', key: '⌘C', onClick: act(() => mdeExec(el, 'copy', null, onChange)) },
+      {
+        label: '粘贴',
+        icon: 'paste',
+        key: '⌘V',
+        onClick: act(async () => {
+          try {
+            const text = await navigator.clipboard.readText();
+            mdeRestoreRange(el);
+            document.execCommand('insertText', false, text);
+            mdeFireInput(el, onChange);
+          } catch { toast('浏览器没允许读剪贴板，按 Ctrl/⌘+V 吧'); }
+        }),
+      },
+      { label: '全选', onClick: act(() => mdeExec(el, 'selectAll', null, onChange)) },
+      '-',
+      { label: '清除格式', icon: 'eraser', desc: '字色、字号、标题一并回到正文', onClick: act(() => mdeClearFormat(el, onChange)) },
+      '-',
+      {
+        label: '引用到「此刻」',
+        icon: 'spark',
+        desc: '把选中的字放进 One Moment 暂存箱',
+        onClick: act(() => {
+          const t = quoteTarget({ target: el });
+          if (!t) { toast('先选中一段文字'); return; }
+          addMoment(t);
+          toast('已放进「此刻」');
+        }),
+      },
+    ],
+  });
+}
+
+/** 让一块 contenteditable 支持右键排版。返回解绑函数。 */
+function attachRichFormat(el, { onChange } = {}) {
+  if (!el) return () => {};
+  const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const onCtx = (e) => {
+    if (coarse) return;                       // 触屏长按还是用系统菜单（粘贴/选择更顺手）
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const r = sel.getRangeAt(0);
+    if (!el.contains(r.startContainer)) return;
+    e.preventDefault();
+    fmtRange = r.cloneRange();
+    mdeOpenFormatMenu(e.clientX, e.clientY, el, onChange);
+  };
+  el.addEventListener('contextmenu', onCtx);
+  return () => el.removeEventListener('contextmenu', onCtx);
+}
+
+/* ============================== Markdown 面板 ============================== */
+
+let mdeSeq = 0;
+
+function mdeOffsetOf(text, line) {
+  const lines = String(text).split('\n');
+  let n = 0;
+  for (let i = 0; i < Math.min(line, lines.length); i++) n += lines[i].length + 1;
+  return n;
+}
+
+/**
+ * 在一个容器里装出 Markdown 编辑面板。
+ *   mountMdPane(host, { text, onChange, ctx, onWiki })
+ * 返回 { text(), setText(), focus(), gotoLine(), gotoHeading(), setMode(), render(), destroy() }
+ */
+function mountMdPane(host, { text = '', onChange, ctx = null, onWiki = null } = {}) {
+  if (!host) return null;
+  const uid = `mde${++mdeSeq}`;
+  const startRead = host.dataset.mdeMode === 'read';
+  host.innerHTML = `
+    <div class="mde" data-mode="${startRead ? 'read' : 'split'}">
+      <div class="mde-bar">
+        <span class="mde-tag">MD</span>
+        <span class="mde-note">左边写 Markdown，右边实时成稿</span>
+        <button type="button" class="mde-btn" data-mde="toggle">${startRead ? '继续编辑' : '退出编辑'}</button>
+      </div>
+      <div class="mde-tools">
+        <button type="button" data-ins="h2" title="二级标题">H2</button>
+        <button type="button" data-ins="ul" title="无序列表">列表</button>
+        <button type="button" data-ins="task" title="任务清单">待办</button>
+        <button type="button" data-ins="quote" title="引用">引用</button>
+        <button type="button" data-ins="code" title="代码块">代码</button>
+        <button type="button" data-ins="table" title="表格">表格</button>
+        <button type="button" data-ins="hr" title="分隔线">—</button>
+      </div>
+      <div class="mde-body">
+        <div class="mde-src"><textarea spellcheck="false" aria-label="Markdown 源码"></textarea></div>
+        <article class="mde-pv md" aria-label="成稿预览"></article>
+      </div>
+      <div class="mde-foot">
+        <span class="mde-count"></span>
+        <span class="mde-help">Tab 缩进 · ⌘B 加粗 · ⌘↩ 退出编辑</span>
+      </div>
+    </div>`;
+  const root = host.querySelector('.mde');
+  const ta = host.querySelector('.mde-src textarea');
+  const pv = host.querySelector('.mde-pv');
+  const toggle = host.querySelector('[data-mde="toggle"]');
+  const count = host.querySelector('.mde-count');
+  const note = host.querySelector('.mde-note');
+  let mode = startRead ? 'read' : 'split';
+  let current = String(text || '');
+  let timer = 0;
+  let savedSel = 0;
+
+  ta.value = current;
+  if (ctx) bindMentionClicks(pv, ctx, null);   // 委派在容器上，只绑一次
+
+  const bindWiki = () => {
+    if (!onWiki) return;
+    pv.querySelectorAll('[data-wiki]').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        onWiki(a.dataset.wiki);
+      });
+    });
+  };
+
+  const render = () => {
+    const heads = outlineOf(current);
+    pv.innerHTML = md(current) || '<p class="mde-empty">左边写点什么，右边就会成稿。</p>';
+    [...pv.querySelectorAll('h1,h2,h3,h4,h5,h6')].forEach((h, i) => { h.id = `${uid}-h${i}`; });
+    bindWiki();
+    const n = current.replace(/\s+/g, '').length;
+    count.textContent = `${n} 字 · ${heads.length} 个标题${n ? ` · 约 ${Math.max(1, Math.round(n / 300))} 分钟` : ''}`;
+    note.textContent = heads.length
+      ? `${heads.length} 个标题：${heads.slice(0, 3).map((h) => h.text).join(' / ')}${heads.length > 3 ? ' …' : ''}`
+      : '左边写 Markdown，右边实时成稿';
+  };
+
+  const setMode = (m) => {
+    mode = m;
+    root.dataset.mode = m;
+    host.dataset.mdeMode = m;
+    toggle.textContent = m === 'read' ? '继续编辑' : '退出编辑';
+    if (m === 'read') {
+      if (timer) { clearTimeout(timer); timer = 0; }
+      savedSel = ta.selectionStart;
+      current = ta.value;
+      render();
+      onChange?.(current);
+      pv.scrollTop = 0;
+    } else {
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(savedSel, savedSel);
+    }
+  };
+
+  const MDE_SNIPPETS = {
+    h2: '## 小标题\n\n',
+    ul: '- 第一项\n- 第二项\n',
+    task: '- [ ] 待办\n- [ ] 再一件\n',
+    quote: '> 引用一段话\n',
+    code: '```\n在这里写代码\n```\n',
+    table: '| 列一 | 列二 |\n| --- | --- |\n| 内容 | 内容 |\n',
+    hr: '---\n',
+  };
+  const insertSnippet = (kind) => {
+    if (mode === 'read') setMode('split');
+    const snip = MDE_SNIPPETS[kind];
+    if (!snip) return;
+    const pos = ta.selectionStart;
+    const head = ta.value.slice(0, pos);
+    const tail = ta.value.slice(pos);
+    const pad = head && !head.endsWith('\n') ? '\n' : '';
+    ta.value = `${head}${pad}${snip}${tail}`;
+    const at = head.length + pad.length + snip.length;
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(at, at);
+    onInput();
+  };
+  host.querySelectorAll('[data-ins]').forEach((b) => {
+    b.onclick = () => { insertSnippet(b.dataset.ins); };
+  });
+
+  const onInput = () => {
+    current = ta.value;
+    clearTimeout(timer);
+    timer = setTimeout(() => { timer = 0; render(); onChange?.(current); }, 150);
+  };
+
+  toggle.onclick = () => {
+    if (mode === 'read') { setMode('split'); return; }
+    setMode('read');
+  };
+
+  ta.addEventListener('input', onInput);
+  ta.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const s = ta.selectionStart;
+      ta.setRangeText('  ', s, ta.selectionEnd, 'end');
+      onInput();
+      return;
+    }
+    if (!(e.metaKey || e.ctrlKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'enter') { e.preventDefault(); setMode(mode === 'read' ? 'split' : 'read'); return; }
+    if (k === 'b' || k === 'i') {
+      e.preventDefault();
+      const mark = k === 'b' ? '**' : '*';
+      const s = ta.selectionStart;
+      const t = ta.selectionEnd;
+      const sel = ta.value.slice(s, t) || (k === 'b' ? '加粗' : '斜体');
+      const next = `${ta.value.slice(0, s)}${mark}${sel}${mark}${ta.value.slice(t)}`;
+      ta.value = next;
+      ta.setSelectionRange(s + mark.length, s + mark.length + sel.length);
+      onInput();
+    }
+  });
+
+  const api = {
+    el: root,
+    text: () => ta.value,
+    setText: (v) => { current = String(v || ''); ta.value = current; render(); },
+    focus: () => {
+      if (mode !== 'split') return;
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(savedSel, savedSel);
+      ta.scrollTop = 0;
+      pv.scrollTop = 0;
+    },
+    mode: () => mode,
+    setMode,
+    render,
+    gotoLine: (line) => {
+      if (mode === 'read') setMode('split');
+      const off = mdeOffsetOf(ta.value, Number(line) || 0);
+      ta.focus();
+      ta.setSelectionRange(off, off);
+      const lh = 1.85 * 12.5;
+      ta.scrollTop = Math.max(0, off > 0 ? (ta.value.slice(0, off).split('\n').length - 3) * lh : 0);
+    },
+    gotoHeading: (want) => {
+      const heads = outlineOf(ta.value);
+      const hit = heads.find((h) => h.text === want);
+      if (hit) api.gotoLine(hit.index);
+      else toast('这一行标题刚被改掉了');
+    },
+    destroy: () => {
+      if (timer) clearTimeout(timer);
+      host.innerHTML = '';
+    },
+  };
+  render();
+  return api;
 }
 
 
@@ -25689,6 +26724,8 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
   let tags = [...(current.tags || [])];
   let dirtyNew = !note;
   let previewOn = false;
+  let mdOn = false;       // 是否处在 Markdown 源码模式
+  let mdPane = null;
 
   const body = `
     ${opts.fromNote ? `<button class="note-return" id="nReturn">${icon('chevL', 13)} 回到《${esc(opts.fromNote.title || '上一则笔记')}》</button>` : ''}
@@ -25700,10 +26737,17 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
           <span class="hint">标签</span>
         </div>
         <div class="note-back" id="nBack" hidden></div>
+        <div class="md-hint" id="nMdHint" hidden>
+          <span class="mh-dot"></span>
+          <span class="mh-txt">这篇正文里有 Markdown 语法</span>
+          <button type="button" class="mh-go" id="nMdHintGo">写成稿 →</button>
+          <button type="button" class="mh-x" id="nMdHintX" aria-label="知道了">×</button>
+        </div>
         <div style="padding-top:14px">
           <div class="note-body-input rich-input" id="nBody" contenteditable="true" role="textbox" aria-multiline="true"
-            data-placeholder="开始写。输入 @ 引用一篇笔记，/ 引用日记、收藏或贴纸；也支持 **粗体**、- 列表、> 引用。"></div>
+            data-placeholder="开始写。输入 @ 引用一篇笔记，/ 引用日记、收藏或贴纸；右键改字号颜色，或点工具栏的 </> 写 Markdown。"></div>
           <div class="md" id="nPreview" hidden style="min-height:44vh"></div>
+          <div class="mde-host" id="nMdHost" hidden></div>
         </div>
       </div>
       <aside class="note-side">
@@ -25722,6 +26766,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
     <div style="margin-left:auto;display:flex;gap:7px;align-items:center">
       <button class="btn quiet icon" id="nPin" title="置顶">${icon('pin', 16)}</button>
       <button class="btn quiet icon" id="nImg" title="插入图片">${icon('image', 16)}</button>
+      <button class="btn quiet icon" id="nMdSrc" title="Markdown 源码（⌘/Ctrl+↩ 看效果）">${icon('code', 16)}</button>
       <button class="btn quiet icon" id="nMd" title="导出 Markdown">${icon('download', 16)}</button>
       <button class="btn quiet icon" id="nShare" title="加密分享">${icon('upload', 16)}</button>
       <button class="btn quiet icon" id="nRead" title="阅读模式">${icon('book', 16)}</button>
@@ -25752,7 +26797,18 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
           }
         }, 60);
       }
-      const getBody = () => richToText(bEl);
+      const mdHost = sheet.querySelector('#nMdHost');
+      const mdBtn = sheet.querySelector('#nMdSrc');
+      const mdHintEl = sheet.querySelector('#nMdHint');
+      let mdHintOff = false;
+      // 正文里出现 Markdown 块语法时，给一条"写成稿"的小提示，不用自己猜那个 </> 是干什么的
+      const checkMdHint = debounce(() => {
+        if (!mdHintEl) return;
+        if (mdOn || mdHintOff) { mdHintEl.hidden = true; return; }
+        const t = richToText(bEl);
+        mdHintEl.hidden = !/(?:^|\n)\s{0,3}(?:#{1,6}\s|[-*+]\s|>\s|\d+[.)]\s)|\n\s*```/.test(t);
+      }, 350);
+      const getBody = () => (mdOn && mdPane ? mdPane.text() : richToText(bEl));
       const readMeta = bindMeta(sheet, current, () => onChange());
       const sealEl = sheet.querySelector('#mSeal');
       const pinBtn = sheet.querySelector('#nPin');
@@ -25810,9 +26866,14 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         words.textContent = n ? `${n} 字 · 约 ${Math.max(1, Math.round(n / 300))} 分钟` : '';
       };
       countWords();
-      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); refreshRel(); };
+      const refreshPreview = debounce(() => {
+        if (!previewOn) return;
+        pEl.innerHTML = md(getBody());
+      }, 220);
+      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); refreshRel(); refreshToc(); refreshPreview(); checkMdHint(); };
 
       attachRichTyping(bEl, { onChange, excludeNote: current.id });
+      attachRichFormat(bEl, { onChange });
       bindMentionClicks(bEl, ctx, current);
       bindMentionClicks(pEl, ctx, current);
       setMomentInsertHandler((item, display) => {
@@ -25846,14 +26907,66 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       };
 
       sheet.querySelector('#nPrev').onclick = () => {
+        if (mdOn) return;
         previewOn = !previewOn;
         save();
         pEl.innerHTML = md(getBody());
         pEl.hidden = !previewOn;
         bEl.hidden = previewOn;
         sheet.querySelector('#nPrev').textContent = previewOn ? '编辑' : '预览';
-        if (!previewOn) bEl.focus();
+        if (previewOn) mdHintEl.hidden = true;
+        else { checkMdHint(); bEl.focus(); }
       };
+
+      /* ---------- Markdown 源码模式 ----------
+         一个按钮在"富文本（右键排版）"和"Markdown 源码 + 成稿"之间来回切。
+         两边存的是同一份正文，切回来不会丢。 */
+      const setMd = (on) => {
+        if (on === mdOn) return;
+        const prevBtn = sheet.querySelector('#nPrev');
+        if (on) {
+          save();
+          mdOn = true;
+          if (!mdPane) {
+            mdPane = mountMdPane(mdHost, {
+              text: current.body || '',
+              ctx,
+              onChange: () => { st.textContent = '…'; showSaved(); countWords(); refreshToc(); refreshRel(); },
+              onWiki: (ttl) => { closeSheet(true); openNoteByTitle(ttl, ctx); },
+            });
+          } else mdPane.setText(current.body || '');
+          mdHost.hidden = false;
+          bEl.hidden = true;
+          pEl.hidden = true;
+          previewOn = false;
+          prevBtn.hidden = true;
+          mdBtn.classList.add('on');
+          mdBtn.title = '回到富文本（右键排版）';
+          if (!tocEl.hidden) renderToc();
+          mdPane.focus();
+        } else {
+          const text = mdPane ? mdPane.text() : (current.body || '');
+          mdOn = false;
+          if (mdPane) fillRich(bEl, text);
+          current = put('notes', { ...current, body: text });
+          mdHost.hidden = true;
+          bEl.hidden = false;
+          pEl.hidden = true;
+          mdBtn.classList.remove('on');
+          mdBtn.title = 'Markdown 源码（⌘/Ctrl+↩ 看效果）';
+          prevBtn.hidden = false;
+          prevBtn.textContent = '预览';
+          countWords();
+          refreshRel();
+          renderToc();
+          bEl.focus();
+        }
+        st.textContent = '已保存';
+        checkMdHint();
+      };
+      mdBtn.onclick = () => setMd(!mdOn);
+      sheet.querySelector('#nMdHintGo').onclick = () => setMd(true);
+      sheet.querySelector('#nMdHintX').onclick = () => { mdHintOff = true; mdHintEl.hidden = true; };
 
       const del = sheet.querySelector('#nDel');
       if (del) del.onclick = async () => {
@@ -25960,44 +27073,81 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       renderRel();
 
       /* ---------- 大纲 ----------
-         从 ## 标题生成目录，点一条就把光标送到那一段。 */
+         1-6 级 # 标题、setext 标题、右键存的 <h1>-<h6> 都认；
+         打字时自己刷新，点一条就把光标送到那一段，滚动时高亮当前所在标题。 */
       const tocEl = sheet.querySelector('#nToc');
       const sideTabs = [...sheet.querySelectorAll('[data-nstab]')];
-      const headingsOf = (text) => String(text || '').split('\n')
-        .map((line) => /^(#{1,4})\s+(.+?)\s*$/.exec(line))
-        .filter(Boolean)
-        .map((m) => ({ level: m[1].length, text: m[2].replace(/[*_`]/g, '').trim() }))
-        .filter((h) => h.text);
+      const tocTab = sheet.querySelector('[data-nstab="toc"]');
+      const scroller = sheet.querySelector('.sheet-body');
+      const norm = (s) => String(s || '').replace(/[*_~`#>]/g, '').replace(/\s+/g, ' ').trim();
+      let tocEls = [];
 
-      const gotoHeading = (text) => {
+      const locate = (want, nth) => {
+        const hs = [...bEl.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter((h) => norm(h.textContent) === want);
+        if (hs[nth]) return { el: hs[nth], node: null, idx: 0 };
+        let seen = 0;
         const walker = document.createTreeWalker(bEl, NodeFilter.SHOW_TEXT);
         let node;
         while ((node = walker.nextNode())) {
-          const i = String(node.nodeValue || '').indexOf(text);
-          if (i < 0) continue;
+          const t = String(node.nodeValue || '');
+          let at = t.indexOf(want);
+          while (at >= 0) {
+            if (seen === nth) return { el: node.parentElement || bEl, node, idx: at };
+            seen++;
+            at = t.indexOf(want, at + Math.max(1, want.length));
+          }
+        }
+        return null;
+      };
+
+      const gotoHeading = (text, nth = 0) => {
+        if (mdOn && mdPane) { mdPane.gotoHeading(text); return true; }
+        const hit = locate(text, nth);
+        if (!hit) { bEl.scrollIntoView({ block: 'start', behavior: 'smooth' }); return false; }
+        if (hit.node) {
           const r = document.createRange();
-          r.setStart(node, i);
+          r.setStart(hit.node, hit.idx);
           r.collapse(true);
           const sel = window.getSelection();
           sel.removeAllRanges();
           sel.addRange(r);
           bEl.focus();
-          (node.parentElement || bEl).scrollIntoView({ block: 'center', behavior: 'smooth' });
-          return true;
         }
-        // 正文里没有（比如只在标题里）就退一步：滚到顶
-        bEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        return false;
+        hit.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        hit.el.classList.add('toc-hit');
+        setTimeout(() => hit.el.classList.remove('toc-hit'), 1500);
+        return true;
       };
 
       const renderToc = () => {
-        const hs = headingsOf(current.body || '');
+        const hs = outlineOf(getBody());
         tocEl.innerHTML = hs.length
-          ? `<div class="rel-head">${icon('notes', 13)}<span>大纲</span></div>`
-            + hs.map((h) => `<button class="toc-row lv-${h.level}" data-h="${esc(h.text)}">${esc(h.text)}</button>`).join('')
-          : `<p class="rel-none">正文里写 <b>## 小标题</b>，这里会自动列出来。</p>`;
-        tocEl.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => gotoHeading(b.dataset.h));
+          ? `<div class="rel-head">${icon('notes', 13)}<span>大纲</span><em class="rel-num">${hs.length}</em></div>`
+            + hs.map((h, i) => `<button class="toc-row lv-${h.level}" data-h="${esc(h.text)}" data-i="${i}" title="${esc(h.text)}">${esc(h.text)}</button>`).join('')
+          : `<p class="rel-none">在正文里写 <b>## 小标题</b>（或 <b>#</b>、<b>######</b>），这里就会自动列出来。也可以在右键菜单里把一行改成"标题"。</p>`;
+        tocEl.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => {
+          const i = Number(b.dataset.i) || 0;
+          const nth = hs.slice(0, i).filter((h) => h.text === b.dataset.h).length;
+          gotoHeading(b.dataset.h, nth);
+          tocEl.querySelectorAll('.toc-row').forEach((x) => x.classList.toggle('on', x === b));
+        });
+        const pvHeads = mdOn ? [...mdHost.querySelectorAll('.mde-pv h1,.mde-pv h2,.mde-pv h3,.mde-pv h4,.mde-pv h5,.mde-pv h6')] : [];
+        tocEls = hs.map((h, i) => {
+          if (pvHeads.length === hs.length) return pvHeads[i];
+          const nth = hs.slice(0, i).filter((x) => x.text === h.text).length;
+          return locate(h.text, nth)?.el || null;
+        });
+        if (tocTab) {
+          tocTab.innerHTML = `大纲${hs.length ? ` <i class="ns-num">${hs.length}</i>` : ''}`;
+        }
       };
+
+      const refreshToc = debounce(() => {
+        const n = outlineOf(getBody()).length;
+        if (tocTab) tocTab.innerHTML = `大纲${n ? ` <i class="ns-num">${n}</i>` : ''}`;
+        if (!tocEl.hidden) renderToc();
+      }, 320);
+      refreshToc();
 
       sideTabs.forEach((b) => b.onclick = () => {
         sideTabs.forEach((x) => x.classList.toggle('on', x === b));
@@ -26006,6 +27156,19 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         relEl.hidden = toc;
         if (toc) renderToc();
       });
+
+      // 滚动时点亮当前标题（Markdown 模式下也看预览那一栏）
+      let spyT = 0;
+      scroller?.addEventListener('scroll', () => {
+        if (tocEl.hidden || !tocEls.length) return;
+        clearTimeout(spyT);
+        spyT = setTimeout(() => {
+          const top = scroller.getBoundingClientRect().top + 90;
+          let hit = -1;
+          tocEls.forEach((el, i) => { if (el && el.getBoundingClientRect().top <= top) hit = i; });
+          tocEl.querySelectorAll('.toc-row').forEach((row, i) => row.classList.toggle('on', i === hit));
+        }, 110);
+      }, { passive: true });
 
       /* ---------- 阅读模式 ---------- */
       const READ_KEY = 'inksime.read';
@@ -26092,7 +27255,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         const bEl2 = sheet.querySelector('#nBody');
         const html = await buildShareHtml({
           title: tEl2.value.trim() || '一条记录',
-          body: richToText(bEl2),
+          body: getBody(),
           passphrase: pass,
         });
         downloadShare(html, tEl2.value.trim() || '一条记录');
@@ -26126,6 +27289,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
           st.textContent = '已保存 · ' + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
         }
       });
+      setTimeout(checkMdHint, 60);
       if (isNewFromCapture) {
         bEl.focus();
         const r = document.createRange();
@@ -26643,7 +27807,12 @@ function renderJournal(ctx) {
           <span class="jp-q">${esc(S.vault.settings?.journalPrompt || dailyPrompt(jDate))}</span>
           <button class="mini" id="jpEdit">改</button>
         </div>
+        <div class="j-tools">
+          <button class="mini" id="jMd">${icon('code', 12)} Markdown</button>
+          <span class="hint">右键可改字号颜色；Markdown 左边写、右边实时成稿</span>
+        </div>
         <div class="j-input rich-input" id="jBody" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="从这里往下写… 输入 /n 引用笔记" data-moment-kind="journal" data-moment-ref="${jDate}" data-moment-display="${esc(jDate)} 的日记"></div>
+        <div class="mde-host" id="jMdHost" hidden></div>
         ${past.length ? `<div class="j-past">
           <div class="jp-head">往年今日 <span>${past.length}</span></div>
           ${past.map(({ iso, y, e }) => `<div class="jp-row">
@@ -26767,8 +27936,12 @@ function renderJournal(ctx) {
       const ta = root.querySelector('#jBody');
       const count = root.querySelector('#jCount');
       const saved = root.querySelector('#jSaved');
+      const jMdHost = root.querySelector('#jMdHost');
+      const jMdBtn = root.querySelector('#jMd');
+      let jMdOn = false;
+      let jPane = null;
       fillRich(ta, entry?.body || '');
-      const getBody = () => richToText(ta);
+      const getBody = () => (jMdOn && jPane ? jPane.text() : richToText(ta));
       const markSaved = debounce(() => { saved.textContent = '已保存'; }, 700);
       const onBody = () => {
         const text = getBody();
@@ -26784,8 +27957,44 @@ function renderJournal(ctx) {
           cell.appendChild(dot);
         }
       };
+
+      /* 日记也支持 Markdown 源码 / 右键排版，和笔记用同一套面板。 */
+      const setJournalMd = (on) => {
+        if (on === jMdOn) return;
+        if (on) {
+          onBody();
+          const text = journalFor(jDate)?.body || entry?.body || '';
+          jMdOn = true;
+          if (!jPane) {
+            jPane = mountMdPane(jMdHost, {
+              text,
+              ctx,
+              onChange: onBody,
+              onWiki: (ttl) => { ctx.go('#/notes'); setTimeout(() => openNoteByTitle(ttl, ctx), 90); },
+            });
+          } else jPane.setText(text);
+          jMdHost.hidden = false;
+          ta.hidden = true;
+          jMdBtn.classList.add('on');
+          jMdBtn.innerHTML = `${icon('book', 12)} 富文本`;
+          jPane.focus();
+        } else {
+          const text = jPane ? jPane.text() : getBody();
+          jMdOn = false;
+          fillRich(ta, text);
+          jMdHost.hidden = true;
+          ta.hidden = false;
+          jMdBtn.classList.remove('on');
+          jMdBtn.innerHTML = `${icon('code', 12)} Markdown`;
+          ta.focus();
+          onBody();
+        }
+      };
+      jMdBtn.onclick = () => setJournalMd(!jMdOn);
+
       ta.addEventListener('input', onBody);
       attachRichTyping(ta, { onChange: onBody, atKind: 'journal' });
+      attachRichFormat(ta, { onChange: onBody });
       bindMentionClicks(ta, ctx);
       setMomentInsertHandler((item, display) => {
         insertRichMention(ta, { kind: item.kind, id: item.ref, display });

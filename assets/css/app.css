@@ -6154,3 +6154,161 @@ body.reading{overflow:hidden}
 .yr-top b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .yr-top i{font-style:normal;font-size:10.5px;color:var(--ink-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:640px){.yr-shelf-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ==========================================================================
+   2026-12-09 · 笔记 / 日记：Markdown 模式 + 右键排版
+   ========================================================================== */
+
+/* ---------- 编辑器里的块级排版 ---------- */
+.rich-input h1,.rich-input h2,.rich-input h3,.rich-input h4,.rich-input h5,.rich-input h6{
+  font-family:var(--f-serif);font-weight:500;color:var(--ink);letter-spacing:-.01em;
+  line-height:1.4;margin:1.25em 0 .45em;
+}
+.rich-input h1{font-size:25px}
+.rich-input h2{font-size:20px}
+.rich-input h3{font-size:17px}
+.rich-input h4{font-size:15px}
+.rich-input h5{font-size:14px;color:var(--ink-2)}
+.rich-input h6{font-size:13px;color:var(--ink-3);letter-spacing:.02em}
+.rich-input blockquote{
+  margin:.6em 0;padding:2px 0 2px 14px;border-left:2px solid var(--accent);
+  color:var(--ink-3);font-family:var(--f-serif);
+}
+.rich-input ul,.rich-input ol{margin:.4em 0 .7em;padding-left:1.3em}
+.rich-input li{margin:.15em 0}
+.rich-input mark{background:#ffe9a8;color:inherit;padding:0 1px;border-radius:2px}
+.rich-input code{font-family:var(--f-mono);font-size:.88em;background:var(--paper-3);padding:1px 5px;border-radius:2px}
+.rich-input u{text-decoration:underline;text-underline-offset:2px}
+.rich-input [style*="text-align: center"],.rich-input [style*="text-align:center"]{text-align:center}
+.rich-input [style*="text-align: right"],.rich-input [style*="text-align:right"]{text-align:right}
+.rich-input [style*="text-align: justify"],.rich-input [style*="text-align:justify"]{text-align:justify}
+.toc-hit{animation:tocHit 1.5s var(--ease)}
+@keyframes tocHit{
+  0%{background:color-mix(in srgb,var(--accent) 22%,transparent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 10%,transparent)}
+  100%{background:transparent;box-shadow:0 0 0 6px transparent}
+}
+
+/* ---------- Markdown 面板 ---------- */
+.mde-host{margin-top:6px}
+.mde{border:1px solid var(--line);border-radius:3px;background:var(--paper-2);overflow:hidden}
+.mde-bar{
+  display:flex;align-items:center;gap:9px;padding:7px 11px;
+  border-bottom:1px solid var(--line-2);background:var(--paper-3);
+}
+.mde-tag{
+  font-family:var(--f-mono);font-size:8.5px;letter-spacing:.14em;color:var(--ink-3);
+  border:1px solid var(--line);border-radius:2px;padding:1px 5px;line-height:1.5;
+}
+.mde-note{flex:1;min-width:0;font-size:10px;color:var(--ink-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mde-btn{
+  border:1px solid var(--line);background:var(--paper-2);color:var(--ink-2);
+  font:inherit;font-size:10.5px;padding:3px 10px;border-radius:99px;cursor:pointer;
+  transition:color .15s,border-color .15s,background-color .15s;
+}
+.mde-btn:hover{color:var(--ink);border-color:var(--ink-3)}
+.mde-tools{
+  display:flex;align-items:center;gap:2px;padding:4px 9px;
+  border-bottom:1px solid var(--line-2);background:var(--paper-2);
+}
+.mde-tools button{
+  border:0;background:none;font:inherit;font-family:var(--f-mono);font-size:9px;
+  letter-spacing:.03em;color:var(--ink-3);padding:3px 7px;border-radius:3px;cursor:pointer;
+}
+.mde-tools button:hover{background:var(--paper-3);color:var(--ink)}
+.mde-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:42vh}
+.mde[data-mode="read"] .mde-body{grid-template-columns:1fr}
+.mde[data-mode="read"] .mde-src{display:none}
+.mde-src{display:flex;border-right:1px solid var(--line-2);background:var(--paper-2)}
+.mde-src textarea{
+  flex:1;width:100%;border:0;background:none;resize:none;outline:none;
+  padding:15px 18px;min-height:42vh;max-height:48vh;
+  font-family:var(--f-mono);font-size:12.5px;line-height:1.85;color:var(--ink);
+  tab-size:2;white-space:pre-wrap;
+}
+.mde-pv{padding:15px 20px 22px;overflow:auto;max-height:48vh;font-size:14px;line-height:1.85}
+.mde[data-mode="read"] .mde-pv{max-height:52vh}
+.mde-pv > :first-child{margin-top:0}
+.mde-empty{color:var(--ink-4);font-size:12px}
+.mde-foot{
+  display:flex;align-items:center;gap:10px;padding:6px 11px;
+  border-top:1px solid var(--line-2);background:var(--paper-3);
+  font-size:9.5px;color:var(--ink-4);
+}
+.mde-count{flex:0 0 auto;font-family:var(--f-mono);letter-spacing:.02em}
+.mde-help{margin-left:auto;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:820px){
+  .mde-body{grid-template-columns:1fr;min-height:0}
+  .mde-src{border-right:0;border-bottom:1px solid var(--line-2)}
+  .mde-src textarea{min-height:26vh;max-height:32vh}
+  .mde-pv{max-height:34vh}
+  .mde-help{display:none}
+}
+
+/* ---------- Markdown 渲染补充 ---------- */
+.md h5,.md h6{font-family:var(--f-serif);font-weight:500;color:var(--ink);margin:1.2em 0 .4em}
+.md h5{font-size:13.5px}
+.md h6{font-size:12.5px;color:var(--ink-3)}
+.md-al{margin:0 0 .9em}
+.md mark{background:#ffe9a8;color:inherit;padding:0 1px;border-radius:2px}
+.md b,.md strong{color:var(--ink);font-weight:600}
+.md del{color:var(--ink-3)}
+.md-table-wrap{margin:0 0 1em;overflow-x:auto;border:1px solid var(--line);border-radius:2px}
+.md table{border-collapse:collapse;width:100%;font-size:12.5px}
+.md th,.md td{border-bottom:1px solid var(--line-2);border-right:1px solid var(--line-2);padding:6px 10px;text-align:left;vertical-align:top}
+.md th:last-child,.md td:last-child{border-right:0}
+.md thead th{background:var(--paper-3);font-weight:500;color:var(--ink)}
+.md tbody tr:last-child td{border-bottom:0}
+.md li.task{list-style:none;margin-left:-1.1em}
+.md .tbox{
+  display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px;
+  border:1px solid var(--ink-4);border-radius:2px;position:relative;
+}
+.md .tbox.on{background:var(--accent);border-color:var(--accent)}
+.md .tbox.on::after{
+  content:'';position:absolute;left:2px;top:0px;width:4px;height:7px;
+  border:solid var(--paper-2);border-width:0 1.4px 1.4px 0;transform:rotate(42deg);
+}
+.md pre.md-code{position:relative;padding-top:14px}
+.md pre.md-code[data-lang]::before{
+  content:attr(data-lang);position:absolute;right:8px;top:3px;
+  font-family:var(--f-mono);font-size:8px;letter-spacing:.1em;color:var(--ink-4);
+}
+
+/* ---------- 大纲：级别 / 当前行 / 数字 ---------- */
+.toc-row.lv-5{padding-left:50px;font-size:10.5px;color:var(--ink-4)}
+.toc-row.lv-6{padding-left:60px;font-size:10px;color:var(--ink-4)}
+.toc-row.on{background:var(--paper-3);color:var(--ink);font-weight:500}
+.toc-row.on::before{content:'';position:absolute;left:0;width:2px;height:14px;background:var(--accent);border-radius:2px}
+.toc-row{position:relative}
+.ns-num,.rel-num{
+  font-style:normal;font-family:var(--f-mono);font-size:8.5px;color:var(--ink-4);
+  margin-left:4px;padding:0 3px;border:1px solid var(--line-2);border-radius:99px;
+}
+.ns-tab.on .ns-num{color:var(--ink-2);border-color:var(--line)}
+.note-toc .rel-none{line-height:1.75}
+
+/* ---------- 日记的编辑工具条 ---------- */
+.j-tools{display:flex;align-items:center;gap:9px;margin:2px 0 8px;flex-wrap:wrap}
+.j-tools .mini{display:inline-flex;align-items:center;gap:4px}
+.j-tools .mini.on{color:var(--accent);border-color:var(--accent)}
+.j-tools .hint{margin-left:auto;font-size:10px;opacity:.85;text-align:right}
+
+/* Markdown 提示条 */
+.md-hint{
+  display:flex;align-items:center;gap:7px;margin:9px 0 -2px;padding:5px 9px;
+  border:1px solid var(--line-2);border-radius:3px;background:var(--paper-3);
+  font-size:10.5px;color:var(--ink-3);
+}
+.md-hint[hidden]{display:none}
+.mh-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none}
+.mh-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mh-go{
+  border:0;background:none;font:inherit;font-size:10.5px;color:var(--accent);
+  cursor:pointer;padding:0 2px;flex:none;
+}
+.mh-go:hover{text-decoration:underline}
+.mh-x{
+  border:0;background:none;font:inherit;font-size:13px;line-height:1;color:var(--ink-4);
+  cursor:pointer;padding:0 2px;flex:none;
+}
+.mh-x:hover{color:var(--ink)}

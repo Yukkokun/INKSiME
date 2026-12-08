@@ -17,13 +17,14 @@ import {
   fmtDateCN, fmtDateShort, fmtWhen, fmtClock, nowLocalValue, sealMs, countdown,
   relTime, relDay, num, money, sum, groupBy, stripMd, initial, debounce, isDataImage,
 } from './utils.js';
-import { md } from './markdown.js';
+import { md, outlineOf } from './markdown.js';
 import { renderBoards, renderBoard, focusStickerOnBoard } from './board.js';
 import { renderCalendar, renderStats, renderBooklet, renderYear } from './insights.js';
 import { buildShareHtml, downloadShare } from './share.js';
 import { pickImage, pickAvatar, pickCover } from './media.js';
 import { lunarLabel, monthTerms } from './lunar.js';
 import { fillRich, richToText, insertRichMention, insertRichImage, attachRichTyping, bindMentionClicks, flashText } from './mentions.js';
+import { attachRichFormat, mountMdPane } from './mdedit.js';
 import { setMomentInsertHandler } from './moment.js';
 import { openSheet, closeSheet, toast, confirmDialog, uiSelect, mountSelects, setSelectOptions, finishTodo, contextMenu } from './ui.js';
 import * as SND from './audio.js';
@@ -1316,6 +1317,8 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
   let tags = [...(current.tags || [])];
   let dirtyNew = !note;
   let previewOn = false;
+  let mdOn = false;       // 是否处在 Markdown 源码模式
+  let mdPane = null;
 
   const body = `
     ${opts.fromNote ? `<button class="note-return" id="nReturn">${icon('chevL', 13)} 回到《${esc(opts.fromNote.title || '上一则笔记')}》</button>` : ''}
@@ -1327,10 +1330,17 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
           <span class="hint">标签</span>
         </div>
         <div class="note-back" id="nBack" hidden></div>
+        <div class="md-hint" id="nMdHint" hidden>
+          <span class="mh-dot"></span>
+          <span class="mh-txt">这篇正文里有 Markdown 语法</span>
+          <button type="button" class="mh-go" id="nMdHintGo">写成稿 →</button>
+          <button type="button" class="mh-x" id="nMdHintX" aria-label="知道了">×</button>
+        </div>
         <div style="padding-top:14px">
           <div class="note-body-input rich-input" id="nBody" contenteditable="true" role="textbox" aria-multiline="true"
-            data-placeholder="开始写。输入 @ 引用一篇笔记，/ 引用日记、收藏或贴纸；也支持 **粗体**、- 列表、> 引用。"></div>
+            data-placeholder="开始写。输入 @ 引用一篇笔记，/ 引用日记、收藏或贴纸；右键改字号颜色，或点工具栏的 </> 写 Markdown。"></div>
           <div class="md" id="nPreview" hidden style="min-height:44vh"></div>
+          <div class="mde-host" id="nMdHost" hidden></div>
         </div>
       </div>
       <aside class="note-side">
@@ -1349,6 +1359,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
     <div style="margin-left:auto;display:flex;gap:7px;align-items:center">
       <button class="btn quiet icon" id="nPin" title="置顶">${icon('pin', 16)}</button>
       <button class="btn quiet icon" id="nImg" title="插入图片">${icon('image', 16)}</button>
+      <button class="btn quiet icon" id="nMdSrc" title="Markdown 源码（⌘/Ctrl+↩ 看效果）">${icon('code', 16)}</button>
       <button class="btn quiet icon" id="nMd" title="导出 Markdown">${icon('download', 16)}</button>
       <button class="btn quiet icon" id="nShare" title="加密分享">${icon('upload', 16)}</button>
       <button class="btn quiet icon" id="nRead" title="阅读模式">${icon('book', 16)}</button>
@@ -1379,7 +1390,18 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
           }
         }, 60);
       }
-      const getBody = () => richToText(bEl);
+      const mdHost = sheet.querySelector('#nMdHost');
+      const mdBtn = sheet.querySelector('#nMdSrc');
+      const mdHintEl = sheet.querySelector('#nMdHint');
+      let mdHintOff = false;
+      // 正文里出现 Markdown 块语法时，给一条"写成稿"的小提示，不用自己猜那个 </> 是干什么的
+      const checkMdHint = debounce(() => {
+        if (!mdHintEl) return;
+        if (mdOn || mdHintOff) { mdHintEl.hidden = true; return; }
+        const t = richToText(bEl);
+        mdHintEl.hidden = !/(?:^|\n)\s{0,3}(?:#{1,6}\s|[-*+]\s|>\s|\d+[.)]\s)|\n\s*```/.test(t);
+      }, 350);
+      const getBody = () => (mdOn && mdPane ? mdPane.text() : richToText(bEl));
       const readMeta = bindMeta(sheet, current, () => onChange());
       const sealEl = sheet.querySelector('#mSeal');
       const pinBtn = sheet.querySelector('#nPin');
@@ -1437,9 +1459,14 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         words.textContent = n ? `${n} 字 · 约 ${Math.max(1, Math.round(n / 300))} 分钟` : '';
       };
       countWords();
-      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); refreshRel(); };
+      const refreshPreview = debounce(() => {
+        if (!previewOn) return;
+        pEl.innerHTML = md(getBody());
+      }, 220);
+      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); refreshRel(); refreshToc(); refreshPreview(); checkMdHint(); };
 
       attachRichTyping(bEl, { onChange, excludeNote: current.id });
+      attachRichFormat(bEl, { onChange });
       bindMentionClicks(bEl, ctx, current);
       bindMentionClicks(pEl, ctx, current);
       setMomentInsertHandler((item, display) => {
@@ -1473,14 +1500,66 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       };
 
       sheet.querySelector('#nPrev').onclick = () => {
+        if (mdOn) return;
         previewOn = !previewOn;
         save();
         pEl.innerHTML = md(getBody());
         pEl.hidden = !previewOn;
         bEl.hidden = previewOn;
         sheet.querySelector('#nPrev').textContent = previewOn ? '编辑' : '预览';
-        if (!previewOn) bEl.focus();
+        if (previewOn) mdHintEl.hidden = true;
+        else { checkMdHint(); bEl.focus(); }
       };
+
+      /* ---------- Markdown 源码模式 ----------
+         一个按钮在"富文本（右键排版）"和"Markdown 源码 + 成稿"之间来回切。
+         两边存的是同一份正文，切回来不会丢。 */
+      const setMd = (on) => {
+        if (on === mdOn) return;
+        const prevBtn = sheet.querySelector('#nPrev');
+        if (on) {
+          save();
+          mdOn = true;
+          if (!mdPane) {
+            mdPane = mountMdPane(mdHost, {
+              text: current.body || '',
+              ctx,
+              onChange: () => { st.textContent = '…'; showSaved(); countWords(); refreshToc(); refreshRel(); },
+              onWiki: (ttl) => { closeSheet(true); openNoteByTitle(ttl, ctx); },
+            });
+          } else mdPane.setText(current.body || '');
+          mdHost.hidden = false;
+          bEl.hidden = true;
+          pEl.hidden = true;
+          previewOn = false;
+          prevBtn.hidden = true;
+          mdBtn.classList.add('on');
+          mdBtn.title = '回到富文本（右键排版）';
+          if (!tocEl.hidden) renderToc();
+          mdPane.focus();
+        } else {
+          const text = mdPane ? mdPane.text() : (current.body || '');
+          mdOn = false;
+          if (mdPane) fillRich(bEl, text);
+          current = put('notes', { ...current, body: text });
+          mdHost.hidden = true;
+          bEl.hidden = false;
+          pEl.hidden = true;
+          mdBtn.classList.remove('on');
+          mdBtn.title = 'Markdown 源码（⌘/Ctrl+↩ 看效果）';
+          prevBtn.hidden = false;
+          prevBtn.textContent = '预览';
+          countWords();
+          refreshRel();
+          renderToc();
+          bEl.focus();
+        }
+        st.textContent = '已保存';
+        checkMdHint();
+      };
+      mdBtn.onclick = () => setMd(!mdOn);
+      sheet.querySelector('#nMdHintGo').onclick = () => setMd(true);
+      sheet.querySelector('#nMdHintX').onclick = () => { mdHintOff = true; mdHintEl.hidden = true; };
 
       const del = sheet.querySelector('#nDel');
       if (del) del.onclick = async () => {
@@ -1587,44 +1666,81 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       renderRel();
 
       /* ---------- 大纲 ----------
-         从 ## 标题生成目录，点一条就把光标送到那一段。 */
+         1-6 级 # 标题、setext 标题、右键存的 <h1>-<h6> 都认；
+         打字时自己刷新，点一条就把光标送到那一段，滚动时高亮当前所在标题。 */
       const tocEl = sheet.querySelector('#nToc');
       const sideTabs = [...sheet.querySelectorAll('[data-nstab]')];
-      const headingsOf = (text) => String(text || '').split('\n')
-        .map((line) => /^(#{1,4})\s+(.+?)\s*$/.exec(line))
-        .filter(Boolean)
-        .map((m) => ({ level: m[1].length, text: m[2].replace(/[*_`]/g, '').trim() }))
-        .filter((h) => h.text);
+      const tocTab = sheet.querySelector('[data-nstab="toc"]');
+      const scroller = sheet.querySelector('.sheet-body');
+      const norm = (s) => String(s || '').replace(/[*_~`#>]/g, '').replace(/\s+/g, ' ').trim();
+      let tocEls = [];
 
-      const gotoHeading = (text) => {
+      const locate = (want, nth) => {
+        const hs = [...bEl.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter((h) => norm(h.textContent) === want);
+        if (hs[nth]) return { el: hs[nth], node: null, idx: 0 };
+        let seen = 0;
         const walker = document.createTreeWalker(bEl, NodeFilter.SHOW_TEXT);
         let node;
         while ((node = walker.nextNode())) {
-          const i = String(node.nodeValue || '').indexOf(text);
-          if (i < 0) continue;
+          const t = String(node.nodeValue || '');
+          let at = t.indexOf(want);
+          while (at >= 0) {
+            if (seen === nth) return { el: node.parentElement || bEl, node, idx: at };
+            seen++;
+            at = t.indexOf(want, at + Math.max(1, want.length));
+          }
+        }
+        return null;
+      };
+
+      const gotoHeading = (text, nth = 0) => {
+        if (mdOn && mdPane) { mdPane.gotoHeading(text); return true; }
+        const hit = locate(text, nth);
+        if (!hit) { bEl.scrollIntoView({ block: 'start', behavior: 'smooth' }); return false; }
+        if (hit.node) {
           const r = document.createRange();
-          r.setStart(node, i);
+          r.setStart(hit.node, hit.idx);
           r.collapse(true);
           const sel = window.getSelection();
           sel.removeAllRanges();
           sel.addRange(r);
           bEl.focus();
-          (node.parentElement || bEl).scrollIntoView({ block: 'center', behavior: 'smooth' });
-          return true;
         }
-        // 正文里没有（比如只在标题里）就退一步：滚到顶
-        bEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        return false;
+        hit.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        hit.el.classList.add('toc-hit');
+        setTimeout(() => hit.el.classList.remove('toc-hit'), 1500);
+        return true;
       };
 
       const renderToc = () => {
-        const hs = headingsOf(current.body || '');
+        const hs = outlineOf(getBody());
         tocEl.innerHTML = hs.length
-          ? `<div class="rel-head">${icon('notes', 13)}<span>大纲</span></div>`
-            + hs.map((h) => `<button class="toc-row lv-${h.level}" data-h="${esc(h.text)}">${esc(h.text)}</button>`).join('')
-          : `<p class="rel-none">正文里写 <b>## 小标题</b>，这里会自动列出来。</p>`;
-        tocEl.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => gotoHeading(b.dataset.h));
+          ? `<div class="rel-head">${icon('notes', 13)}<span>大纲</span><em class="rel-num">${hs.length}</em></div>`
+            + hs.map((h, i) => `<button class="toc-row lv-${h.level}" data-h="${esc(h.text)}" data-i="${i}" title="${esc(h.text)}">${esc(h.text)}</button>`).join('')
+          : `<p class="rel-none">在正文里写 <b>## 小标题</b>（或 <b>#</b>、<b>######</b>），这里就会自动列出来。也可以在右键菜单里把一行改成"标题"。</p>`;
+        tocEl.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => {
+          const i = Number(b.dataset.i) || 0;
+          const nth = hs.slice(0, i).filter((h) => h.text === b.dataset.h).length;
+          gotoHeading(b.dataset.h, nth);
+          tocEl.querySelectorAll('.toc-row').forEach((x) => x.classList.toggle('on', x === b));
+        });
+        const pvHeads = mdOn ? [...mdHost.querySelectorAll('.mde-pv h1,.mde-pv h2,.mde-pv h3,.mde-pv h4,.mde-pv h5,.mde-pv h6')] : [];
+        tocEls = hs.map((h, i) => {
+          if (pvHeads.length === hs.length) return pvHeads[i];
+          const nth = hs.slice(0, i).filter((x) => x.text === h.text).length;
+          return locate(h.text, nth)?.el || null;
+        });
+        if (tocTab) {
+          tocTab.innerHTML = `大纲${hs.length ? ` <i class="ns-num">${hs.length}</i>` : ''}`;
+        }
       };
+
+      const refreshToc = debounce(() => {
+        const n = outlineOf(getBody()).length;
+        if (tocTab) tocTab.innerHTML = `大纲${n ? ` <i class="ns-num">${n}</i>` : ''}`;
+        if (!tocEl.hidden) renderToc();
+      }, 320);
+      refreshToc();
 
       sideTabs.forEach((b) => b.onclick = () => {
         sideTabs.forEach((x) => x.classList.toggle('on', x === b));
@@ -1633,6 +1749,19 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         relEl.hidden = toc;
         if (toc) renderToc();
       });
+
+      // 滚动时点亮当前标题（Markdown 模式下也看预览那一栏）
+      let spyT = 0;
+      scroller?.addEventListener('scroll', () => {
+        if (tocEl.hidden || !tocEls.length) return;
+        clearTimeout(spyT);
+        spyT = setTimeout(() => {
+          const top = scroller.getBoundingClientRect().top + 90;
+          let hit = -1;
+          tocEls.forEach((el, i) => { if (el && el.getBoundingClientRect().top <= top) hit = i; });
+          tocEl.querySelectorAll('.toc-row').forEach((row, i) => row.classList.toggle('on', i === hit));
+        }, 110);
+      }, { passive: true });
 
       /* ---------- 阅读模式 ---------- */
       const READ_KEY = 'inksime.read';
@@ -1719,7 +1848,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         const bEl2 = sheet.querySelector('#nBody');
         const html = await buildShareHtml({
           title: tEl2.value.trim() || '一条记录',
-          body: richToText(bEl2),
+          body: getBody(),
           passphrase: pass,
         });
         downloadShare(html, tEl2.value.trim() || '一条记录');
@@ -1753,6 +1882,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
           st.textContent = '已保存 · ' + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
         }
       });
+      setTimeout(checkMdHint, 60);
       if (isNewFromCapture) {
         bEl.focus();
         const r = document.createRange();
@@ -2270,7 +2400,12 @@ export function renderJournal(ctx) {
           <span class="jp-q">${esc(S.vault.settings?.journalPrompt || dailyPrompt(jDate))}</span>
           <button class="mini" id="jpEdit">改</button>
         </div>
+        <div class="j-tools">
+          <button class="mini" id="jMd">${icon('code', 12)} Markdown</button>
+          <span class="hint">右键可改字号颜色；Markdown 左边写、右边实时成稿</span>
+        </div>
         <div class="j-input rich-input" id="jBody" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="从这里往下写… 输入 /n 引用笔记" data-moment-kind="journal" data-moment-ref="${jDate}" data-moment-display="${esc(jDate)} 的日记"></div>
+        <div class="mde-host" id="jMdHost" hidden></div>
         ${past.length ? `<div class="j-past">
           <div class="jp-head">往年今日 <span>${past.length}</span></div>
           ${past.map(({ iso, y, e }) => `<div class="jp-row">
@@ -2394,8 +2529,12 @@ export function renderJournal(ctx) {
       const ta = root.querySelector('#jBody');
       const count = root.querySelector('#jCount');
       const saved = root.querySelector('#jSaved');
+      const jMdHost = root.querySelector('#jMdHost');
+      const jMdBtn = root.querySelector('#jMd');
+      let jMdOn = false;
+      let jPane = null;
       fillRich(ta, entry?.body || '');
-      const getBody = () => richToText(ta);
+      const getBody = () => (jMdOn && jPane ? jPane.text() : richToText(ta));
       const markSaved = debounce(() => { saved.textContent = '已保存'; }, 700);
       const onBody = () => {
         const text = getBody();
@@ -2411,8 +2550,44 @@ export function renderJournal(ctx) {
           cell.appendChild(dot);
         }
       };
+
+      /* 日记也支持 Markdown 源码 / 右键排版，和笔记用同一套面板。 */
+      const setJournalMd = (on) => {
+        if (on === jMdOn) return;
+        if (on) {
+          onBody();
+          const text = journalFor(jDate)?.body || entry?.body || '';
+          jMdOn = true;
+          if (!jPane) {
+            jPane = mountMdPane(jMdHost, {
+              text,
+              ctx,
+              onChange: onBody,
+              onWiki: (ttl) => { ctx.go('#/notes'); setTimeout(() => openNoteByTitle(ttl, ctx), 90); },
+            });
+          } else jPane.setText(text);
+          jMdHost.hidden = false;
+          ta.hidden = true;
+          jMdBtn.classList.add('on');
+          jMdBtn.innerHTML = `${icon('book', 12)} 富文本`;
+          jPane.focus();
+        } else {
+          const text = jPane ? jPane.text() : getBody();
+          jMdOn = false;
+          fillRich(ta, text);
+          jMdHost.hidden = true;
+          ta.hidden = false;
+          jMdBtn.classList.remove('on');
+          jMdBtn.innerHTML = `${icon('code', 12)} Markdown`;
+          ta.focus();
+          onBody();
+        }
+      };
+      jMdBtn.onclick = () => setJournalMd(!jMdOn);
+
       ta.addEventListener('input', onBody);
       attachRichTyping(ta, { onChange: onBody, atKind: 'journal' });
+      attachRichFormat(ta, { onChange: onBody });
       bindMentionClicks(ta, ctx);
       setMomentInsertHandler((item, display) => {
         insertRichMention(ta, { kind: item.kind, id: item.ref, display });

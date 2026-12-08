@@ -206,7 +206,7 @@ function selectionInfo() {
   return null;
 }
 
-function quoteTarget(e) {
+export function quoteTarget(e) {
   const sel = selectionInfo();
   if (sel) {
     let scope = scopeOf(sel.host);
@@ -286,6 +286,8 @@ function closeQuoteMenu() {
 }
 
 function onContextMenu(e) {
+  // 笔记 / 日记正文的右键现在是排版菜单（菜单里保留"引用到此刻"），别抢
+  if (e.target.closest && e.target.closest('.note-body-input, .j-input')) return;
   const target = quoteTarget(e);
   if (!target) return;
   e.preventDefault();

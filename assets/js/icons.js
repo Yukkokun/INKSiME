@@ -87,6 +87,16 @@ const P = {
   staple: '<path d="M4.6 7.2h14.8v4.2a7.4 7.4 0 01-14.8 0z"/><path d="M9 7.2v4.4a3 3 0 006 0V7.2"/>',
   /* 折角：一张被折下去一角的纸 */
   fold: '<path d="M5 5.2h14v8.6"/><path d="M19 13.8l-5.2 5H5z"/><path d="M13.8 18.8v-5h5"/>',
+  /* 排版：粗体 / 斜体 / 下划线 / 删除线 / 高亮 / 字号 / 标题 / 右对齐 / 代码 */
+  bold: '<path d="M8 4.8h5a3.4 3.4 0 010 6.8H8z"/><path d="M8 11.6h6a3.6 3.6 0 010 7.2H8z"/>',
+  italic: '<path d="M10.2 4.6h6.6"/><path d="M7.2 19.4h6.6"/><path d="M14.4 4.6L9.6 19.4"/>',
+  under: '<path d="M7 4.6v6.2a5 5 0 0010 0V4.6"/><path d="M5.6 20h12.8"/>',
+  strike: '<path d="M5 12h14"/><path d="M8 7.2c0-1.7 1.8-2.8 4-2.8s4 1 4 2.6c0 1.2-.6 2-1.8 2.6"/><path d="M8 16.6c0 1.8 1.8 2.8 4 2.8s4-1 4-2.8"/>',
+  highlighter: '<path d="M8.6 15.4 5 18.8l-1.2 1.2h4.4l2.2-2.2"/><path d="M9.4 14.6 15 9l3.6 3.6-5.6 5.6z"/><path d="M15.4 8.6 18 6l2.4 2.4-2.6 2.6"/>',
+  fontSize: '<path d="M4 19 8.8 5.4 13.6 19"/><path d="M5.9 14.6h5.8"/><path d="M15.4 19l3-8 3 8"/><path d="M16.6 16.4h3.6"/>',
+  heading: '<path d="M5 5v14M13 5v14M5 12h8"/><path d="M17.4 9.6h3.2M19 9.6V19"/>',
+  alignR: '<path d="M19.6 3.8v16.4"/><rect x="4.4" y="6.2" width="12.2" height="4.4" rx="1"/><rect x="9.2" y="13.4" width="7.4" height="4.4" rx="1"/>',
+  code: '<path d="M9 7.6 4.4 12 9 16.4"/><path d="M15 7.6 19.6 12 15 16.4"/>',
 };
 
 export function icon(name, size = 18, cls = '') {

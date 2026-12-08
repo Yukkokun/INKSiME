@@ -131,6 +131,7 @@ export function groupBy(arr, key) {
 export function stripMd(s) {
   return String(s || '')
     .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/<\/?(?:b|strong|i|em|u|s|del|strike|mark|sub|sup|code|blockquote|span|font|div|p|h[1-6]|br)\b[^>]*>/gi, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/@\[([^\]]*)\]\((?:note|journal|shelf|sticker):[^)]*\)/g, '$1')
     .replace(/\[\[([^\]]*)\]\]/g, '$1')
