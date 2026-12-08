@@ -4,8 +4,8 @@ import { esc } from './utils.js';
 function inline(s) {
   let t = esc(s);
   t = t.replace(/`([^`]+)`/g, (_, a) => `<code>${a}</code>`);
-  t = t.replace(/@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\s]+)\)/g,
-    (_, txt, kind, id) => `<a class="mention" data-mk="${kind}" data-mid="${id}">${txt}</a>`);
+  t = t.replace(/@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\s@]+)(?:@(\d{10,}))?\)/g,
+    (_, txt, kind, id, at) => `<a class="mention" data-mk="${kind}" data-mid="${id}"${at ? ` data-at="${at}"` : ''}>${txt}</a>`);
   t = t.replace(/\[\[([^\]\n]{1,80})\]\]/g, (_, ttl) => `<a class="wiki" data-wiki="${ttl}">${ttl}</a>`);
   t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) =>
     /^(data:image\/|https?:\/\/)/i.test(src) ? `<img src="${src}" alt="${alt}" loading="lazy">` : m

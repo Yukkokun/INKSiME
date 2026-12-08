@@ -677,3 +677,159 @@ export async function finishTodo(todo, { onDone } = {}) {
     finishingTodo = false;
   }
 }
+
+/* ---------- 取色器 ----------
+   以前用的是隐藏的 <input type="color"> 再 .click()：Chrome 把系统调色板锚在元素位置，
+   而元素被放在 left:-120px，弹出来就贴在网页左上角、还会溢出屏幕。
+   这里自己画一个：锚在触发它的按钮旁边，饱和/明度方块 + 色相条 + 十六进制 + 常用色。 */
+function cpRgb(hex) {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(String(hex || '').trim());
+  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
+}
+function cpHsv(hex) {
+  const rgb = cpRgb(hex) || [168, 56, 42];
+  const r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) {
+    if (mx === r) h = ((g - b) / d) % 6;
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+  }
+  return { h: (h * 60 + 360) % 360, s: mx ? d / mx : 0, v: mx };
+}
+function cpHex(h, s, v) {
+  const c = v * s;
+  const hp = (((h % 360) + 360) % 360) / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  const rgb = hp < 1 ? [c, x, 0]
+    : hp < 2 ? [x, c, 0]
+      : hp < 3 ? [0, c, x]
+        : hp < 4 ? [0, x, c]
+          : hp < 5 ? [x, 0, c]
+            : [c, 0, x];
+  const m = v - c;
+  return '#' + rgb.map((n) => Math.round((n + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+
+export function pickColorAt(init = '#a8382a', anchor = null) {
+  return new Promise((resolve) => {
+    document.querySelector('.cp-pop')?.remove();
+    document.querySelector('.cp-bg')?.remove();
+    let hsv = cpHsv(init);
+    let hex = (cpRgb(init) ? String(init) : '#a8382a').toLowerCase();
+
+    const bg = document.createElement('div');
+    bg.className = 'cp-bg';
+    const host = document.createElement('div');
+    host.className = 'cp-pop';
+    host.innerHTML = `
+      <div class="cp-sv"><canvas width="196" height="126"></canvas><i class="cp-dot"></i></div>
+      <div class="cp-hue"><i class="cp-dot hue"></i></div>
+      <div class="cp-row">
+        <span class="cp-chip" style="--c:${hex}"></span>
+        <input class="cp-hex" value="${hex.replace('#', '').toUpperCase()}" maxlength="7" spellcheck="false" aria-label="十六进制颜色">
+        <button type="button" class="btn sm" data-cpok>用这个</button>
+      </div>
+      <div class="cp-presets">
+        ${['#1b1813', '#a8382a', '#2f4f86', '#3f6b4a', '#8a5a2b', '#e0b64a', '#f4efe0', '#7a6a8a', '#c9765a', '#4f7a7a', '#b8a06a', '#d8d2c4']
+          .map((c) => `<button type="button" class="cp-sw" data-cp="${c}" style="--c:${c}" title="${c}"></button>`).join('')}
+      </div>`;
+    document.body.append(bg, host);
+
+    const cv = host.querySelector('canvas');
+    const ctx = cv.getContext('2d');
+    const dot = host.querySelector('.cp-sv .cp-dot');
+    const hueDot = host.querySelector('.cp-hue .cp-dot');
+    const chip = host.querySelector('.cp-chip');
+    const hexInput = host.querySelector('.cp-hex');
+
+    const drawSv = () => {
+      const w = cv.width, h = cv.height;
+      ctx.fillStyle = `hsl(${hsv.h},100%,50%)`;
+      ctx.fillRect(0, 0, w, h);
+      const gx = ctx.createLinearGradient(0, 0, w, 0);
+      gx.addColorStop(0, '#fff'); gx.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gx; ctx.fillRect(0, 0, w, h);
+      const gy = ctx.createLinearGradient(0, 0, 0, h);
+      gy.addColorStop(0, 'rgba(0,0,0,0)'); gy.addColorStop(1, '#000');
+      ctx.fillStyle = gy; ctx.fillRect(0, 0, w, h);
+      dot.style.left = `${hsv.s * w}px`;
+      dot.style.top = `${(1 - hsv.v) * h}px`;
+      hueDot.style.left = `${(hsv.h / 360) * 100}%`;
+      hex = cpHex(hsv.h, hsv.s, hsv.v);
+      chip.style.setProperty('--c', hex);
+      if (document.activeElement !== hexInput) hexInput.value = hex.replace('#', '').toUpperCase();
+    };
+
+    const place = () => {
+      const r = anchor?.getBoundingClientRect?.();
+      const w = host.offsetWidth || 216;
+      const h = host.offsetHeight || 240;
+      const pad = 8;
+      let left = r ? r.left : (window.innerWidth - w) / 2;
+      let top = r ? r.bottom + 8 : (window.innerHeight - h) / 2;
+      if (left + w > window.innerWidth - pad) left = window.innerWidth - w - pad;
+      if (top + h > window.innerHeight - pad) top = r ? Math.max(pad, r.top - h - 8) : window.innerHeight - h - pad;
+      host.style.left = `${Math.max(pad, Math.round(left))}px`;
+      host.style.top = `${Math.max(pad, Math.round(top))}px`;
+    };
+
+    const grab = (el, onMove) => {
+      let on = false;
+      const set = (ev) => {
+        const r = el.getBoundingClientRect();
+        onMove((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height);
+      };
+      el.addEventListener('pointerdown', (ev) => {
+        on = true;
+        el.setPointerCapture?.(ev.pointerId);
+        set(ev);
+        ev.preventDefault();
+        ev.stopPropagation();
+      });
+      el.addEventListener('pointermove', (ev) => { if (on) set(ev); });
+      el.addEventListener('pointerup', () => { on = false; });
+      el.addEventListener('pointercancel', () => { on = false; });
+    };
+
+    grab(host.querySelector('.cp-sv'), (px, py) => {
+      hsv = { ...hsv, s: Math.max(0, Math.min(1, px)), v: 1 - Math.max(0, Math.min(1, py)) };
+      drawSv();
+    });
+    grab(host.querySelector('.cp-hue'), (px) => {
+      hsv = { ...hsv, h: Math.max(0, Math.min(0.999, px)) * 360 };
+      drawSv();
+    });
+
+    hexInput.addEventListener('input', () => {
+      const v = hexInput.value.trim();
+      if (!/^#?[0-9a-f]{6}$/i.test(v)) return;
+      hsv = cpHsv(v.startsWith('#') ? v : `#${v}`);
+      drawSv();
+    });
+    host.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => {
+      hsv = cpHsv(b.dataset.cp);
+      drawSv();
+    });
+
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      document.removeEventListener('keydown', onKey, true);
+      bg.remove(); host.remove();
+      resolve(v);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); finish(null); }
+      if (e.key === 'Enter' && document.activeElement === hexInput) { e.preventDefault(); finish(hex); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    bg.onclick = () => finish(null);
+    host.querySelector('[data-cpok]').onclick = () => finish(hex);
+
+    drawSv();
+    place();
+  });
+}

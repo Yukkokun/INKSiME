@@ -16,6 +16,12 @@ import { closeSheet } from './ui.js';
 const PV_KIND = { note: '笔记', journal: '日记', shelf: '收藏', sticker: '贴纸' };
 const PV_ICON = { note: 'notes', journal: 'journal', shelf: 'shelf', sticker: 'board' };
 const PV_SHELF_KIND = { book: '书', film: '影', music: '音', link: '链', quote: '句' };
+const PV_SHELF_VERB = { book: '读到', film: '看到', music: '听到', link: '读到', quote: '' };
+const PV_SHELF_STATUS = {
+  book: ['想读', '在读', '读完'], film: ['想看', '在看', '看完'], music: ['想听', '在听', '听完'],
+  link: ['待读', '在读', '读完'], quote: ['想记', '记下', '用过'],
+};
+const pvStatusText = (kind, status) => (PV_SHELF_STATUS[kind] || PV_SHELF_STATUS.book)[Math.max(0, ['wish', 'doing', 'done'].indexOf(status || 'wish'))];
 const PV_MOOD = ['', '低落', '平淡', '还行', '不错', '雀跃'];
 
 let pvCtx = null;
@@ -43,7 +49,7 @@ export function sourceInfo(kind, id) {
       quote: pvFlat(plain).slice(0, 180),
       when: n.updatedAt || n.createdAt || 0,
       meta: [
-        n.updatedAt ? `更新于 ${fmtWhen(n.updatedAt)}` : '',
+        n.updatedAt ? `原文更新于 ${fmtWhen(n.updatedAt)}` : '',
         plain ? `${plain.replace(/\s+/g, '').length} 字` : '空白',
         ...(n.tags || []).slice(0, 2).map((t) => `#${t}`),
       ].filter(Boolean),
@@ -92,13 +98,13 @@ export function sourceInfo(kind, id) {
       rating: Number(s.rating) || 0,
       progress: Math.max(0, Math.min(100, Number(s.progress) || 0)),
       status: s.status || 'wish',
+      startedAt: s.startedAt || '',
       finishedAt: s.finishedAt || '',
+      url: s.url || '',
+      tags: s.tags || [],
       logs: Array.isArray(s.log) ? s.log : [],
-      meta: [
-        [PV_SHELF_KIND[s.kind || 'book'], s.creator].filter(Boolean).join(' · '),
-        s.status === 'done' ? (s.finishedAt ? `完成于 ${s.finishedAt}` : '已完成') : s.progress ? `读到 ${s.progress}%` : '',
-        Array.isArray(s.log) && s.log.length ? `${s.log.length} 条阅读日志` : '',
-      ].filter(Boolean),
+      // 明细都在正文里了，头部只留"这是什么、谁的"
+      meta: [[PV_SHELF_KIND[s.kind || 'book'], s.creator].filter(Boolean).join(' · ')],
     };
   }
   if (kind === 'sticker') {
@@ -123,7 +129,7 @@ function pvHue(s) {
 
 /* ============================== 悬停卡片 ============================== */
 
-function tipHtml(info, chipText) {
+function tipHtml(info, chipText, at) {
   if (!info) {
     return `<div class="mt-h"><span class="mt-k">引用</span><b>这条不在了</b></div>
       <p class="mt-q">原文可能已经被删除。</p>`;
@@ -136,7 +142,10 @@ function tipHtml(info, chipText) {
       <b>${esc(info.title)}</b>
     </div>
     ${quote ? `<p class="mt-q">${esc(quote)}${quote.length >= 180 ? '…' : ''}</p>` : ''}
-    ${info.meta.length ? `<div class="mt-m">${info.meta.map((m) => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
+    <div class="mt-m">
+      ${Number(at) > 0 ? `<span>引用于 ${esc(fmtWhen(Number(at)))}</span>` : ''}
+      ${info.meta.map((m) => `<span>${esc(m)}</span>`).join('')}
+    </div>
     <div class="mt-f">点击即看 ${icon('chevR', 10)}</div>`;
   if (info.kind === 'shelf') {
     const cover = info.cover
@@ -153,7 +162,10 @@ function tipHtml(info, chipText) {
           </div>
         </div>
       </div>
-      <div class="mt3d-meta">${stars}${stars && info.logs.length ? ' · ' : ''}${info.logs.length ? `${info.logs.length} 条日志` : ''}</div>`;
+      <div class="mt3d-meta">
+        ${stars}${stars && info.logs.length ? ' · ' : ''}${info.logs.length ? `${info.logs.length} 条日志` : ''}
+        ${Number(at) > 0 ? `<i>引用于 ${esc(fmtWhen(Number(at)))}</i>` : ''}
+      </div>`;
   }
   return head;
 }
@@ -208,7 +220,7 @@ function showTip(chip) {
   tip.className = `mt-tip${kind === 'shelf' && info ? ' mt-card3d' : ''}`;
   tip.dataset.k = kind || '';
   tip._chip = chip;
-  tip.innerHTML = tipHtml(info, chip.dataset.display || chip.textContent);
+  tip.innerHTML = tipHtml(info, chip.dataset.display || chip.textContent, chip.dataset.at);
   document.body.appendChild(tip);
   placeTip(tip, chip);
   hoverEl = tip;
@@ -287,20 +299,31 @@ function iwBody(info) {
       : `<span class="iw-cv-glyph">${esc(info.glyph)}</span>`;
     const stars = info.rating ? `<span class="iw-stars">${'★'.repeat(info.rating)}${'☆'.repeat(5 - info.rating)}</span>` : '';
     const logs = info.logs.slice(-6).reverse();
+    const verb = PV_SHELF_VERB[info.shelfKind] || '';
+    const facts = [
+      info.startedAt ? { k: '开始', v: String(info.startedAt).slice(0, 10).replace(/-/g, '.') } : null,
+      info.finishedAt ? { k: info.shelfKind === 'music' ? '听完' : info.shelfKind === 'film' ? '看完' : info.shelfKind === 'link' ? '读完' : '读完', v: String(info.finishedAt).slice(0, 10).replace(/-/g, '.') } : null,
+      info.logs.length ? { k: '日志', v: `${info.logs.length} 条` } : null,
+      info.tags.length ? { k: '标签', v: info.tags.map((t) => `#${t}`).join(' ') } : null,
+    ].filter(Boolean);
     return `
       <div class="iw-shelf">
         <div class="iw-cover" style="--cv-h:${info.hue}">${cover}</div>
         <div class="iw-shelf-main">
-          <div class="iw-shelf-meta">${stars}${stars ? ' · ' : ''}${esc(info.status === 'done' ? '已完成' : info.progress ? `读到 ${info.progress}%` : '想读/看')}</div>
-          ${info.progress ? `<div class="iw-prog"><i style="width:${info.progress}%"></i></div>` : ''}
-          ${info.logs.length ? `<div class="iw-shelf-meta">${info.logs.length} 条阅读日志</div>` : ''}
+          <div class="iw-shelf-row">
+            ${stars ? `<span class="iw-stars">${stars}</span>` : ''}
+            <span class="iw-state">${esc(pvStatusText(info.shelfKind, info.status))}</span>
+            ${info.progress && verb ? `<span class="iw-state dim">${verb} ${info.progress}%</span>` : ''}
+          </div>
+          ${facts.length ? `<dl class="iw-facts">${facts.map((f) => `<div><dt>${esc(f.k)}</dt><dd>${esc(f.v)}</dd></div>`).join('')}</dl>` : ''}
+          ${info.url ? `<a class="iw-url" href="${esc(info.url)}" target="_blank" rel="noopener noreferrer">${esc(info.url.replace(/^https?:\/\//, ''))}</a>` : ''}
         </div>
       </div>
       ${info.plain ? `<div class="iw-quote"><span>摘录 / 想法</span><p>${esc(info.plain).replace(/\n/g, '<br>')}</p></div>` : ''}
-      ${logs.length ? `<div class="iw-logs">${logs.map((l) => `<div class="iw-log">
-        <span class="mono">${esc(String(l.at || '').slice(5, 10))}</span>
-        <span class="iw-log-p">${Number(l.progress) || 0}%</span>
-        <span class="iw-log-t">${esc(pvFlat(l.text) || '')}</span>
+      ${logs.length ? `<div class="iw-logs"><div class="iw-logs-h">最近记的</div>${logs.map((l) => `<div class="iw-log">
+        <span class="mono">${esc(String(l.date || l.at || '').slice(5, 10))}</span>
+        ${Number(l.progress) ? `<span class="iw-log-p">${Number(l.progress)}%</span>` : ''}
+        <span class="iw-log-t">${esc(pvFlat(l.text || l.note) || '')}</span>
       </div>`).join('')}</div>` : ''}`;
   }
   return `<p class="iw-none">正在读这张纸…</p>`;
@@ -394,7 +417,7 @@ function pushInstant(kind, id, ctx) {
         if (m) m.insertAdjacentHTML('beforeend', extra);
         else head.insertAdjacentHTML('beforeend', `<p class="iw-meta">${extra}</p>`);
       }
-      body.innerHTML = `<div class="iw-sticker"><p>${esc(d.text).replace(/\n/g, '<br>')}</p></div>`;
+      body.innerHTML = `<div class="md iw-md iw-sticker-md">${md(d.text)}</div>`;
     });
   }
 
@@ -449,7 +472,11 @@ function showReturnPill(origin) {
     clearReturnPill();
     const back = () => {
       if (origin.noteId) pvCtx?.openNote?.(origin.noteId);
-      else window.scrollTo({ top: origin.scrollY || 0, behavior: 'auto' });
+      else {
+        // 回程要把"刚才为了过去而打开的抽屉"收掉，否则还停在那一页
+        if (document.querySelector('#overlay.open')) closeSheet(true);
+        window.scrollTo({ top: origin.scrollY || 0, behavior: 'auto' });
+      }
     };
     if ((location.hash || '#/') !== origin.hash) {
       location.hash = origin.hash;
@@ -458,7 +485,7 @@ function showReturnPill(origin) {
   };
   setTimeout(() => {
     if (!returnPill) return;
-    returnPill.classList.add('fade');
+    returnPill.classList.add('mini');
   }, 6000);
 }
 
@@ -477,7 +504,10 @@ function enterFull(rec) {
     const [bid, sid] = String(id).split('/');
     if (bid && sid) pvCtx?.openSticker?.(bid, sid);
   }
-  showReturnPill(origin);
+  // 换路由的那几种：hashchange 会在导航后异步触发一次"清掉旧的返回钮"，
+  // 所以等它闹完再挂，否则刚建好就被自己清掉了（笔记不换路由，可以直接挂）。
+  if (kind === 'note') showReturnPill(origin);
+  else setTimeout(() => { if (!iwStack.length) showReturnPill(origin); }, 120);
 }
 
 /* ============================== 启动 ============================== */

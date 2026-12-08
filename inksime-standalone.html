@@ -5727,7 +5727,7 @@ body.sheet-open .moment-panel,body.sheet-open .moment-ask{bottom:156px}
 .iw-shelf-cr{font-size:11.5px;color:var(--ink-3);margin:0}
 .iw-shelf-meta{font-size:10.5px;color:var(--ink-3);margin-top:8px;font-family:var(--f-mono)}
 .iw-stars{color:var(--accent);letter-spacing:1.5px}
-.iw-prog{height:3px;background:var(--line-2);border-radius:2px;margin-top:9px;overflow:hidden;max-width:220px}
+.iw-prog{height:2px;background:var(--line-2);border-radius:2px;margin-top:11px;overflow:hidden;max-width:168px}
 .iw-prog i{display:block;height:100%;background:var(--accent)}
 .iw-quote{margin-top:18px;padding-top:14px;border-top:1px solid var(--line-2)}
 .iw-quote span{font-family:var(--f-mono);font-size:8.5px;letter-spacing:.16em;color:var(--ink-4)}
@@ -5748,8 +5748,6 @@ body.sheet-open .moment-panel,body.sheet-open .moment-ask{bottom:156px}
   transition:opacity .4s ease,transform .15s var(--ease);
 }
 .iw-return:hover{color:var(--ink);transform:translateX(-1px)}
-.iw-return.fade{opacity:.42}
-.iw-return.fade:hover{opacity:1}
 
 /* ---------- 引用"显示为"小框 ---------- */
 .mention-edit{
@@ -5807,6 +5805,121 @@ body.sheet-open .moment-panel,body.sheet-open .moment-ask{bottom:156px}
 }
 .mention-hint:hover{color:var(--ink);border-color:var(--ink-4)}
 .mention-hint .ic{opacity:.7}
+
+/* 收藏表单：按类型隐藏不需要的字段（hidden 属性要压过 .field 的 display） */
+.field[hidden],.cover-pick[hidden],.input[hidden]{display:none !important}
+
+/* ==========================================================================
+   2026-12-08 · Instant Window 排版 / 收藏详情 / 返回钮
+   ========================================================================== */
+
+/* 中文不要用等宽字体，也不要拉那么开的字距 */
+.iw-kind{
+  display:flex;align-items:center;gap:6px;
+  font-family:var(--f-sans);font-size:10px;letter-spacing:.02em;color:var(--ink-3);
+}
+.iw-kind::before{content:'';width:14px;height:1px;background:currentColor;opacity:.4}
+.iw-meta{
+  display:flex;flex-wrap:wrap;gap:2px 8px;margin:9px 0 0;
+  font-family:var(--f-sans);font-size:11px;letter-spacing:0;color:var(--ink-3);
+  font-variant-numeric:tabular-nums;
+}
+.iw-meta span+span::before{content:'·';margin-right:8px;opacity:.5}
+
+.iw-quote span{
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--f-sans);font-size:10px;letter-spacing:.04em;color:var(--ink-4);
+}
+.iw-quote span::after{content:'';flex:1;height:1px;background:var(--line-2)}
+
+.iw-shelf-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;min-height:18px}
+.iw-state{
+  font-family:var(--f-sans);font-size:10.5px;color:var(--ink-2);
+  border:1px solid var(--line);border-radius:99px;padding:1px 7px;
+}
+.iw-state.dim{color:var(--ink-3);border-color:transparent;padding-left:0}
+.iw-facts{display:flex;flex-direction:column;gap:5px;margin:14px 0 0}
+.iw-facts > div{display:flex;gap:10px;align-items:baseline;font-size:11.5px;line-height:1.5}
+.iw-facts dt{
+  flex:0 0 auto;width:34px;font-family:var(--f-sans);font-size:10px;color:var(--ink-4);
+}
+.iw-facts dd{margin:0;color:var(--ink-2);font-variant-numeric:tabular-nums;word-break:break-word}
+.iw-url{
+  display:inline-block;margin-top:12px;font-size:11px;color:var(--ink-2);
+  border-bottom:1px solid var(--line);text-decoration:none;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.iw-url:hover{border-bottom-color:var(--ink)}
+.iw-logs-h{font-family:var(--f-sans);font-size:10px;color:var(--ink-4);margin:16px 0 2px}
+.iw-sticker-md{font-family:var(--f-serif);font-size:15.5px;line-height:1.95}
+.iw-sticker-md p{margin:0 0 .7em}
+.iw-sticker-md p:last-child{margin-bottom:0}
+
+/* 返回钮：不透明、不压住侧栏底部的人 */
+.iw-return{
+  left:calc(238px + 22px);
+  background:var(--paper-2);
+  border-color:color-mix(in srgb,var(--ink) 18%,var(--line));
+}
+.iw-return.mini{
+  opacity:1;padding:0;width:34px;height:34px;justify-content:center;border-radius:50%;
+  box-shadow:0 6px 16px -10px rgba(20,16,10,.4);
+}
+.iw-return.mini span{display:none}
+.iw-return.mini:hover{width:auto;padding:7px 13px 7px 10px;border-radius:99px}
+.iw-return.mini:hover span{display:inline}
+@media (max-width:980px){
+  .iw-return{left:14px}
+}
+
+/* ---------- 取色器 ---------- */
+.cp-bg{position:fixed;inset:0;z-index:98;background:transparent}
+.cp-pop{
+  position:fixed;z-index:99;width:216px;padding:10px;
+  background:var(--paper);border:1px solid var(--line);border-radius:4px;
+  box-shadow:var(--sh-lg);animation:viewIn .14s var(--ease);
+}
+.cp-sv{position:relative;border-radius:2px;overflow:hidden;cursor:crosshair;line-height:0}
+.cp-sv canvas{display:block;width:196px;height:126px}
+.cp-dot{
+  position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;
+  border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.3);
+  pointer-events:none;
+}
+.cp-hue{
+  position:relative;height:11px;margin-top:9px;border-radius:99px;cursor:pointer;
+  background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);
+}
+.cp-hue .cp-dot{width:13px;height:13px;margin:-7px 0 0 -6.5px;top:50%}
+.cp-row{display:flex;align-items:center;gap:7px;margin-top:11px}
+.cp-chip{
+  flex:0 0 auto;width:22px;height:22px;border-radius:2px;background:var(--c,#a8382a);
+  border:1px solid rgba(20,16,10,.15);
+}
+.cp-hex{
+  flex:1;min-width:0;border:0;border-bottom:1px solid var(--line);background:none;
+  font-family:var(--f-mono);font-size:12.5px;letter-spacing:.06em;color:var(--ink);
+  padding:3px 1px;outline:none;text-transform:uppercase;
+}
+.cp-hex:focus{border-bottom-color:var(--ink)}
+.cp-presets{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:11px}
+.cp-sw{
+  height:20px;border-radius:2px;border:1px solid rgba(20,16,10,.14);background:var(--c);
+  cursor:pointer;padding:0;transition:transform .12s var(--ease);
+}
+.cp-sw:hover{transform:scale(1.12)}
+
+/* 模板库：常用分组 */
+.tpl-sec{
+  grid-column:1 / -1;display:flex;align-items:baseline;gap:7px;
+  margin:2px 0 -2px;padding-top:6px;
+  font-family:var(--f-sans);font-size:10px;letter-spacing:.1em;color:var(--ink-3);
+}
+.tpl-sec:first-child{padding-top:0}
+.tpl-sec i{font-family:var(--f-sans);font-size:9.5px;font-style:normal;letter-spacing:0;color:var(--ink-4)}
+.tpl.used{border-color:color-mix(in srgb,var(--accent) 26%,var(--line))}
+
+.mt3d-meta i{display:block;font-style:normal;font-size:8.5px;color:var(--ink-4);margin-top:3px}
 
 </style>
 </head>
@@ -6371,8 +6484,8 @@ const idbDel = (k) => tx('readwrite', (s) => s.delete(k));
 function inline(s) {
   let t = esc(s);
   t = t.replace(/`([^`]+)`/g, (_, a) => `<code>${a}</code>`);
-  t = t.replace(/@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\s]+)\)/g,
-    (_, txt, kind, id) => `<a class="mention" data-mk="${kind}" data-mid="${id}">${txt}</a>`);
+  t = t.replace(/@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\s@]+)(?:@(\d{10,}))?\)/g,
+    (_, txt, kind, id, at) => `<a class="mention" data-mk="${kind}" data-mid="${id}"${at ? ` data-at="${at}"` : ''}>${txt}</a>`);
   t = t.replace(/\[\[([^\]\n]{1,80})\]\]/g, (_, ttl) => `<a class="wiki" data-wiki="${ttl}">${ttl}</a>`);
   t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) =>
     /^(data:image\/|https?:\/\/)/i.test(src) ? `<img src="${src}" alt="${alt}" loading="lazy">` : m
@@ -9860,6 +9973,162 @@ async function finishTodo(todo, { onDone } = {}) {
   }
 }
 
+/* ---------- 取色器 ----------
+   以前用的是隐藏的 <input type="color"> 再 .click()：Chrome 把系统调色板锚在元素位置，
+   而元素被放在 left:-120px，弹出来就贴在网页左上角、还会溢出屏幕。
+   这里自己画一个：锚在触发它的按钮旁边，饱和/明度方块 + 色相条 + 十六进制 + 常用色。 */
+function cpRgb(hex) {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(String(hex || '').trim());
+  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
+}
+function cpHsv(hex) {
+  const rgb = cpRgb(hex) || [168, 56, 42];
+  const r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) {
+    if (mx === r) h = ((g - b) / d) % 6;
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+  }
+  return { h: (h * 60 + 360) % 360, s: mx ? d / mx : 0, v: mx };
+}
+function cpHex(h, s, v) {
+  const c = v * s;
+  const hp = (((h % 360) + 360) % 360) / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  const rgb = hp < 1 ? [c, x, 0]
+    : hp < 2 ? [x, c, 0]
+      : hp < 3 ? [0, c, x]
+        : hp < 4 ? [0, x, c]
+          : hp < 5 ? [x, 0, c]
+            : [c, 0, x];
+  const m = v - c;
+  return '#' + rgb.map((n) => Math.round((n + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+
+function pickColorAt(init = '#a8382a', anchor = null) {
+  return new Promise((resolve) => {
+    document.querySelector('.cp-pop')?.remove();
+    document.querySelector('.cp-bg')?.remove();
+    let hsv = cpHsv(init);
+    let hex = (cpRgb(init) ? String(init) : '#a8382a').toLowerCase();
+
+    const bg = document.createElement('div');
+    bg.className = 'cp-bg';
+    const host = document.createElement('div');
+    host.className = 'cp-pop';
+    host.innerHTML = `
+      <div class="cp-sv"><canvas width="196" height="126"></canvas><i class="cp-dot"></i></div>
+      <div class="cp-hue"><i class="cp-dot hue"></i></div>
+      <div class="cp-row">
+        <span class="cp-chip" style="--c:${hex}"></span>
+        <input class="cp-hex" value="${hex.replace('#', '').toUpperCase()}" maxlength="7" spellcheck="false" aria-label="十六进制颜色">
+        <button type="button" class="btn sm" data-cpok>用这个</button>
+      </div>
+      <div class="cp-presets">
+        ${['#1b1813', '#a8382a', '#2f4f86', '#3f6b4a', '#8a5a2b', '#e0b64a', '#f4efe0', '#7a6a8a', '#c9765a', '#4f7a7a', '#b8a06a', '#d8d2c4']
+          .map((c) => `<button type="button" class="cp-sw" data-cp="${c}" style="--c:${c}" title="${c}"></button>`).join('')}
+      </div>`;
+    document.body.append(bg, host);
+
+    const cv = host.querySelector('canvas');
+    const ctx = cv.getContext('2d');
+    const dot = host.querySelector('.cp-sv .cp-dot');
+    const hueDot = host.querySelector('.cp-hue .cp-dot');
+    const chip = host.querySelector('.cp-chip');
+    const hexInput = host.querySelector('.cp-hex');
+
+    const drawSv = () => {
+      const w = cv.width, h = cv.height;
+      ctx.fillStyle = `hsl(${hsv.h},100%,50%)`;
+      ctx.fillRect(0, 0, w, h);
+      const gx = ctx.createLinearGradient(0, 0, w, 0);
+      gx.addColorStop(0, '#fff'); gx.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gx; ctx.fillRect(0, 0, w, h);
+      const gy = ctx.createLinearGradient(0, 0, 0, h);
+      gy.addColorStop(0, 'rgba(0,0,0,0)'); gy.addColorStop(1, '#000');
+      ctx.fillStyle = gy; ctx.fillRect(0, 0, w, h);
+      dot.style.left = `${hsv.s * w}px`;
+      dot.style.top = `${(1 - hsv.v) * h}px`;
+      hueDot.style.left = `${(hsv.h / 360) * 100}%`;
+      hex = cpHex(hsv.h, hsv.s, hsv.v);
+      chip.style.setProperty('--c', hex);
+      if (document.activeElement !== hexInput) hexInput.value = hex.replace('#', '').toUpperCase();
+    };
+
+    const place = () => {
+      const r = anchor?.getBoundingClientRect?.();
+      const w = host.offsetWidth || 216;
+      const h = host.offsetHeight || 240;
+      const pad = 8;
+      let left = r ? r.left : (window.innerWidth - w) / 2;
+      let top = r ? r.bottom + 8 : (window.innerHeight - h) / 2;
+      if (left + w > window.innerWidth - pad) left = window.innerWidth - w - pad;
+      if (top + h > window.innerHeight - pad) top = r ? Math.max(pad, r.top - h - 8) : window.innerHeight - h - pad;
+      host.style.left = `${Math.max(pad, Math.round(left))}px`;
+      host.style.top = `${Math.max(pad, Math.round(top))}px`;
+    };
+
+    const grab = (el, onMove) => {
+      let on = false;
+      const set = (ev) => {
+        const r = el.getBoundingClientRect();
+        onMove((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height);
+      };
+      el.addEventListener('pointerdown', (ev) => {
+        on = true;
+        el.setPointerCapture?.(ev.pointerId);
+        set(ev);
+        ev.preventDefault();
+        ev.stopPropagation();
+      });
+      el.addEventListener('pointermove', (ev) => { if (on) set(ev); });
+      el.addEventListener('pointerup', () => { on = false; });
+      el.addEventListener('pointercancel', () => { on = false; });
+    };
+
+    grab(host.querySelector('.cp-sv'), (px, py) => {
+      hsv = { ...hsv, s: Math.max(0, Math.min(1, px)), v: 1 - Math.max(0, Math.min(1, py)) };
+      drawSv();
+    });
+    grab(host.querySelector('.cp-hue'), (px) => {
+      hsv = { ...hsv, h: Math.max(0, Math.min(0.999, px)) * 360 };
+      drawSv();
+    });
+
+    hexInput.addEventListener('input', () => {
+      const v = hexInput.value.trim();
+      if (!/^#?[0-9a-f]{6}$/i.test(v)) return;
+      hsv = cpHsv(v.startsWith('#') ? v : `#${v}`);
+      drawSv();
+    });
+    host.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => {
+      hsv = cpHsv(b.dataset.cp);
+      drawSv();
+    });
+
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      document.removeEventListener('keydown', onKey, true);
+      bg.remove(); host.remove();
+      resolve(v);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); finish(null); }
+      if (e.key === 'Enter' && document.activeElement === hexInput) { e.preventDefault(); finish(hex); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    bg.onclick = () => finish(null);
+    host.querySelector('[data-cpok]').onclick = () => finish(hex);
+
+    drawSv();
+    place();
+  });
+}
+
 
 /* ==================== qr.js ==================== */
 // qr.js — 一个够用就好的二维码编码器
@@ -10469,6 +10738,12 @@ function lunarLabel(iso) {
 const PV_KIND = { note: '笔记', journal: '日记', shelf: '收藏', sticker: '贴纸' };
 const PV_ICON = { note: 'notes', journal: 'journal', shelf: 'shelf', sticker: 'board' };
 const PV_SHELF_KIND = { book: '书', film: '影', music: '音', link: '链', quote: '句' };
+const PV_SHELF_VERB = { book: '读到', film: '看到', music: '听到', link: '读到', quote: '' };
+const PV_SHELF_STATUS = {
+  book: ['想读', '在读', '读完'], film: ['想看', '在看', '看完'], music: ['想听', '在听', '听完'],
+  link: ['待读', '在读', '读完'], quote: ['想记', '记下', '用过'],
+};
+const pvStatusText = (kind, status) => (PV_SHELF_STATUS[kind] || PV_SHELF_STATUS.book)[Math.max(0, ['wish', 'doing', 'done'].indexOf(status || 'wish'))];
 const PV_MOOD = ['', '低落', '平淡', '还行', '不错', '雀跃'];
 
 let pvCtx = null;
@@ -10496,7 +10771,7 @@ function sourceInfo(kind, id) {
       quote: pvFlat(plain).slice(0, 180),
       when: n.updatedAt || n.createdAt || 0,
       meta: [
-        n.updatedAt ? `更新于 ${fmtWhen(n.updatedAt)}` : '',
+        n.updatedAt ? `原文更新于 ${fmtWhen(n.updatedAt)}` : '',
         plain ? `${plain.replace(/\s+/g, '').length} 字` : '空白',
         ...(n.tags || []).slice(0, 2).map((t) => `#${t}`),
       ].filter(Boolean),
@@ -10545,13 +10820,13 @@ function sourceInfo(kind, id) {
       rating: Number(s.rating) || 0,
       progress: Math.max(0, Math.min(100, Number(s.progress) || 0)),
       status: s.status || 'wish',
+      startedAt: s.startedAt || '',
       finishedAt: s.finishedAt || '',
+      url: s.url || '',
+      tags: s.tags || [],
       logs: Array.isArray(s.log) ? s.log : [],
-      meta: [
-        [PV_SHELF_KIND[s.kind || 'book'], s.creator].filter(Boolean).join(' · '),
-        s.status === 'done' ? (s.finishedAt ? `完成于 ${s.finishedAt}` : '已完成') : s.progress ? `读到 ${s.progress}%` : '',
-        Array.isArray(s.log) && s.log.length ? `${s.log.length} 条阅读日志` : '',
-      ].filter(Boolean),
+      // 明细都在正文里了，头部只留"这是什么、谁的"
+      meta: [[PV_SHELF_KIND[s.kind || 'book'], s.creator].filter(Boolean).join(' · ')],
     };
   }
   if (kind === 'sticker') {
@@ -10576,7 +10851,7 @@ function pvHue(s) {
 
 /* ============================== 悬停卡片 ============================== */
 
-function tipHtml(info, chipText) {
+function tipHtml(info, chipText, at) {
   if (!info) {
     return `<div class="mt-h"><span class="mt-k">引用</span><b>这条不在了</b></div>
       <p class="mt-q">原文可能已经被删除。</p>`;
@@ -10589,7 +10864,10 @@ function tipHtml(info, chipText) {
       <b>${esc(info.title)}</b>
     </div>
     ${quote ? `<p class="mt-q">${esc(quote)}${quote.length >= 180 ? '…' : ''}</p>` : ''}
-    ${info.meta.length ? `<div class="mt-m">${info.meta.map((m) => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
+    <div class="mt-m">
+      ${Number(at) > 0 ? `<span>引用于 ${esc(fmtWhen(Number(at)))}</span>` : ''}
+      ${info.meta.map((m) => `<span>${esc(m)}</span>`).join('')}
+    </div>
     <div class="mt-f">点击即看 ${icon('chevR', 10)}</div>`;
   if (info.kind === 'shelf') {
     const cover = info.cover
@@ -10606,7 +10884,10 @@ function tipHtml(info, chipText) {
           </div>
         </div>
       </div>
-      <div class="mt3d-meta">${stars}${stars && info.logs.length ? ' · ' : ''}${info.logs.length ? `${info.logs.length} 条日志` : ''}</div>`;
+      <div class="mt3d-meta">
+        ${stars}${stars && info.logs.length ? ' · ' : ''}${info.logs.length ? `${info.logs.length} 条日志` : ''}
+        ${Number(at) > 0 ? `<i>引用于 ${esc(fmtWhen(Number(at)))}</i>` : ''}
+      </div>`;
   }
   return head;
 }
@@ -10661,7 +10942,7 @@ function showTip(chip) {
   tip.className = `mt-tip${kind === 'shelf' && info ? ' mt-card3d' : ''}`;
   tip.dataset.k = kind || '';
   tip._chip = chip;
-  tip.innerHTML = tipHtml(info, chip.dataset.display || chip.textContent);
+  tip.innerHTML = tipHtml(info, chip.dataset.display || chip.textContent, chip.dataset.at);
   document.body.appendChild(tip);
   placeTip(tip, chip);
   hoverEl = tip;
@@ -10740,20 +11021,31 @@ function iwBody(info) {
       : `<span class="iw-cv-glyph">${esc(info.glyph)}</span>`;
     const stars = info.rating ? `<span class="iw-stars">${'★'.repeat(info.rating)}${'☆'.repeat(5 - info.rating)}</span>` : '';
     const logs = info.logs.slice(-6).reverse();
+    const verb = PV_SHELF_VERB[info.shelfKind] || '';
+    const facts = [
+      info.startedAt ? { k: '开始', v: String(info.startedAt).slice(0, 10).replace(/-/g, '.') } : null,
+      info.finishedAt ? { k: info.shelfKind === 'music' ? '听完' : info.shelfKind === 'film' ? '看完' : info.shelfKind === 'link' ? '读完' : '读完', v: String(info.finishedAt).slice(0, 10).replace(/-/g, '.') } : null,
+      info.logs.length ? { k: '日志', v: `${info.logs.length} 条` } : null,
+      info.tags.length ? { k: '标签', v: info.tags.map((t) => `#${t}`).join(' ') } : null,
+    ].filter(Boolean);
     return `
       <div class="iw-shelf">
         <div class="iw-cover" style="--cv-h:${info.hue}">${cover}</div>
         <div class="iw-shelf-main">
-          <div class="iw-shelf-meta">${stars}${stars ? ' · ' : ''}${esc(info.status === 'done' ? '已完成' : info.progress ? `读到 ${info.progress}%` : '想读/看')}</div>
-          ${info.progress ? `<div class="iw-prog"><i style="width:${info.progress}%"></i></div>` : ''}
-          ${info.logs.length ? `<div class="iw-shelf-meta">${info.logs.length} 条阅读日志</div>` : ''}
+          <div class="iw-shelf-row">
+            ${stars ? `<span class="iw-stars">${stars}</span>` : ''}
+            <span class="iw-state">${esc(pvStatusText(info.shelfKind, info.status))}</span>
+            ${info.progress && verb ? `<span class="iw-state dim">${verb} ${info.progress}%</span>` : ''}
+          </div>
+          ${facts.length ? `<dl class="iw-facts">${facts.map((f) => `<div><dt>${esc(f.k)}</dt><dd>${esc(f.v)}</dd></div>`).join('')}</dl>` : ''}
+          ${info.url ? `<a class="iw-url" href="${esc(info.url)}" target="_blank" rel="noopener noreferrer">${esc(info.url.replace(/^https?:\/\//, ''))}</a>` : ''}
         </div>
       </div>
       ${info.plain ? `<div class="iw-quote"><span>摘录 / 想法</span><p>${esc(info.plain).replace(/\n/g, '<br>')}</p></div>` : ''}
-      ${logs.length ? `<div class="iw-logs">${logs.map((l) => `<div class="iw-log">
-        <span class="mono">${esc(String(l.at || '').slice(5, 10))}</span>
-        <span class="iw-log-p">${Number(l.progress) || 0}%</span>
-        <span class="iw-log-t">${esc(pvFlat(l.text) || '')}</span>
+      ${logs.length ? `<div class="iw-logs"><div class="iw-logs-h">最近记的</div>${logs.map((l) => `<div class="iw-log">
+        <span class="mono">${esc(String(l.date || l.at || '').slice(5, 10))}</span>
+        ${Number(l.progress) ? `<span class="iw-log-p">${Number(l.progress)}%</span>` : ''}
+        <span class="iw-log-t">${esc(pvFlat(l.text || l.note) || '')}</span>
       </div>`).join('')}</div>` : ''}`;
   }
   return `<p class="iw-none">正在读这张纸…</p>`;
@@ -10847,7 +11139,7 @@ function pushInstant(kind, id, ctx) {
         if (m) m.insertAdjacentHTML('beforeend', extra);
         else head.insertAdjacentHTML('beforeend', `<p class="iw-meta">${extra}</p>`);
       }
-      body.innerHTML = `<div class="iw-sticker"><p>${esc(d.text).replace(/\n/g, '<br>')}</p></div>`;
+      body.innerHTML = `<div class="md iw-md iw-sticker-md">${md(d.text)}</div>`;
     });
   }
 
@@ -10902,7 +11194,11 @@ function showReturnPill(origin) {
     clearReturnPill();
     const back = () => {
       if (origin.noteId) pvCtx?.openNote?.(origin.noteId);
-      else window.scrollTo({ top: origin.scrollY || 0, behavior: 'auto' });
+      else {
+        // 回程要把"刚才为了过去而打开的抽屉"收掉，否则还停在那一页
+        if (document.querySelector('#overlay.open')) closeSheet(true);
+        window.scrollTo({ top: origin.scrollY || 0, behavior: 'auto' });
+      }
     };
     if ((location.hash || '#/') !== origin.hash) {
       location.hash = origin.hash;
@@ -10911,7 +11207,7 @@ function showReturnPill(origin) {
   };
   setTimeout(() => {
     if (!returnPill) return;
-    returnPill.classList.add('fade');
+    returnPill.classList.add('mini');
   }, 6000);
 }
 
@@ -10930,7 +11226,10 @@ function enterFull(rec) {
     const [bid, sid] = String(id).split('/');
     if (bid && sid) pvCtx?.openSticker?.(bid, sid);
   }
-  showReturnPill(origin);
+  // 换路由的那几种：hashchange 会在导航后异步触发一次"清掉旧的返回钮"，
+  // 所以等它闹完再挂，否则刚建好就被自己清掉了（笔记不换路由，可以直接挂）。
+  if (kind === 'note') showReturnPill(origin);
+  else setTimeout(() => { if (!iwStack.length) showReturnPill(origin); }, 120);
 }
 
 /* ============================== 启动 ============================== */
@@ -10956,19 +11255,21 @@ function initPreview(ctx) {
 // mentions.js — 行内引用（@ / /n /d /c /s）与富文本小编辑器。
 //
 // 正文里存的是一种可读的 token：
-//   @[显示文字](note:笔记id)
-//   @[显示文字](journal:2026-12-07)
-//   @[显示文字](shelf:收藏id)
-//   @[显示文字](sticker:板子id/贴纸id)
+//   @[显示文字](note:笔记id@1699999999999)
+//   @[显示文字](journal:2026-12-07@1699999999999)
+//   @[显示文字](shelf:收藏id@1699999999999)
+//   @[显示文字](sticker:板子id/贴纸id@1699999999999)
+// 末尾的 @毫秒 是"什么时候引用的"，可以没有（老数据就没有）。
 // 编辑时 token 变成一枚不可拆的 chip（@ 自动消失），预览与导出仍是普通文本。
 
 
 const KIND_LABEL = { note: '笔记', journal: '日记', shelf: '收藏', sticker: '贴纸' };
-const TOKEN_RE = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\n]+)\)/g;
+const TOKEN_RE = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)/g;
 
-function mentionToken(kind, id, display) {
+function mentionToken(kind, id, display, at) {
   const d = String(display || '').replace(/[\]\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-  return `@[${d || KIND_LABEL[kind] || '引用'}](${kind}:${id})`;
+  const stamp = Number(at) > 0 ? `@${Math.round(Number(at))}` : '';
+  return `@[${d || KIND_LABEL[kind] || '引用'}](${kind}:${id}${stamp})`;
 }
 
 function parseMentions(text) {
@@ -10976,7 +11277,7 @@ function parseMentions(text) {
   const src = String(text || '');
   let m;
   TOKEN_RE.lastIndex = 0;
-  while ((m = TOKEN_RE.exec(src))) out.push({ raw: m[0], display: m[1], kind: m[2], id: m[3], index: m.index });
+  while ((m = TOKEN_RE.exec(src))) out.push({ raw: m[0], display: m[1], kind: m[2], id: m[3], at: Number(m[4]) || 0, index: m.index });
   return out;
 }
 
@@ -10995,13 +11296,14 @@ function mentionDisplay(kind, id) {
 }
 
 /* ---------- 富文本：token <-> DOM ---------- */
-function mentionEl(kind, id, display) {
+function mentionEl(kind, id, display, at) {
   const span = document.createElement('span');
   span.className = 'mention';
   span.contentEditable = 'false';
   span.dataset.mk = kind;
   span.dataset.mid = id;
   span.dataset.display = display;
+  if (Number(at) > 0) span.dataset.at = String(Math.round(Number(at)));
   span.textContent = display;
   // 不用原生 title：那个白底黑框的提示既丑又只有一个词，悬停卡片在 preview.js 里
   span.setAttribute('role', 'link');
@@ -11012,16 +11314,17 @@ function mentionEl(kind, id, display) {
 /** 给贴纸这种一次性渲染 HTML 的地方用：把 token 直接拼成带 chip 的字符串。 */
 function richHtml(text) {
   const src = String(text || '');
-  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\n]+)\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
   let out = '';
   let last = 0;
   let m;
   while ((m = re.exec(src))) {
     if (m.index > last) out += esc(src.slice(last, m.index)).replace(/\n/g, '<br>');
     if (m[0].startsWith('![')) {
-      out += `<img class="rich-img" src="${m[4]}" alt="">`;
+      out += `<img class="rich-img" src="${m[5]}" alt="">`;
     } else {
-      out += `<span class="mention" contenteditable="false" role="link" tabindex="0" data-mk="${m[2]}" data-mid="${esc(m[3])}" data-display="${esc(m[1] || KIND_LABEL[m[2]])}">${esc(m[1] || KIND_LABEL[m[2]])}</span>`;
+      const atAttr = m[4] ? ` data-at="${m[4]}"` : '';
+      out += `<span class="mention" contenteditable="false" role="link" tabindex="0" data-mk="${m[2]}" data-mid="${esc(m[3])}"${atAttr} data-display="${esc(m[1] || KIND_LABEL[m[2]])}">${esc(m[1] || KIND_LABEL[m[2]])}</span>`;
     }
     last = re.lastIndex;
   }
@@ -11042,19 +11345,19 @@ function fillRich(root, text) {
   if (!root) return;
   root.innerHTML = '';
   const src = String(text || '');
-  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\n]+)\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
   let last = 0;
   let m;
   while ((m = re.exec(src))) {
     if (m.index > last) appendText(root, src.slice(last, m.index));
     if (m[0].startsWith('![')) {
       const img = document.createElement('img');
-      img.src = m[4];
+      img.src = m[5];
       img.alt = '';
       img.className = 'rich-img';
       root.appendChild(img);
     } else {
-      root.appendChild(mentionEl(m[2], m[3], m[1] || KIND_LABEL[m[2]]));
+      root.appendChild(mentionEl(m[2], m[3], m[1] || KIND_LABEL[m[2]], m[4]));
     }
     last = re.lastIndex;
   }
@@ -11071,7 +11374,7 @@ function richToText(root) {
       if (child.nodeType !== 1) continue;
       const el = child;
       if (el.classList && el.classList.contains('mention')) {
-        out += mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || el.textContent);
+        out += mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || el.textContent, el.dataset.at);
         continue;
       }
       if (el.tagName === 'BR') { out += '\n'; continue; }
@@ -11145,7 +11448,7 @@ function insertRichMention(el, { kind, id, display }, { range = null, ask = fals
   const cur = sel.rangeCount ? sel.getRangeAt(0) : null;
   const r = cur && el.contains(cur.startContainer) ? cur : null;
   if (r) r.deleteContents();
-  const chip = mentionEl(kind, id, display || mentionDisplay(kind, id));
+  const chip = mentionEl(kind, id, display || mentionDisplay(kind, id), Date.now());
   const space = document.createTextNode(' ');
   if (r) {
     r.insertNode(chip);
@@ -12039,6 +12342,19 @@ const TEMPLATES = [
   { id: 'day2', name: '纪念日', hint: '每年自动重算的"第几年"', cat: '记录', kind: 'day', paper: 'lilac', pin: 'tape', font: 'sans', edge: 'round', w: 236, h: 200, text: '在一起', mode: 'since', annual: true },
   { id: 'gantt', name: '迷你甘特', hint: '几段工期，拖一拖就改', cat: '清单', kind: 'gantt', paper: 'cream', pin: 'tape', font: 'sans', edge: 'round', w: 300, h: 220, text: '这阵子的事', tasks: [{ text: '准备', from: '', to: '' }, { text: '做', from: '', to: '' }, { text: '收尾', from: '', to: '' }] },
 ];
+
+/* 模板的使用次数：存在本机。加贴纸时按"你常用的"排在前面，
+   而不是每次都从头翻。换设备不带走，这是操作习惯，不是资料。 */
+const TPL_USE_KEY = 'inksime.tpl.use';
+function tplUse() {
+  try { return JSON.parse(localStorage.getItem(TPL_USE_KEY) || '{}') || {}; } catch { return {}; }
+}
+function tplBump(id) {
+  const m = tplUse();
+  const cur = m[id] || { n: 0, at: 0 };
+  m[id] = { n: (cur.n || 0) + 1, at: Date.now() };
+  try { localStorage.setItem(TPL_USE_KEY, JSON.stringify(m)); } catch { /* ignore */ }
+}
 
 /* 这些值会进入 class 名和 img src，必须白名单化——否则一份被篡改的
    vault（或导入的 JSON）就能从属性里逃逸出去。 */
@@ -14432,7 +14748,6 @@ function bindCanvas(root, ctx) {
         onChange: () => { s.text = richToText(ta); persist(); },
         atKind: 'note',
       });
-      bindMentionClicks(ta, ctx, { id: s.id, title: s.text || '一张贴纸' });
     }
     // 「此刻」里点一条：插进这张纸。不在编辑状态就交给 preview 开小窗
     setMomentInsertHandler((item, display) => {
@@ -19526,6 +19841,8 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     else if (s.kind === 'gantt') bindGantt(el, s);
     else {
       const ta = el.querySelector('.stk-text');
+      // 不编辑的时候 chip 也要能点开小窗：这条绑定不能等到进编辑才挂
+      bindMentionClicks(ta, ctx, { id: s.id, title: s.text || '一张贴纸' });
       ta.addEventListener('input', () => {
         s.text = richToText(ta);
         persist();
@@ -20313,23 +20630,6 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   paintFar();
 
   /* ---------- 新卡片：二维码 / 进度 / 色板 / 目录 ---------- */
-  const pickColor = (init = '#a8382a') => new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'color';
-    input.value = init;
-    input.style.cssText = 'position:fixed;left:-120px;top:-120px;width:1px;height:1px;opacity:0';
-    document.body.appendChild(input);
-    let done = false;
-    const finish = (v) => {
-      if (done) return;
-      done = true;
-      input.remove();
-      resolve(v);
-    };
-    input.addEventListener('change', () => finish(input.value));
-    input.addEventListener('blur', () => setTimeout(() => finish(null), 260));
-    try { input.click(); } catch (e) { finish(null); }
-  });
 
   function drawQr(el, s) {
     const cv = el.querySelector('[data-qr]');
@@ -20495,7 +20795,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     if (add) add.addEventListener('click', async (e) => {
       e.stopPropagation();
       if (s.colors.length >= 12) { toast('最多 12 个颜色'); return; }
-      const c = await pickColor(s.colors[s.colors.length - 1] || '#a8382a');
+      const c = await pickColorAt(s.colors[s.colors.length - 1] || '#a8382a', add);
       if (!c) return;
       pushUndo('加一个颜色');
       s.colors.push(c);
@@ -22337,7 +22637,7 @@ function openTemplates(ctx, view, surface, stage) {
   const CATS = ['全部', '基本', '清单', '记录', '摘录'];
   openSheet({
     title: '模板库',
-    sub: `${TEMPLATES.length} 种版式，插进来就是排好的`,
+    sub: `${TEMPLATES.length} 种版式 · 常用的排在最前面`,
     body: `<div class="tpl-tools">
         <label class="dir-search">${icon('search', 14)}<input id="tplQ" placeholder="找模板：会议、清单、摘录…" spellcheck="false"></label>
         <div class="bs-filters" id="tplCats">
@@ -22352,24 +22652,38 @@ function openTemplates(ctx, view, surface, stage) {
       let q = '';
 
       const draw = () => {
+        const use = tplUse();
+        const score = (id) => { const u = use[id]; return u ? (u.n || 0) * 1e13 + (u.at || 0) : 0; };
         const items = TEMPLATES.map((t, i) => ({ t, i })).filter(({ t }) => {
           if (cat !== '全部' && catOf(t) !== cat) return false;
           if (!q) return true;
           return `${t.name}${t.hint}${catOf(t)}`.toLowerCase().includes(q);
-        });
-        grid.innerHTML = items.length
-          ? items.map(({ t, i }) => `
-            <button class="tpl" data-t="${t.id}" data-i="${i}">
+        }).sort((a, b) => score(b.t.id) - score(a.t.id) || a.i - b.i);
+
+        const card = ({ t, i }) => `
+            <button class="tpl${use[t.id] ? ' used' : ''}" data-t="${t.id}" data-i="${i}">
               <span class="tpl-prev paper-${t.paper} pin-${t.pin} font-${t.font}${t.edge ? ` edge-${t.edge}` : ''}">${tplPreview(t)}</span>
               <b>${t.name}</b>
               <small>${t.hint}</small>
-            </button>`).join('')
+            </button>`;
+
+        // 没在搜索、也没切分类时，把用过的单独拎成一组放最上面
+        const hot = cat === '全部' && !q ? items.filter(({ t }) => use[t.id]).slice(0, 8) : [];
+        const hotIds = new Set(hot.map(({ t }) => t.id));
+        const rest = items.filter(({ t }) => !hotIds.has(t.id));
+
+        grid.innerHTML = items.length
+          ? (hot.length
+            ? `<div class="tpl-sec">常用 <i>按你插过的次数</i></div>${hot.map(card).join('')}
+               <div class="tpl-sec">全部模板</div>${rest.map(card).join('')}`
+            : items.map(card).join(''))
           : `<div class="empty" style="padding:26px 8px"><div class="q">没有叫「${esc(q)}」的模板。</div>
               <p class="hint">换个说法试试，或者直接从空白开始。</p></div>`;
 
         grid.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => {
           const tpl = TEMPLATES[Number(b.dataset.i)];
           if (!tpl) return;
+          tplBump(tpl.id);
           // 收件箱开着：新纸先落进收件箱，别直接铺到板子上
           const slot = inboxSlot();
           let x = slot ? slot.x : Math.max(0, Math.round((view.scrollLeft + view.clientWidth / 2) / st.zoom - tpl.w / 2));
@@ -24854,7 +25168,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         const title = (current.title || '').trim();
         const bodyText = current.body || '';
         const linkTitles = [...new Set([...bodyText.matchAll(/\[\[([^[\]\n]+)\]\]/g)].map((m) => m[1].trim()).filter(Boolean))];
-        const linkIds = [...new Set([...bodyText.matchAll(/@\[[^\]\n]*\]\(note:([^)\n]+)\)/g)].map((m) => m[1].trim()).filter(Boolean))];
+        const linkIds = [...new Set([...bodyText.matchAll(/@\[[^\]\n]*\]\(note:([^)@\n]+)/g)].map((m) => m[1].trim()).filter(Boolean))];
         const others = visibleNotes().filter((n) => n.id !== current.id);
         const byTitle = new Map(others.map((n) => [(n.title || '').trim(), n]));
         const byId = new Map(others.map((n) => [n.id, n]));
@@ -26624,7 +26938,61 @@ function openRecurringSheet(ctx) {
 
 /* ============================== SHELF ============================== */
 const KINDS = { book: '书', film: '影', music: '音', link: '链', quote: '句' };
+/* 全局筛选用的一套泛称；单条记录用下面按类型分的说法 */
 const STATUS = { doing: '在读/看', done: '已完成', wish: '想读/看' };
+const STATUS_KEYS = ['wish', 'doing', 'done'];
+
+/* 书 / 影 / 音 / 链 / 句，说的是不同的事：读、看、听、存一句。
+   表单、卡片、小窗里的措辞都从这张表取，换类型就整套换掉。 */
+const SHELF_META = {
+  book: {
+    title: '书名', tPh: '比如：禅与摩托车维修艺术',
+    by: '作者', byPh: '谁写的',
+    prog: '读到哪了', progPh: '比如 62',
+    start: '开始读', end: '读完',
+    note: '笔记 / 摘录', notePh: '抄一句，或者写两句想法',
+    logHint: '每读一次记一句，日后能看见这本书陪你走了多久。',
+    status: ['想读', '在读', '读完'], verb: '读到',
+  },
+  film: {
+    title: '片名', tPh: '比如：海上钢琴师',
+    by: '导演 / 主演', byPh: '谁拍的',
+    prog: '看到哪了', progPh: '比如 40',
+    start: '开始看', end: '看完',
+    note: '短评 / 台词', notePh: '记一句台词，或者一句短评',
+    logHint: '每看一次记一句：看到哪、想到什么。',
+    status: ['想看', '在看', '看完'], verb: '看到',
+  },
+  music: {
+    title: '专辑 / 曲名', tPh: '比如：Kind of Blue',
+    by: '音乐人', byPh: '谁做的',
+    prog: '听到哪了', progPh: '比如 30',
+    start: '开始听', end: '听完',
+    note: '听后感 / 歌词', notePh: '哪一段最好听',
+    logHint: '每听一遍记一句：听到哪首、什么感觉。',
+    status: ['想听', '在听', '听完'], verb: '听到',
+  },
+  link: {
+    title: '标题', tPh: '这篇文章叫什么',
+    by: '站点 / 作者', byPh: '哪里看到的',
+    prog: '读到哪了', progPh: '比如 70',
+    start: '开始读', end: '读完',
+    note: '摘录 / 想法', notePh: '存一句，日后能找回来',
+    logHint: '每次回来读一点，就记一句。',
+    status: ['待读', '在读', '读完'], verb: '读到',
+  },
+  quote: {
+    title: '这句话', tPh: '把那句话抄在这里',
+    by: '出自', byPh: '谁说的 / 哪本书',
+    prog: '', progPh: '',
+    start: '记于', end: '用上',
+    note: '为什么记它', notePh: '它让你想到了什么',
+    logHint: '后来又想起它的时候，记一笔。',
+    status: ['想记', '记下', '用过'], verb: '',
+  },
+};
+const shelfMeta = (kind) => SHELF_META[kind] || SHELF_META.book;
+const shelfStatusText = (s) => shelfMeta(s.kind).status[Math.max(0, STATUS_KEYS.indexOf(s.status || 'wish'))];
 let shelfKind = '';
 let shelfStatus = '';
 
@@ -26660,7 +27028,7 @@ function renderShelf(ctx) {
       <article class="shelf-card ${s.cover ? 'has-cover' : ''}" data-s="${s.id}" data-moment-shelf="${s.id}">
         <div class="sh-cover" style="--cv-h:${hueOf(s.title)}">
           ${s.cover ? `<img src="${s.cover}" alt="">` : `<span class="sh-glyph">${esc(first)}</span>`}
-          <span class="sh-kind">${KINDS[s.kind] || '书'} · ${STATUS[s.status] || '想读/看'}</span>
+          <span class="sh-kind">${KINDS[s.kind] || '书'} · ${shelfStatusText(s)}</span>
           ${s.progress ? `<span class="sh-prog"><i style="width:${Math.min(100, Number(s.progress))}%"></i></span>` : ''}
         </div>
         <div class="sh-body">
@@ -26703,7 +27071,7 @@ function openShelfEditor(item, ctx) {
   openSheet({
     title: item ? '编辑收藏' : '添加收藏',
     body: `
-      <div class="cover-pick">
+      <div class="cover-pick" id="kCoverWrap">
         <div class="cp-img" id="kCover">${cover ? `<img src="${cover}" alt="">` : '<span>还没有封面</span>'}</div>
         <div class="cp-side">
           <button class="btn ghost sm" id="kCoverPick">${icon('image', 14)} 选一张封面</button>
@@ -26717,36 +27085,36 @@ function openShelfEditor(item, ctx) {
             options: Object.entries(KINDS).map(([k, n]) => ({ value: k, label: n })) })}</div>
         <div class="field"><span class="lab">状态</span>
           ${uiSelect({ id: 'kStatus', value: cur.status || 'wish',
-            options: Object.entries(STATUS).map(([k, n]) => ({ value: k, label: n })) })}</div>
+            options: STATUS_KEYS.map((k, i) => ({ value: k, label: shelfMeta(cur.kind).status[i] })) })}</div>
       </div>
-      <label class="field"><span class="lab">标题</span>
-        <input class="input" id="kTitle" value="${esc(cur.title || '')}" data-autofocus placeholder="书名 / 片名 / 一句摘录"></label>
-      <label class="field"><span class="lab">作者 / 艺术家</span>
-        <input class="input" id="kCreator" value="${esc(cur.creator || '')}"></label>
+      <label class="field"><span class="lab" id="kTitleLab">${shelfMeta(cur.kind).title}</span>
+        <input class="input" id="kTitle" value="${esc(cur.title || '')}" data-autofocus placeholder="${esc(shelfMeta(cur.kind).tPh)}"></label>
+      <label class="field"><span class="lab" id="kByLab">${shelfMeta(cur.kind).by}</span>
+        <input class="input" id="kCreator" value="${esc(cur.creator || '')}" placeholder="${esc(shelfMeta(cur.kind).byPh)}"></label>
       <div class="grid cols-2" style="gap:0 14px">
         <div class="field"><span class="lab">评分</span>
           ${uiSelect({ id: 'kRating', value: String(cur.rating || 0), options: [
             { value: '0', label: '未评分' },
             ...([1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: '★'.repeat(n) }))),
           ] })}</div>
-        <label class="field"><span class="lab">进度 %</span>
-          <input class="input" id="kProg" type="number" min="0" max="100" step="5" value="${cur.progress || ''}" placeholder="读到哪了"></label>
-        <label class="field"><span class="lab">开始</span>
+        <label class="field" id="kProgField"><span class="lab" id="kProgLab">${shelfMeta(cur.kind).prog ? `${shelfMeta(cur.kind).prog} %` : ''}</span>
+          <input class="input" id="kProg" type="number" min="0" max="100" step="5" value="${cur.progress || ''}" placeholder="${esc(shelfMeta(cur.kind).progPh)}"></label>
+        <label class="field"><span class="lab" id="kStartLab">${shelfMeta(cur.kind).start}</span>
           <input class="input" type="date" id="kStart" value="${esc(cur.startedAt || '')}"></label>
-        <label class="field"><span class="lab">完成</span>
+        <label class="field"><span class="lab" id="kEndLab">${shelfMeta(cur.kind).end}</span>
           <input class="input" type="date" id="kEnd" value="${esc(cur.finishedAt || '')}"></label>
       </div>
-      <label class="field"><span class="lab">笔记 / 摘录</span>
-        <textarea class="textarea" id="kNote" rows="4" data-moment-kind="shelf" data-moment-ref="${cur.id}" data-moment-display="${esc(cur.title || '一条收藏')}">${esc(cur.note || '')}</textarea></label>
+      <label class="field"><span class="lab" id="kNoteLab">${shelfMeta(cur.kind).note}</span>
+        <textarea class="textarea" id="kNote" rows="4" placeholder="${esc(shelfMeta(cur.kind).notePh)}" data-moment-kind="shelf" data-moment-ref="${cur.id}" data-moment-display="${esc(cur.title || '一条收藏')}">${esc(cur.note || '')}</textarea></label>
 
-      <div class="field"><span class="lab">阅读日志 <span class="dim" id="kLogN"></span></span>
+      <div class="field"><span class="lab">日志 <span class="dim" id="kLogN"></span></span>
         <div class="rd-log" id="kLogList"></div>
         <div class="rd-add">
-          <input class="input" id="kLogNote" placeholder="这次读到哪、想到什么（可留空）">
+          <input class="input" id="kLogNote" placeholder="${esc(shelfMeta(cur.kind).logHint)}">
           <input class="input" id="kLogProg" type="number" min="0" max="100" placeholder="%" style="width:64px;flex:0 0 auto">
           <button class="btn ghost sm" id="kLogAdd">记一笔</button>
         </div>
-        <p class="hint">点「记一笔」先攒着，保存时一起写进这本书。</p>
+        <p class="hint" id="kLogHint">点「记一笔」先攒着，保存时一起写进这条记录。</p>
       </div>
 
       <div class="grid cols-2" style="gap:0 14px">
@@ -26784,21 +27152,53 @@ function openShelfEditor(item, ctx) {
               ${l.progress != null ? `<span class="rd-p">${Number(l.progress)}%</span>` : ''}
               <span class="rd-t">${esc(l.note || '')}</span>
             </div>`).join('')
-          : '<p class="hint" style="margin:2px 0 8px">还没有日志。每读一次记一句，日后能看见这本书陪你走了多久。</p>';
+          : `<p class="hint" style="margin:2px 0 8px">还没有日志。${esc(shelfMeta(sheet.querySelector('#kKind').value).logHint)}</p>`;
       };
       renderLogs();
 
       const statusEl = sheet.querySelector('#kStatus');
+      const kindEl = sheet.querySelector('#kKind');
       const progEl = sheet.querySelector('#kProg');
       const endEl = sheet.querySelector('#kEnd');
+      const progField = sheet.querySelector('#kProgField');
+      const statusOptions = (kind) => STATUS_KEYS.map((k, i) => ({ value: k, label: shelfMeta(kind).status[i] }));
+
+      /* 换类型 = 换一整套说法：读 / 看 / 听 / 存一句，不是只换个字 */
+      const syncKind = () => {
+        const k = kindEl.value;
+        const meta = shelfMeta(k);
+        sheet.querySelector('#kTitleLab').textContent = meta.title;
+        sheet.querySelector('#kTitle').placeholder = meta.tPh;
+        sheet.querySelector('#kByLab').textContent = meta.by;
+        sheet.querySelector('#kCreator').placeholder = meta.byPh;
+        progField.hidden = !meta.prog;
+        sheet.querySelector('#kProgLab').textContent = meta.prog ? `${meta.prog} %` : '';
+        progEl.placeholder = meta.progPh;
+        sheet.querySelector('#kStartLab').textContent = meta.start;
+        sheet.querySelector('#kEndLab').textContent = meta.end;
+        sheet.querySelector('#kNoteLab').textContent = meta.note;
+        sheet.querySelector('#kNote').placeholder = meta.notePh;
+        sheet.querySelector('#kLogNote').placeholder = meta.logHint;
+        sheet.querySelector('#kLogProg').hidden = !meta.prog;
+        if (!logs.length) renderLogs();
+        // 一句话不需要封面；书影音需要
+        sheet.querySelector('#kCoverWrap').hidden = k === 'quote';
+        const keep = statusEl.value || 'wish';
+        setSelectOptions('kStatus', statusOptions(k), keep);
+      };
+      kindEl.addEventListener('change', syncKind);
+
       const syncProgress = () => {
-        if (statusEl.value === 'done') { progEl.value = '100'; if (!endEl.value) endEl.value = todayISO(); }
+        if (statusEl.value === 'done') {
+          progEl.value = '100';
+          if (!endEl.value) endEl.value = todayISO();
+        }
       };
       statusEl.addEventListener('change', syncProgress);
       progEl.addEventListener('change', () => {
         const v = Number(progEl.value);
         if (v >= 100 && statusEl.value !== 'done') {
-          setSelectOptions('kStatus', Object.entries(STATUS).map(([k, n]) => ({ value: k, label: n })), 'done');
+          setSelectOptions('kStatus', statusOptions(kindEl.value), 'done');
         }
       });
 

@@ -5,7 +5,7 @@ import {
 } from './store.js';
 import { icon } from './icons.js';
 import { esc, relTime, clamp, uid, addDays, todayISO } from './utils.js';
-import { toast, confirmDialog, openSheet, closeSheet, contextMenu, closeContextMenu, contextMenuOpen, actionToast } from './ui.js';
+import { toast, confirmDialog, openSheet, closeSheet, contextMenu, closeContextMenu, contextMenuOpen, actionToast, pickColorAt } from './ui.js';
 import { pickImage, compressImage, approxBytes, kb } from './media.js';
 import * as SND from './audio.js';
 import { qrMatrix } from './qr.js';
@@ -123,6 +123,19 @@ const TEMPLATES = [
   { id: 'day2', name: '纪念日', hint: '每年自动重算的"第几年"', cat: '记录', kind: 'day', paper: 'lilac', pin: 'tape', font: 'sans', edge: 'round', w: 236, h: 200, text: '在一起', mode: 'since', annual: true },
   { id: 'gantt', name: '迷你甘特', hint: '几段工期，拖一拖就改', cat: '清单', kind: 'gantt', paper: 'cream', pin: 'tape', font: 'sans', edge: 'round', w: 300, h: 220, text: '这阵子的事', tasks: [{ text: '准备', from: '', to: '' }, { text: '做', from: '', to: '' }, { text: '收尾', from: '', to: '' }] },
 ];
+
+/* 模板的使用次数：存在本机。加贴纸时按"你常用的"排在前面，
+   而不是每次都从头翻。换设备不带走，这是操作习惯，不是资料。 */
+const TPL_USE_KEY = 'inksime.tpl.use';
+function tplUse() {
+  try { return JSON.parse(localStorage.getItem(TPL_USE_KEY) || '{}') || {}; } catch { return {}; }
+}
+function tplBump(id) {
+  const m = tplUse();
+  const cur = m[id] || { n: 0, at: 0 };
+  m[id] = { n: (cur.n || 0) + 1, at: Date.now() };
+  try { localStorage.setItem(TPL_USE_KEY, JSON.stringify(m)); } catch { /* ignore */ }
+}
 
 /* 这些值会进入 class 名和 img src，必须白名单化——否则一份被篡改的
    vault（或导入的 JSON）就能从属性里逃逸出去。 */
@@ -2516,7 +2529,6 @@ function bindCanvas(root, ctx) {
         onChange: () => { s.text = richToText(ta); persist(); },
         atKind: 'note',
       });
-      bindMentionClicks(ta, ctx, { id: s.id, title: s.text || '一张贴纸' });
     }
     // 「此刻」里点一条：插进这张纸。不在编辑状态就交给 preview 开小窗
     setMomentInsertHandler((item, display) => {
@@ -7610,6 +7622,8 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     else if (s.kind === 'gantt') bindGantt(el, s);
     else {
       const ta = el.querySelector('.stk-text');
+      // 不编辑的时候 chip 也要能点开小窗：这条绑定不能等到进编辑才挂
+      bindMentionClicks(ta, ctx, { id: s.id, title: s.text || '一张贴纸' });
       ta.addEventListener('input', () => {
         s.text = richToText(ta);
         persist();
@@ -8397,23 +8411,6 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   paintFar();
 
   /* ---------- 新卡片：二维码 / 进度 / 色板 / 目录 ---------- */
-  const pickColor = (init = '#a8382a') => new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'color';
-    input.value = init;
-    input.style.cssText = 'position:fixed;left:-120px;top:-120px;width:1px;height:1px;opacity:0';
-    document.body.appendChild(input);
-    let done = false;
-    const finish = (v) => {
-      if (done) return;
-      done = true;
-      input.remove();
-      resolve(v);
-    };
-    input.addEventListener('change', () => finish(input.value));
-    input.addEventListener('blur', () => setTimeout(() => finish(null), 260));
-    try { input.click(); } catch (e) { finish(null); }
-  });
 
   function drawQr(el, s) {
     const cv = el.querySelector('[data-qr]');
@@ -8579,7 +8576,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     if (add) add.addEventListener('click', async (e) => {
       e.stopPropagation();
       if (s.colors.length >= 12) { toast('最多 12 个颜色'); return; }
-      const c = await pickColor(s.colors[s.colors.length - 1] || '#a8382a');
+      const c = await pickColorAt(s.colors[s.colors.length - 1] || '#a8382a', add);
       if (!c) return;
       pushUndo('加一个颜色');
       s.colors.push(c);
@@ -10421,7 +10418,7 @@ function openTemplates(ctx, view, surface, stage) {
   const CATS = ['全部', '基本', '清单', '记录', '摘录'];
   openSheet({
     title: '模板库',
-    sub: `${TEMPLATES.length} 种版式，插进来就是排好的`,
+    sub: `${TEMPLATES.length} 种版式 · 常用的排在最前面`,
     body: `<div class="tpl-tools">
         <label class="dir-search">${icon('search', 14)}<input id="tplQ" placeholder="找模板：会议、清单、摘录…" spellcheck="false"></label>
         <div class="bs-filters" id="tplCats">
@@ -10436,24 +10433,38 @@ function openTemplates(ctx, view, surface, stage) {
       let q = '';
 
       const draw = () => {
+        const use = tplUse();
+        const score = (id) => { const u = use[id]; return u ? (u.n || 0) * 1e13 + (u.at || 0) : 0; };
         const items = TEMPLATES.map((t, i) => ({ t, i })).filter(({ t }) => {
           if (cat !== '全部' && catOf(t) !== cat) return false;
           if (!q) return true;
           return `${t.name}${t.hint}${catOf(t)}`.toLowerCase().includes(q);
-        });
-        grid.innerHTML = items.length
-          ? items.map(({ t, i }) => `
-            <button class="tpl" data-t="${t.id}" data-i="${i}">
+        }).sort((a, b) => score(b.t.id) - score(a.t.id) || a.i - b.i);
+
+        const card = ({ t, i }) => `
+            <button class="tpl${use[t.id] ? ' used' : ''}" data-t="${t.id}" data-i="${i}">
               <span class="tpl-prev paper-${t.paper} pin-${t.pin} font-${t.font}${t.edge ? ` edge-${t.edge}` : ''}">${tplPreview(t)}</span>
               <b>${t.name}</b>
               <small>${t.hint}</small>
-            </button>`).join('')
+            </button>`;
+
+        // 没在搜索、也没切分类时，把用过的单独拎成一组放最上面
+        const hot = cat === '全部' && !q ? items.filter(({ t }) => use[t.id]).slice(0, 8) : [];
+        const hotIds = new Set(hot.map(({ t }) => t.id));
+        const rest = items.filter(({ t }) => !hotIds.has(t.id));
+
+        grid.innerHTML = items.length
+          ? (hot.length
+            ? `<div class="tpl-sec">常用 <i>按你插过的次数</i></div>${hot.map(card).join('')}
+               <div class="tpl-sec">全部模板</div>${rest.map(card).join('')}`
+            : items.map(card).join(''))
           : `<div class="empty" style="padding:26px 8px"><div class="q">没有叫「${esc(q)}」的模板。</div>
               <p class="hint">换个说法试试，或者直接从空白开始。</p></div>`;
 
         grid.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => {
           const tpl = TEMPLATES[Number(b.dataset.i)];
           if (!tpl) return;
+          tplBump(tpl.id);
           // 收件箱开着：新纸先落进收件箱，别直接铺到板子上
           const slot = inboxSlot();
           let x = slot ? slot.x : Math.max(0, Math.round((view.scrollLeft + view.clientWidth / 2) / st.zoom - tpl.w / 2));

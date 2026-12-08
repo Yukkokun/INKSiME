@@ -1,10 +1,11 @@
 // mentions.js — 行内引用（@ / /n /d /c /s）与富文本小编辑器。
 //
 // 正文里存的是一种可读的 token：
-//   @[显示文字](note:笔记id)
-//   @[显示文字](journal:2026-12-07)
-//   @[显示文字](shelf:收藏id)
-//   @[显示文字](sticker:板子id/贴纸id)
+//   @[显示文字](note:笔记id@1699999999999)
+//   @[显示文字](journal:2026-12-07@1699999999999)
+//   @[显示文字](shelf:收藏id@1699999999999)
+//   @[显示文字](sticker:板子id/贴纸id@1699999999999)
+// 末尾的 @毫秒 是"什么时候引用的"，可以没有（老数据就没有）。
 // 编辑时 token 变成一枚不可拆的 chip（@ 自动消失），预览与导出仍是普通文本。
 
 import { list, visibleNotes, boardList, loadBoard, find } from './store.js';
@@ -13,11 +14,12 @@ import { icon } from './icons.js';
 import { openInstant } from './preview.js';
 
 const KIND_LABEL = { note: '笔记', journal: '日记', shelf: '收藏', sticker: '贴纸' };
-const TOKEN_RE = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\n]+)\)/g;
+const TOKEN_RE = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)/g;
 
-export function mentionToken(kind, id, display) {
+export function mentionToken(kind, id, display, at) {
   const d = String(display || '').replace(/[\]\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-  return `@[${d || KIND_LABEL[kind] || '引用'}](${kind}:${id})`;
+  const stamp = Number(at) > 0 ? `@${Math.round(Number(at))}` : '';
+  return `@[${d || KIND_LABEL[kind] || '引用'}](${kind}:${id}${stamp})`;
 }
 
 export function parseMentions(text) {
@@ -25,7 +27,7 @@ export function parseMentions(text) {
   const src = String(text || '');
   let m;
   TOKEN_RE.lastIndex = 0;
-  while ((m = TOKEN_RE.exec(src))) out.push({ raw: m[0], display: m[1], kind: m[2], id: m[3], index: m.index });
+  while ((m = TOKEN_RE.exec(src))) out.push({ raw: m[0], display: m[1], kind: m[2], id: m[3], at: Number(m[4]) || 0, index: m.index });
   return out;
 }
 
@@ -44,13 +46,14 @@ export function mentionDisplay(kind, id) {
 }
 
 /* ---------- 富文本：token <-> DOM ---------- */
-function mentionEl(kind, id, display) {
+function mentionEl(kind, id, display, at) {
   const span = document.createElement('span');
   span.className = 'mention';
   span.contentEditable = 'false';
   span.dataset.mk = kind;
   span.dataset.mid = id;
   span.dataset.display = display;
+  if (Number(at) > 0) span.dataset.at = String(Math.round(Number(at)));
   span.textContent = display;
   // 不用原生 title：那个白底黑框的提示既丑又只有一个词，悬停卡片在 preview.js 里
   span.setAttribute('role', 'link');
@@ -61,16 +64,17 @@ function mentionEl(kind, id, display) {
 /** 给贴纸这种一次性渲染 HTML 的地方用：把 token 直接拼成带 chip 的字符串。 */
 export function richHtml(text) {
   const src = String(text || '');
-  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\n]+)\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
   let out = '';
   let last = 0;
   let m;
   while ((m = re.exec(src))) {
     if (m.index > last) out += esc(src.slice(last, m.index)).replace(/\n/g, '<br>');
     if (m[0].startsWith('![')) {
-      out += `<img class="rich-img" src="${m[4]}" alt="">`;
+      out += `<img class="rich-img" src="${m[5]}" alt="">`;
     } else {
-      out += `<span class="mention" contenteditable="false" role="link" tabindex="0" data-mk="${m[2]}" data-mid="${esc(m[3])}" data-display="${esc(m[1] || KIND_LABEL[m[2]])}">${esc(m[1] || KIND_LABEL[m[2]])}</span>`;
+      const atAttr = m[4] ? ` data-at="${m[4]}"` : '';
+      out += `<span class="mention" contenteditable="false" role="link" tabindex="0" data-mk="${m[2]}" data-mid="${esc(m[3])}"${atAttr} data-display="${esc(m[1] || KIND_LABEL[m[2]])}">${esc(m[1] || KIND_LABEL[m[2]])}</span>`;
     }
     last = re.lastIndex;
   }
@@ -91,19 +95,19 @@ export function fillRich(root, text) {
   if (!root) return;
   root.innerHTML = '';
   const src = String(text || '');
-  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\n]+)\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
   let last = 0;
   let m;
   while ((m = re.exec(src))) {
     if (m.index > last) appendText(root, src.slice(last, m.index));
     if (m[0].startsWith('![')) {
       const img = document.createElement('img');
-      img.src = m[4];
+      img.src = m[5];
       img.alt = '';
       img.className = 'rich-img';
       root.appendChild(img);
     } else {
-      root.appendChild(mentionEl(m[2], m[3], m[1] || KIND_LABEL[m[2]]));
+      root.appendChild(mentionEl(m[2], m[3], m[1] || KIND_LABEL[m[2]], m[4]));
     }
     last = re.lastIndex;
   }
@@ -120,7 +124,7 @@ export function richToText(root) {
       if (child.nodeType !== 1) continue;
       const el = child;
       if (el.classList && el.classList.contains('mention')) {
-        out += mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || el.textContent);
+        out += mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || el.textContent, el.dataset.at);
         continue;
       }
       if (el.tagName === 'BR') { out += '\n'; continue; }
@@ -194,7 +198,7 @@ export function insertRichMention(el, { kind, id, display }, { range = null, ask
   const cur = sel.rangeCount ? sel.getRangeAt(0) : null;
   const r = cur && el.contains(cur.startContainer) ? cur : null;
   if (r) r.deleteContents();
-  const chip = mentionEl(kind, id, display || mentionDisplay(kind, id));
+  const chip = mentionEl(kind, id, display || mentionDisplay(kind, id), Date.now());
   const space = document.createTextNode(' ');
   if (r) {
     r.insertNode(chip);

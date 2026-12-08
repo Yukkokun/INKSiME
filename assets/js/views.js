@@ -1437,7 +1437,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         const title = (current.title || '').trim();
         const bodyText = current.body || '';
         const linkTitles = [...new Set([...bodyText.matchAll(/\[\[([^[\]\n]+)\]\]/g)].map((m) => m[1].trim()).filter(Boolean))];
-        const linkIds = [...new Set([...bodyText.matchAll(/@\[[^\]\n]*\]\(note:([^)\n]+)\)/g)].map((m) => m[1].trim()).filter(Boolean))];
+        const linkIds = [...new Set([...bodyText.matchAll(/@\[[^\]\n]*\]\(note:([^)@\n]+)/g)].map((m) => m[1].trim()).filter(Boolean))];
         const others = visibleNotes().filter((n) => n.id !== current.id);
         const byTitle = new Map(others.map((n) => [(n.title || '').trim(), n]));
         const byId = new Map(others.map((n) => [n.id, n]));
@@ -3207,7 +3207,61 @@ function openRecurringSheet(ctx) {
 
 /* ============================== SHELF ============================== */
 const KINDS = { book: '书', film: '影', music: '音', link: '链', quote: '句' };
+/* 全局筛选用的一套泛称；单条记录用下面按类型分的说法 */
 const STATUS = { doing: '在读/看', done: '已完成', wish: '想读/看' };
+const STATUS_KEYS = ['wish', 'doing', 'done'];
+
+/* 书 / 影 / 音 / 链 / 句，说的是不同的事：读、看、听、存一句。
+   表单、卡片、小窗里的措辞都从这张表取，换类型就整套换掉。 */
+const SHELF_META = {
+  book: {
+    title: '书名', tPh: '比如：禅与摩托车维修艺术',
+    by: '作者', byPh: '谁写的',
+    prog: '读到哪了', progPh: '比如 62',
+    start: '开始读', end: '读完',
+    note: '笔记 / 摘录', notePh: '抄一句，或者写两句想法',
+    logHint: '每读一次记一句，日后能看见这本书陪你走了多久。',
+    status: ['想读', '在读', '读完'], verb: '读到',
+  },
+  film: {
+    title: '片名', tPh: '比如：海上钢琴师',
+    by: '导演 / 主演', byPh: '谁拍的',
+    prog: '看到哪了', progPh: '比如 40',
+    start: '开始看', end: '看完',
+    note: '短评 / 台词', notePh: '记一句台词，或者一句短评',
+    logHint: '每看一次记一句：看到哪、想到什么。',
+    status: ['想看', '在看', '看完'], verb: '看到',
+  },
+  music: {
+    title: '专辑 / 曲名', tPh: '比如：Kind of Blue',
+    by: '音乐人', byPh: '谁做的',
+    prog: '听到哪了', progPh: '比如 30',
+    start: '开始听', end: '听完',
+    note: '听后感 / 歌词', notePh: '哪一段最好听',
+    logHint: '每听一遍记一句：听到哪首、什么感觉。',
+    status: ['想听', '在听', '听完'], verb: '听到',
+  },
+  link: {
+    title: '标题', tPh: '这篇文章叫什么',
+    by: '站点 / 作者', byPh: '哪里看到的',
+    prog: '读到哪了', progPh: '比如 70',
+    start: '开始读', end: '读完',
+    note: '摘录 / 想法', notePh: '存一句，日后能找回来',
+    logHint: '每次回来读一点，就记一句。',
+    status: ['待读', '在读', '读完'], verb: '读到',
+  },
+  quote: {
+    title: '这句话', tPh: '把那句话抄在这里',
+    by: '出自', byPh: '谁说的 / 哪本书',
+    prog: '', progPh: '',
+    start: '记于', end: '用上',
+    note: '为什么记它', notePh: '它让你想到了什么',
+    logHint: '后来又想起它的时候，记一笔。',
+    status: ['想记', '记下', '用过'], verb: '',
+  },
+};
+const shelfMeta = (kind) => SHELF_META[kind] || SHELF_META.book;
+const shelfStatusText = (s) => shelfMeta(s.kind).status[Math.max(0, STATUS_KEYS.indexOf(s.status || 'wish'))];
 let shelfKind = '';
 let shelfStatus = '';
 
@@ -3243,7 +3297,7 @@ export function renderShelf(ctx) {
       <article class="shelf-card ${s.cover ? 'has-cover' : ''}" data-s="${s.id}" data-moment-shelf="${s.id}">
         <div class="sh-cover" style="--cv-h:${hueOf(s.title)}">
           ${s.cover ? `<img src="${s.cover}" alt="">` : `<span class="sh-glyph">${esc(first)}</span>`}
-          <span class="sh-kind">${KINDS[s.kind] || '书'} · ${STATUS[s.status] || '想读/看'}</span>
+          <span class="sh-kind">${KINDS[s.kind] || '书'} · ${shelfStatusText(s)}</span>
           ${s.progress ? `<span class="sh-prog"><i style="width:${Math.min(100, Number(s.progress))}%"></i></span>` : ''}
         </div>
         <div class="sh-body">
@@ -3286,7 +3340,7 @@ function openShelfEditor(item, ctx) {
   openSheet({
     title: item ? '编辑收藏' : '添加收藏',
     body: `
-      <div class="cover-pick">
+      <div class="cover-pick" id="kCoverWrap">
         <div class="cp-img" id="kCover">${cover ? `<img src="${cover}" alt="">` : '<span>还没有封面</span>'}</div>
         <div class="cp-side">
           <button class="btn ghost sm" id="kCoverPick">${icon('image', 14)} 选一张封面</button>
@@ -3300,36 +3354,36 @@ function openShelfEditor(item, ctx) {
             options: Object.entries(KINDS).map(([k, n]) => ({ value: k, label: n })) })}</div>
         <div class="field"><span class="lab">状态</span>
           ${uiSelect({ id: 'kStatus', value: cur.status || 'wish',
-            options: Object.entries(STATUS).map(([k, n]) => ({ value: k, label: n })) })}</div>
+            options: STATUS_KEYS.map((k, i) => ({ value: k, label: shelfMeta(cur.kind).status[i] })) })}</div>
       </div>
-      <label class="field"><span class="lab">标题</span>
-        <input class="input" id="kTitle" value="${esc(cur.title || '')}" data-autofocus placeholder="书名 / 片名 / 一句摘录"></label>
-      <label class="field"><span class="lab">作者 / 艺术家</span>
-        <input class="input" id="kCreator" value="${esc(cur.creator || '')}"></label>
+      <label class="field"><span class="lab" id="kTitleLab">${shelfMeta(cur.kind).title}</span>
+        <input class="input" id="kTitle" value="${esc(cur.title || '')}" data-autofocus placeholder="${esc(shelfMeta(cur.kind).tPh)}"></label>
+      <label class="field"><span class="lab" id="kByLab">${shelfMeta(cur.kind).by}</span>
+        <input class="input" id="kCreator" value="${esc(cur.creator || '')}" placeholder="${esc(shelfMeta(cur.kind).byPh)}"></label>
       <div class="grid cols-2" style="gap:0 14px">
         <div class="field"><span class="lab">评分</span>
           ${uiSelect({ id: 'kRating', value: String(cur.rating || 0), options: [
             { value: '0', label: '未评分' },
             ...([1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: '★'.repeat(n) }))),
           ] })}</div>
-        <label class="field"><span class="lab">进度 %</span>
-          <input class="input" id="kProg" type="number" min="0" max="100" step="5" value="${cur.progress || ''}" placeholder="读到哪了"></label>
-        <label class="field"><span class="lab">开始</span>
+        <label class="field" id="kProgField"><span class="lab" id="kProgLab">${shelfMeta(cur.kind).prog ? `${shelfMeta(cur.kind).prog} %` : ''}</span>
+          <input class="input" id="kProg" type="number" min="0" max="100" step="5" value="${cur.progress || ''}" placeholder="${esc(shelfMeta(cur.kind).progPh)}"></label>
+        <label class="field"><span class="lab" id="kStartLab">${shelfMeta(cur.kind).start}</span>
           <input class="input" type="date" id="kStart" value="${esc(cur.startedAt || '')}"></label>
-        <label class="field"><span class="lab">完成</span>
+        <label class="field"><span class="lab" id="kEndLab">${shelfMeta(cur.kind).end}</span>
           <input class="input" type="date" id="kEnd" value="${esc(cur.finishedAt || '')}"></label>
       </div>
-      <label class="field"><span class="lab">笔记 / 摘录</span>
-        <textarea class="textarea" id="kNote" rows="4" data-moment-kind="shelf" data-moment-ref="${cur.id}" data-moment-display="${esc(cur.title || '一条收藏')}">${esc(cur.note || '')}</textarea></label>
+      <label class="field"><span class="lab" id="kNoteLab">${shelfMeta(cur.kind).note}</span>
+        <textarea class="textarea" id="kNote" rows="4" placeholder="${esc(shelfMeta(cur.kind).notePh)}" data-moment-kind="shelf" data-moment-ref="${cur.id}" data-moment-display="${esc(cur.title || '一条收藏')}">${esc(cur.note || '')}</textarea></label>
 
-      <div class="field"><span class="lab">阅读日志 <span class="dim" id="kLogN"></span></span>
+      <div class="field"><span class="lab">日志 <span class="dim" id="kLogN"></span></span>
         <div class="rd-log" id="kLogList"></div>
         <div class="rd-add">
-          <input class="input" id="kLogNote" placeholder="这次读到哪、想到什么（可留空）">
+          <input class="input" id="kLogNote" placeholder="${esc(shelfMeta(cur.kind).logHint)}">
           <input class="input" id="kLogProg" type="number" min="0" max="100" placeholder="%" style="width:64px;flex:0 0 auto">
           <button class="btn ghost sm" id="kLogAdd">记一笔</button>
         </div>
-        <p class="hint">点「记一笔」先攒着，保存时一起写进这本书。</p>
+        <p class="hint" id="kLogHint">点「记一笔」先攒着，保存时一起写进这条记录。</p>
       </div>
 
       <div class="grid cols-2" style="gap:0 14px">
@@ -3367,21 +3421,53 @@ function openShelfEditor(item, ctx) {
               ${l.progress != null ? `<span class="rd-p">${Number(l.progress)}%</span>` : ''}
               <span class="rd-t">${esc(l.note || '')}</span>
             </div>`).join('')
-          : '<p class="hint" style="margin:2px 0 8px">还没有日志。每读一次记一句，日后能看见这本书陪你走了多久。</p>';
+          : `<p class="hint" style="margin:2px 0 8px">还没有日志。${esc(shelfMeta(sheet.querySelector('#kKind').value).logHint)}</p>`;
       };
       renderLogs();
 
       const statusEl = sheet.querySelector('#kStatus');
+      const kindEl = sheet.querySelector('#kKind');
       const progEl = sheet.querySelector('#kProg');
       const endEl = sheet.querySelector('#kEnd');
+      const progField = sheet.querySelector('#kProgField');
+      const statusOptions = (kind) => STATUS_KEYS.map((k, i) => ({ value: k, label: shelfMeta(kind).status[i] }));
+
+      /* 换类型 = 换一整套说法：读 / 看 / 听 / 存一句，不是只换个字 */
+      const syncKind = () => {
+        const k = kindEl.value;
+        const meta = shelfMeta(k);
+        sheet.querySelector('#kTitleLab').textContent = meta.title;
+        sheet.querySelector('#kTitle').placeholder = meta.tPh;
+        sheet.querySelector('#kByLab').textContent = meta.by;
+        sheet.querySelector('#kCreator').placeholder = meta.byPh;
+        progField.hidden = !meta.prog;
+        sheet.querySelector('#kProgLab').textContent = meta.prog ? `${meta.prog} %` : '';
+        progEl.placeholder = meta.progPh;
+        sheet.querySelector('#kStartLab').textContent = meta.start;
+        sheet.querySelector('#kEndLab').textContent = meta.end;
+        sheet.querySelector('#kNoteLab').textContent = meta.note;
+        sheet.querySelector('#kNote').placeholder = meta.notePh;
+        sheet.querySelector('#kLogNote').placeholder = meta.logHint;
+        sheet.querySelector('#kLogProg').hidden = !meta.prog;
+        if (!logs.length) renderLogs();
+        // 一句话不需要封面；书影音需要
+        sheet.querySelector('#kCoverWrap').hidden = k === 'quote';
+        const keep = statusEl.value || 'wish';
+        setSelectOptions('kStatus', statusOptions(k), keep);
+      };
+      kindEl.addEventListener('change', syncKind);
+
       const syncProgress = () => {
-        if (statusEl.value === 'done') { progEl.value = '100'; if (!endEl.value) endEl.value = todayISO(); }
+        if (statusEl.value === 'done') {
+          progEl.value = '100';
+          if (!endEl.value) endEl.value = todayISO();
+        }
       };
       statusEl.addEventListener('change', syncProgress);
       progEl.addEventListener('change', () => {
         const v = Number(progEl.value);
         if (v >= 100 && statusEl.value !== 'done') {
-          setSelectOptions('kStatus', Object.entries(STATUS).map(([k, n]) => ({ value: k, label: n })), 'done');
+          setSelectOptions('kStatus', statusOptions(kindEl.value), 'done');
         }
       });
 
