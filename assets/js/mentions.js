@@ -6,6 +6,7 @@
 //   @[显示文字](shelf:收藏id@1699999999999)
 //   @[显示文字](sticker:板子id/贴纸id@1699999999999)
 // 末尾的 @毫秒 是"什么时候引用的"，可以没有（老数据就没有）。
+// 行首多一个 ! 就是「整段引用」：@![显示](note:id@ms)，独占一段。
 // 编辑时 token 变成一枚不可拆的 chip（@ 自动消失），预览与导出仍是普通文本。
 
 import { list, visibleNotes, boardList, loadBoard, find } from './store.js';
@@ -45,6 +46,17 @@ export function mentionDisplay(kind, id) {
   return '引用';
 }
 
+/** 整段引用要摘的那一段：能同步拿到的就给，拿不到（贴纸要解密）就留空。 */
+export function quoteTextOf(kind, id, max = 240) {
+  let text = '';
+  if (kind === 'note') text = (find('notes', id) || {}).body || '';
+  else if (kind === 'journal') {
+    const j = list('journal').find((x) => x.date === id);
+    text = (j || {}).body || '';
+  } else if (kind === 'shelf') text = (find('shelf', id) || {}).note || '';
+  return stripMd(text).replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
 /* ---------- 富文本：token <-> DOM ---------- */
 function mentionEl(kind, id, display, at) {
   const span = document.createElement('span');
@@ -64,22 +76,42 @@ function mentionEl(kind, id, display, at) {
 /** 给贴纸这种一次性渲染 HTML 的地方用：把 token 直接拼成带 chip 的字符串。 */
 export function richHtml(text) {
   const src = String(text || '');
-  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  const re = /@(!?)\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
   let out = '';
   let last = 0;
   let m;
   while ((m = re.exec(src))) {
     if (m.index > last) out += esc(src.slice(last, m.index)).replace(/\n/g, '<br>');
     if (m[0].startsWith('![')) {
-      out += `<img class="rich-img" src="${m[5]}" alt="">`;
+      out += `<img class="rich-img" src="${m[6]}" alt="">`;
+    } else if (m[1]) {
+      const body = quoteTextOf(m[3], m[4]);
+      out += `<div class="mention-bq" contenteditable="false" data-mk="${m[3]}" data-mid="${esc(m[4])}"${m[5] ? ` data-at="${m[5]}"` : ''} data-display="${esc(m[2] || KIND_LABEL[m[3]])}">
+        ${body ? `<blockquote>${esc(body)}${body.length >= 240 ? '…' : ''}</blockquote>` : ''}
+        <cite>${esc(m[2] || KIND_LABEL[m[3]])}</cite></div>`;
     } else {
-      const atAttr = m[4] ? ` data-at="${m[4]}"` : '';
-      out += `<span class="mention" contenteditable="false" role="link" tabindex="0" data-mk="${m[2]}" data-mid="${esc(m[3])}"${atAttr} data-display="${esc(m[1] || KIND_LABEL[m[2]])}">${esc(m[1] || KIND_LABEL[m[2]])}</span>`;
+      const atAttr = m[5] ? ` data-at="${m[5]}"` : '';
+      out += `<span class="mention" contenteditable="false" role="link" tabindex="0" data-mk="${m[3]}" data-mid="${esc(m[4])}"${atAttr} data-display="${esc(m[2] || KIND_LABEL[m[3]])}">${esc(m[2] || KIND_LABEL[m[3]])}</span>`;
     }
     last = re.lastIndex;
   }
   if (last < src.length) out += esc(src.slice(last)).replace(/\n/g, '<br>');
   return out;
+}
+
+/** 整段引用：一小段原文 + 出处。和 chip 一样不可编辑，但独占一块。 */
+function mentionBlockEl(kind, id, display, at) {
+  const el = document.createElement('div');
+  el.className = 'mention-bq';
+  el.contentEditable = 'false';
+  el.dataset.mk = kind;
+  el.dataset.mid = id;
+  el.dataset.display = display;
+  if (Number(at) > 0) el.dataset.at = String(Math.round(Number(at)));
+  const body = quoteTextOf(kind, id);
+  el.innerHTML = `${body ? `<blockquote>${esc(body)}${body.length >= 240 ? '…' : ''}</blockquote>` : ''}
+    <cite>${esc(display || KIND_LABEL[kind] || '引用')}</cite>`;
+  return el;
 }
 
 function appendText(root, text) {
@@ -95,19 +127,24 @@ export function fillRich(root, text) {
   if (!root) return;
   root.innerHTML = '';
   const src = String(text || '');
-  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  const re = /@(!?)\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
   let last = 0;
   let m;
   while ((m = re.exec(src))) {
     if (m.index > last) appendText(root, src.slice(last, m.index));
     if (m[0].startsWith('![')) {
       const img = document.createElement('img');
-      img.src = m[5];
+      img.src = m[6];
       img.alt = '';
       img.className = 'rich-img';
       root.appendChild(img);
+    } else if (m[1]) {
+      const blk = mentionBlockEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]);
+      if (root.lastChild && root.lastChild.nodeName === 'BR') root.lastChild.remove();
+      root.appendChild(blk);
+      root.appendChild(document.createElement('br'));
     } else {
-      root.appendChild(mentionEl(m[2], m[3], m[1] || KIND_LABEL[m[2]], m[4]));
+      root.appendChild(mentionEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]));
     }
     last = re.lastIndex;
   }
@@ -123,6 +160,11 @@ export function richToText(root) {
       if (child.nodeType === 3) { out += child.nodeValue.replace(/\u00a0/g, ' '); continue; }
       if (child.nodeType !== 1) continue;
       const el = child;
+      if (el.classList && el.classList.contains('mention-bq')) {
+        const tok = mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || '', el.dataset.at);
+        out += `${out.trim() ? '\n\n' : ''}${tok.replace('@[', '@![')}\n\n`;
+        continue;
+      }
       if (el.classList && el.classList.contains('mention')) {
         out += mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || el.textContent, el.dataset.at);
         continue;
@@ -219,6 +261,38 @@ export function insertRichMention(el, { kind, id, display }, { range = null, ask
   return chip;
 }
 
+/** 插入一整段引用（独占一段）。 */
+export function insertRichBlock(el, { kind, id, display }) {
+  if (!el) return null;
+  el.focus();
+  const sel = window.getSelection();
+  const cur = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  const use = savedRange && el.contains(savedRange.startContainer) ? savedRange
+    : (cur && el.contains(cur.startContainer) ? cur : null);
+  const r = use || null;
+  if (r) {
+    sel.removeAllRanges();
+    sel.addRange(r);
+    r.deleteContents();
+  }
+  const blk = mentionBlockEl(kind, id, display || mentionDisplay(kind, id), Date.now());
+  const br = document.createElement('br');
+  if (r) {
+    r.insertNode(br);
+    r.insertNode(blk);
+    r.setStartAfter(br);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  } else {
+    el.appendChild(blk);
+    el.appendChild(br);
+  }
+  savedRange = null;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  return blk;
+}
+
 export function insertRichImage(el, src) {
   if (!el || !src) return;
   el.focus();
@@ -259,7 +333,9 @@ function popShell(title, placeholder) {
   popEl.innerHTML = `
     <div class="ref-bg"></div>
     <div class="ref-card" role="dialog" aria-label="${esc(title)}">
-      <div class="ref-head">${esc(title)}<button class="btn quiet icon" data-refclose aria-label="关闭">${icon('x', 14)}</button></div>
+      <div class="ref-head">${esc(title)}
+        <button type="button" class="ref-block" data-refblock title="整段引用：把原文摘一小段嵌进来">整段</button>
+        <button class="btn quiet icon" data-refclose aria-label="关闭">${icon('x', 14)}</button></div>
       <input class="ref-input" placeholder="${esc(placeholder)}" aria-label="搜索">
       <div class="ref-list"></div>
       <div class="ref-foot">↑↓ 选择 · ↵ 插入 · esc 取消</div>
@@ -352,7 +428,14 @@ export function openRefPicker(kind, { onPick, title, exclude = '' } = {}) {
   const host = popShell(title || `引用${KIND_LABEL[kind] || ''}`, '搜索标题或内容');
   let items = [];
   let ready = false;
-  const pick = (it) => { if (!it) return; closePop(); onPick?.(it); };
+  let blockMode = false;
+  const blockBtn = host.querySelector('[data-refblock]');
+  blockBtn.onclick = (e) => {
+    e.preventDefault();
+    blockMode = !blockMode;
+    blockBtn.classList.toggle('on', blockMode);
+  };
+  const pick = (it) => { if (!it) return; closePop(); onPick?.({ ...it, block: blockMode }); };
   let active = 0;
   const hitsNow = () => {
     const q = host.querySelector('.ref-input').value.trim().toLowerCase();
@@ -617,7 +700,8 @@ export function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'not
       openRefPicker(atKind, {
         exclude: excludeNote,
         onPick: (it) => {
-          insertRichMention(el, it, { ask: true });
+          if (it.block) insertRichBlock(el, it);
+          else insertRichMention(el, it, { ask: true });
           onChange?.();
         },
       });
@@ -627,7 +711,8 @@ export function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'not
       openSlashPalette({
         onPick: (kind) => openRefPicker(kind, {
           onPick: (it) => {
-            insertRichMention(el, it, { ask: true });
+            if (it.block) insertRichBlock(el, it);
+            else insertRichMention(el, it, { ask: true });
             onChange?.();
           },
         }),

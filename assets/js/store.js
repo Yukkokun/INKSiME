@@ -1069,9 +1069,25 @@ export function habitStreak(h) {
   }
   let n = 0;
   let d = today;
-  if (!habitDoneOn(h, d)) d = addDays(d, -1);
-  while (habitDoneOn(h, d)) { n++; d = addDays(d, -1); }
+  const kept = (iso) => habitDoneOn(h, iso) || !!skipOf(h, iso);
+  if (!kept(d)) d = addDays(d, -1);
+  while (kept(d)) {
+    if (habitDoneOn(h, d)) n++;
+    d = addDays(d, -1);
+  }
   return n;
+}
+
+/** 这一天有没有写"为什么断"：sick / travel / forgot */
+export const skipOf = (h, iso) => String(((h && h.skips) || {})[iso] || '');
+
+/** 给某一天写/清一个原因。写了不算打卡，但连续天数不会断在这里。 */
+export function setHabitSkip(habitId, iso, reason) {
+  const h = find('habits', habitId);
+  if (!h) return null;
+  const skips = { ...(h.skips || {}) };
+  if (reason) skips[iso] = reason; else delete skips[iso];
+  return put('habits', { ...h, skips });
 }
 
 export function habitLongest(h) {

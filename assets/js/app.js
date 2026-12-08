@@ -7,7 +7,7 @@ import {
 } from './store.js';
 import { loadConfig, saveConfig, clearConfig, makeBackend, cfgId } from './backend.js';
 import { idbGet } from './idb.js';
-import { VIEWS, setJournalDate, openNoteById } from './views.js';
+import { VIEWS, setJournalDate, openNoteById, smartLists } from './views.js';
 import { focusStickerOnBoard } from './board.js';
 import { initMoment, setMomentInsertHandler } from './moment.js';
 import { initPreview } from './preview.js';
@@ -428,6 +428,14 @@ function renderShell() {
           ${icon(ic, 17)}<span>${label}</span>
           <span class="count" data-c="${href}"></span>
         </a>`).join('')}`).join('')}
+    ${(() => {
+      const lists = smartLists();
+      if (!lists.length) return '';
+      return `<div class="nav-label">智能清单</div>
+        ${lists.slice(0, 6).map((l) => `<a class="nav-item smart" data-smart="${esc(l.q)}" href="#/search" title="${esc(l.q)}">
+          ${icon('filter', 15)}<span>${esc(l.name)}</span>
+        </a>`).join('')}`;
+    })()}
     <div class="side-foot">
       <div class="user-chip" id="userChip">
         <div class="avatar">${isDataImage(S.vault?.profile?.avatar)
@@ -458,6 +466,13 @@ function renderShell() {
   $('#userChip').onclick = (e) => { if (!e.target.closest('#lockBtn')) go('#/settings'); };
   $('#navBtn').onclick = () => toggleSidebar();
   sideEl.querySelectorAll('.nav-item').forEach((a) => a.addEventListener('click', () => toggleSidebar(false)));
+  sideEl.querySelectorAll('[data-smart]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    try { sessionStorage.setItem('inksime.search.q', a.dataset.smart); } catch { /* ignore */ }
+    toggleSidebar(false);
+    if (location.hash === '#/search') paint({ scroll: true });
+    else go('#/search');
+  }));
 
   updateSync();
   syncGuestBar();
@@ -629,7 +644,7 @@ function paint({ scroll = false, animate = false } = {}) {
 const ctx = {
   go,
   rerender: () => paint(),
-  refreshShell: () => { updateSync(); updateNav(currentRoute()); refreshUser(); },
+  refreshShell: () => { renderShell(); updateSync(); updateNav(currentRoute()); },
   relock: (forget) => relock(forget),
   exitGuest,
   isGuest: () => !!S.guest,
@@ -871,6 +886,10 @@ function syncSound() {
 
 function enterApp() {
   markBooted();
+  // 离线：装到桌面 / 断网也能开。file:// 下没有 service worker，跳过
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* 离线不是必须的 */ });
+  }
   syncSound();
   setTimeout(maybeNotify, 1500);
   resetIdle();

@@ -5,7 +5,7 @@ import {
   saveSettings, exportPayload, importPayload, exportAll, importAll, exportBundle, importBundle,
   sync, changePassword, deleteRemote, boardList,
   visibleNotes, sealedNotes, isSealed, isRest, toggleRest, setAvatar,
-  capsuleList, readyCapsules, whenMs, habitWeekCount,
+  capsuleList, readyCapsules, whenMs, habitWeekCount, skipOf, setHabitSkip,
   todoProgress, toggleSubtask, habitMode, habitTarget, habitCountOn, habitDoneOn, habitDueOn, habitNextDue,
   bumpHabitToday, activeAccounts, accountBalance, accountName, reconcileAccount,
   recurringList, recurringDueList, recurringNext, recordRecurring, loadBoard,
@@ -25,7 +25,7 @@ import { pickImage, pickAvatar, pickCover } from './media.js';
 import { lunarLabel, monthTerms } from './lunar.js';
 import { fillRich, richToText, insertRichMention, insertRichImage, attachRichTyping, bindMentionClicks, flashText } from './mentions.js';
 import { setMomentInsertHandler } from './moment.js';
-import { openSheet, closeSheet, toast, confirmDialog, uiSelect, mountSelects, setSelectOptions, finishTodo } from './ui.js';
+import { openSheet, closeSheet, toast, confirmDialog, uiSelect, mountSelects, setSelectOptions, finishTodo, contextMenu } from './ui.js';
 import * as SND from './audio.js';
 
 /* ============================== shared bits ============================== */
@@ -41,6 +41,25 @@ function head(eyebrow, title, actions = '') {
 
 function emptyState(quote, action = '') {
   return `<div class="empty"><div class="q">${esc(quote)}</div>${action ? `<div class="e-act">${action}</div>` : ''}</div>`;
+}
+
+/** 这张纸在等谁：返回那个还没做完的待办（没有就 null）。 */
+function todoWaiting(t) {
+  if (!t || !t.after) return null;
+  const dep = find('todos', t.after);
+  if (!dep) return null;
+  return dep.status === 'done' ? null : dep;
+}
+function wouldLoop(todoId, afterId) {
+  let cur = afterId;
+  const seen = new Set();
+  while (cur && !seen.has(cur)) {
+    if (cur === todoId) return true;
+    seen.add(cur);
+    const t = find('todos', cur);
+    cur = t && t.after;
+  }
+  return false;
 }
 
 function priDot(p) {
@@ -833,6 +852,62 @@ function runCheckup() {
     if (!tagMap.has(k)) tagMap.set(k, new Set());
     tagMap.get(k).add(String(tag));
   }));
+  /* 指向已删内容的引用（断链） */
+  const noteIds = new Set(list('notes').map((n) => n.id));
+  const shelfIds = new Set(list('shelf').map((x) => x.id));
+  const jDates = new Set(list('journal').map((j) => j.date));
+  const broken = [];
+  const scanRefs = (text, where) => {
+    const re = /@!?\[[^\]\n]*\]\((note|journal|shelf):([^)@\n]+)/g;
+    let m;
+    while ((m = re.exec(String(text || '')))) {
+      const ok = m[1] === 'note' ? noteIds.has(m[2]) : m[1] === 'shelf' ? shelfIds.has(m[2]) : jDates.has(m[2]);
+      if (!ok) broken.push({ where, kind: m[1], id: m[2] });
+    }
+  };
+  list('notes').forEach((n) => scanRefs(n.body, '笔记'));
+  list('journal').forEach((j) => scanRefs(j.body, '日记'));
+  list('shelf').forEach((x) => scanRefs(x.note, '收藏'));
+  if (broken.length) {
+    issues.push({
+      id: 'broken', title: '指向已删内容的引用', count: broken.length,
+      detail: `${broken.slice(0, 2).map((b) => `${b.where}里的 ${b.kind}:${b.id}`).join('；')} 等，点开会是空的`,
+      go: '#/search',
+    });
+  }
+
+  /* 重复的记录：同一类型、同一天、同标题 */
+  const dupKey = (r, dateKey) => `${(r.title || r.name || '').trim()}|${r[dateKey] || ''}`;
+  const dupGroups = (arr, dateKey, label, go) => {
+    const m = new Map();
+    arr.forEach((r) => {
+      const k = dupKey(r, dateKey);
+      if (!k.split('|')[0]) return;
+      m.set(k, (m.get(k) || []).concat(r));
+    });
+    const dups = [...m.values()].filter((g) => g.length > 1);
+    if (!dups.length) return;
+    const extra = dups.reduce((n, g) => n + g.length - 1, 0);
+    issues.push({
+      id: 'dup' + label, title: `重复的${label}`, count: extra,
+      detail: `${dups.slice(0, 2).map((g) => `「${g[0].title || g[0].name}」${g.length} 条`).join('；')} 等`,
+      go,
+    });
+  };
+  dupGroups(list('notes'), 'updatedAt', '笔记', '#/notes');
+  dupGroups(list('shelf'), 'finishedAt', '收藏', '#/shelf');
+
+  /* 太大的图片：单张超过 900KB 的照片会拖慢同步 */
+  const bigImgs = list('shelf').filter((x) => String(x.cover || '').length > 900000)
+    .concat(list('notes').filter((n) => String(n.body || '').length > 1200000).map((n) => ({ ...n, cover: n.body })));
+  if (bigImgs.length) {
+    issues.push({
+      id: 'bigimg', title: '体积过大的图片 / 正文', count: bigImgs.length,
+      detail: '单条超过约 1MB，同步和打开都会变慢；可以换一张小一点的图',
+      go: '#/shelf',
+    });
+  }
+
   const dupTags = [...tagMap.values()].filter((s) => s.size > 1);
   if (dupTags.length) {
     issues.push({ id: 'tags', title: '重复的标签', count: dupTags.length, detail: `${dupTags.slice(0, 3).map((s) => [...s].join(' / ')).join('；')} 这类只差大小写或空格`, go: '#/search' });
@@ -1258,7 +1333,14 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
           <div class="md" id="nPreview" hidden style="min-height:44vh"></div>
         </div>
       </div>
-      <aside class="note-rel" id="nRel" aria-label="关系"></aside>
+      <aside class="note-side">
+        <div class="ns-tabs" role="tablist">
+          <button type="button" class="ns-tab on" data-nstab="rel">关系</button>
+          <button type="button" class="ns-tab" data-nstab="toc">大纲</button>
+        </div>
+        <div class="note-rel" id="nRel" aria-label="关系"></div>
+        <div class="note-toc" id="nToc" hidden aria-label="大纲"></div>
+      </aside>
     </div>`;
 
   const footer = `
@@ -1269,6 +1351,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       <button class="btn quiet icon" id="nImg" title="插入图片">${icon('image', 16)}</button>
       <button class="btn quiet icon" id="nMd" title="导出 Markdown">${icon('download', 16)}</button>
       <button class="btn quiet icon" id="nShare" title="加密分享">${icon('upload', 16)}</button>
+      <button class="btn quiet icon" id="nRead" title="阅读模式">${icon('book', 16)}</button>
       <button class="btn ghost sm" id="nPrev">预览</button>
       ${note ? `<button class="btn quiet icon" id="nDel" title="删除">${icon('trash', 16)}</button>` : ''}
       <button class="btn sm" id="nDone">完成</button>
@@ -1503,6 +1586,116 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       refreshRel = debounce(renderRel, 240);
       renderRel();
 
+      /* ---------- 大纲 ----------
+         从 ## 标题生成目录，点一条就把光标送到那一段。 */
+      const tocEl = sheet.querySelector('#nToc');
+      const sideTabs = [...sheet.querySelectorAll('[data-nstab]')];
+      const headingsOf = (text) => String(text || '').split('\n')
+        .map((line) => /^(#{1,4})\s+(.+?)\s*$/.exec(line))
+        .filter(Boolean)
+        .map((m) => ({ level: m[1].length, text: m[2].replace(/[*_`]/g, '').trim() }))
+        .filter((h) => h.text);
+
+      const gotoHeading = (text) => {
+        const walker = document.createTreeWalker(bEl, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          const i = String(node.nodeValue || '').indexOf(text);
+          if (i < 0) continue;
+          const r = document.createRange();
+          r.setStart(node, i);
+          r.collapse(true);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(r);
+          bEl.focus();
+          (node.parentElement || bEl).scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return true;
+        }
+        // 正文里没有（比如只在标题里）就退一步：滚到顶
+        bEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        return false;
+      };
+
+      const renderToc = () => {
+        const hs = headingsOf(current.body || '');
+        tocEl.innerHTML = hs.length
+          ? `<div class="rel-head">${icon('notes', 13)}<span>大纲</span></div>`
+            + hs.map((h) => `<button class="toc-row lv-${h.level}" data-h="${esc(h.text)}">${esc(h.text)}</button>`).join('')
+          : `<p class="rel-none">正文里写 <b>## 小标题</b>，这里会自动列出来。</p>`;
+        tocEl.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => gotoHeading(b.dataset.h));
+      };
+
+      sideTabs.forEach((b) => b.onclick = () => {
+        sideTabs.forEach((x) => x.classList.toggle('on', x === b));
+        const toc = b.dataset.nstab === 'toc';
+        tocEl.hidden = !toc;
+        relEl.hidden = toc;
+        if (toc) renderToc();
+      });
+
+      /* ---------- 阅读模式 ---------- */
+      const READ_KEY = 'inksime.read';
+      const readOpt = () => {
+        try { return { fs: 17, lw: 660, ...(JSON.parse(localStorage.getItem(READ_KEY) || '{}') || {}) }; }
+        catch { return { fs: 17, lw: 660 }; }
+      };
+      const openReader = () => {
+        save();
+        const opt = readOpt();
+        const host = document.createElement('div');
+        host.className = 'read-wrap';
+        host.innerHTML = `
+          <div class="read-bg"></div>
+          <article class="read-paper" style="--rfs:${opt.fs}px;--rlw:${opt.lw}px">
+            <header class="read-head">
+              <div class="read-kicker">${esc(fmtDateCN(isoOf(new Date(current.updatedAt || Date.now()))))}</div>
+              <h1>${esc(current.title || '无标题')}</h1>
+              <div class="read-meta">${(current.tags || []).map((t) => `#${esc(t)}`).join('　')}</div>
+            </header>
+            <div class="md read-body">${md(current.body || '')}</div>
+          </article>
+          <div class="read-bar">
+            <button type="button" data-r="fs-">A−</button>
+            <button type="button" data-r="fs+">A+</button>
+            <span class="read-sep"></span>
+            <button type="button" data-r="lw-">窄</button>
+            <button type="button" data-r="lw+">宽</button>
+            <span class="read-sep"></span>
+            <button type="button" data-r="close">合上</button>
+          </div>`;
+        document.body.appendChild(host);
+        document.body.classList.add('reading');
+        const paper = host.querySelector('.read-paper');
+        const saveOpt = () => {
+          paper.style.setProperty('--rfs', `${opt.fs}px`);
+          paper.style.setProperty('--rlw', `${opt.lw}px`);
+          try { localStorage.setItem(READ_KEY, JSON.stringify(opt)); } catch { /* ignore */ }
+        };
+        const close = () => {
+          document.removeEventListener('keydown', onKey, true);
+          document.body.classList.remove('reading');
+          host.remove();
+        };
+        const onKey = (e) => {
+          if (e.key === 'Escape') { e.stopPropagation(); close(); }
+        };
+        document.addEventListener('keydown', onKey, true);
+        host.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => {
+          const k = b.dataset.r;
+          if (k === 'close') return close();
+          if (k === 'fs-') opt.fs = Math.max(13, opt.fs - 1);
+          if (k === 'fs+') opt.fs = Math.min(24, opt.fs + 1);
+          if (k === 'lw-') opt.lw = Math.max(480, opt.lw - 60);
+          if (k === 'lw+') opt.lw = Math.min(860, opt.lw + 60);
+          saveOpt();
+          SND.tick(0.015);
+        });
+        host.querySelector('.read-bg').onclick = close;
+      };
+      sheet.querySelector('#nRead').onclick = openReader;
+      sheet.querySelector('#nToc')?.setAttribute('data-ready', '1');
+
       pEl.addEventListener('click', (e) => {
         const a = e.target.closest('[data-wiki]');
         if (!a) return;
@@ -1658,23 +1851,25 @@ export function renderTodos(ctx) {
   const all = list('todos');
   const open = all.filter((t) => t.status !== 'done');
   const today = todayISO();
-  const overdue = open.filter((t) => t.due && t.due < today).sort((a, b) => (a.due < b.due ? -1 : 1));
-  const dueToday = open.filter((t) => t.due === today).sort((a, b) => (b.priority || 0) - (a.priority || 0));
-  const upcoming = open.filter((t) => t.due && t.due > today).sort((a, b) => (a.due < b.due ? -1 : 1));
-  const someday = open.filter((t) => !t.due).sort((a, b) => (b.priority || 0) - (a.priority || 0));
+  const sink = (arr) => arr.slice().sort((a, b) => (todoWaiting(a) ? 1 : 0) - (todoWaiting(b) ? 1 : 0));
+  const overdue = sink(open.filter((t) => t.due && t.due < today).sort((a, b) => (a.due < b.due ? -1 : 1)));
+  const dueToday = sink(open.filter((t) => t.due === today).sort((a, b) => (b.priority || 0) - (a.priority || 0)));
+  const upcoming = sink(open.filter((t) => t.due && t.due > today).sort((a, b) => (a.due < b.due ? -1 : 1)));
+  const someday = sink(open.filter((t) => !t.due).sort((a, b) => (b.priority || 0) - (a.priority || 0)));
   const done = all.filter((t) => t.status === 'done').sort((a, b) => (b.doneAt || b.updatedAt || 0) - (a.doneAt || a.updatedAt || 0));
 
   const row = (t) => {
     const prog = todoProgress(t);
-    const locked = !!(prog && prog.done < prog.total && t.status !== 'done');
+    const wait = todoWaiting(t);
+    const locked = !!(prog && prog.done < prog.total && t.status !== 'done') || !!wait;
     return `
     <div class="todo-item ${t.status === 'done' ? 'done' : ''}">
       <div class="li" data-row="${t.id}">
-        <span class="check ${t.status === 'done' ? 'on' : ''} ${locked ? 'locked' : ''}" ${locked ? 'title="先把子任务做完"' : `data-toggle="${t.id}"`}>${icon('check', 10)}</span>
+        <span class="check ${t.status === 'done' ? 'on' : ''} ${locked ? 'locked' : ''}" ${locked ? `title="${wait ? `等《${esc(wait.title)}》做完` : '先把子任务做完'}"` : `data-toggle="${t.id}"`}>${icon('check', 10)}</span>
         ${t.priority ? priDot(t.priority) : ''}
         ${t.repeat ? `<span class="rep" title="${t.repeat === 'daily' ? '每天' : t.repeat === 'weekly' ? '每周' : '每月'}重复">↻</span>` : ''}
         <div class="li-main">
-          <span class="li-title">${esc(t.title || '未命名')}${prog ? `<span class="subprog" title="${prog.done}/${prog.total} 个子任务">${prog.done}/${prog.total}</span>` : ''}</span>
+          <span class="li-title">${esc(t.title || '未命名')}${prog ? `<span class="subprog" title="${prog.done}/${prog.total} 个子任务">${prog.done}/${prog.total}</span>` : ''}${wait ? `<span class="subprog wait" title="等《${esc(wait.title)}》做完">等《${esc(wait.title.slice(0, 10))}》</span>` : ''}</span>
           ${(t.due || t.at || t.note || t.place || t.people || t.est) ? `<span class="li-sub">${t.due ? `<span class="${t.due < today && t.status !== 'done' ? 'accent' : ''}">${esc(relDay(t.due))}</span>` : ''}${t.at ? `${t.due ? ' · ' : ''}${esc(fmtWhen(t.at))}` : ''}${t.place ? ` · ${esc(t.place)}` : ''}${t.people ? ` · 与 ${esc(t.people)}` : ''}${t.note ? ` · ${esc(t.note.slice(0, 32))}` : ''}</span>` : ''}
         </div>
         ${t.est ? `<span class="est" title="预计 ${t.est} 分钟">${fmtMins(t.est)}</span>` : ''}
@@ -1699,7 +1894,11 @@ export function renderTodos(ctx) {
 
   const html = `
     ${head('Tasks · 把事做完', '待办',
-      `<span class="hint">${open.length} 项未完成 · ${done.length} 项已归档</span>
+      `<div class="seg" style="margin-right:6px">
+         <button type="button" data-tv="list" class="${todoView === 'list' ? 'on' : ''}">列表</button>
+         <button type="button" data-tv="quad" class="${todoView === 'quad' ? 'on' : ''}">四象限</button>
+       </div>
+       <span class="hint">${open.length} 项未完成 · ${done.length} 项已归档</span>
        <button class="btn sm" data-act="new">${icon('plus', 15)} 新待办</button>`)}
 
     <div class="capture split">
@@ -1713,11 +1912,35 @@ export function renderTodos(ctx) {
     </div>
     <div class="hint capture-hint" id="tHint" aria-live="polite"></div>
 
+    ${todoView === 'quad' ? (() => {
+      const qOf = (t) => {
+        const urgent = !!t.due && t.due <= addDays(today, 1);
+        const important = (t.priority || 0) >= 1;
+        return `${important ? 'i' : ''}${urgent ? 'u' : ''}` || 'n';
+      };
+      const groups = { iu: [], i: [], u: [], n: [] };
+      open.forEach((t) => groups[qOf(t)].push(t));
+      const Q = [
+        { k: 'iu', h: '重要 · 紧急', sub: '现在做', hint: '拖到这里：优先级变紧急，截止今天' },
+        { k: 'i', h: '重要 · 不紧急', sub: '排进日程', hint: '拖到这里：重要，截止一周后' },
+        { k: 'u', h: '紧急 · 不重要', sub: '快点处理', hint: '拖到这里：普通优先级，截止今天' },
+        { k: 'n', h: '都不', sub: '可以扔掉', hint: '拖到这里：普通优先级，去掉截止' },
+      ];
+      return `<div class="quad">${Q.map((q) => `<section class="quad-cell q-${q.k}" data-q="${q.k}">
+        <header><b>${q.h}</b><span>${q.sub}</span><i>${groups[q.k].length}</i></header>
+        <div class="quad-list" data-qdrop="${q.k}">
+          ${groups[q.k].map((t) => `<button type="button" class="quad-card" draggable="true" data-qid="${t.id}">
+            <span>${esc(t.title || '未命名')}</span>
+            ${t.due ? `<em>${esc(String(t.due).slice(5))}</em>` : ''}
+          </button>`).join('') || `<p class="quad-empty">${q.hint}</p>`}
+        </div>
+      </section>`).join('')}</div>`;
+    })() : `
     ${section('已逾期', overdue)}
     ${section('今天', dueToday)}
     ${section('接下来', upcoming)}
     ${section('随时', someday)}
-    ${!open.length ? emptyState('清单是空的。享受这一刻。', `<button class="btn sm" data-act="new">添加第一项</button>`) : ''}
+    ${!open.length ? emptyState('清单是空的。享受这一刻。', `<button class="btn sm" data-act="new">添加第一项</button>`) : ''}`}
 
     ${done.length ? `<section class="card" style="margin-top:16px">
       <div class="card-head"><h3>已完成</h3>
@@ -1730,6 +1953,41 @@ export function renderTodos(ctx) {
   return {
     html,
     bind(root) {
+      root.querySelectorAll('[data-tv]').forEach((b) => b.onclick = () => {
+        todoView = b.dataset.tv;
+        ctx.rerender();
+      });
+      /* 四象限：拖一张到别的格子，就等于改它的优先级和截止 */
+      let qid = '';
+      root.querySelectorAll('[data-qid]').forEach((card) => {
+        card.addEventListener('dragstart', (e) => {
+          qid = card.dataset.qid;
+          e.dataTransfer.effectAllowed = 'move';
+          try { e.dataTransfer.setData('text/plain', qid); } catch { /* ignore */ }
+          card.classList.add('dragging');
+        });
+        card.addEventListener('dragend', () => { card.classList.remove('dragging'); qid = ''; });
+        card.onclick = () => {
+          const t = find('todos', card.dataset.qid);
+          if (t) openTodoEditor(t, ctx);
+        };
+      });
+      root.querySelectorAll('[data-qdrop]').forEach((zone) => {
+        zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+        zone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          zone.classList.remove('over');
+          const t = find('todos', qid || e.dataTransfer.getData('text/plain'));
+          if (!t) return;
+          const q = zone.dataset.qdrop;
+          const due = q === 'iu' || q === 'u' ? todayISO() : q === 'i' ? addDays(todayISO(), 7) : '';
+          put('todos', { ...t, priority: q === 'iu' || q === 'i' ? 2 : 0, due });
+          SND.tick();
+          ctx.rerender();
+        });
+      });
+
       const input = root.querySelector('#tInput');
       const hint = root.querySelector('#tHint');
       const showHint = () => {
@@ -1801,6 +2059,8 @@ export function renderTodos(ctx) {
   };
 }
 
+let todoView = 'list';
+
 function openTodoEditor(todo, ctx) {
   const cur = todo || makeRecord('todos', { title: '', status: 'todo', priority: 0, due: '', note: '' });
   let subs = (cur.subtasks || []).map((s) => ({ ...s }));
@@ -1824,6 +2084,12 @@ function openTodoEditor(todo, ctx) {
           ] })}</div>
         <label class="field"><span class="lab">预计用时（分钟）</span>
           <input class="input" id="dEst" type="number" min="0" step="5" value="${cur.est || ''}" placeholder="比如 30"></label>
+        <div class="field"><span class="lab">等谁做完</span>
+          ${uiSelect({ id: 'dAfter', value: cur.after || '', options: [
+            { value: '', label: '不等，随时能做' },
+            ...list('todos').filter((t) => t.id !== cur.id && t.status !== 'done' && !wouldLoop(cur.id, t.id))
+              .map((t) => ({ value: t.id, label: String(t.title || '未命名').slice(0, 18) })),
+          ] })}</div>
         ${todo && (todo.status === 'done' || todo.actual) ? `<label class="field"><span class="lab">实际用时（分钟）</span>
           <input class="input" id="dActual" type="number" min="0" step="5" value="${cur.actual || ''}" placeholder="完成时记的"></label>` : ''}
       </div>
@@ -1890,6 +2156,7 @@ function openTodoEditor(todo, ctx) {
           title,
           due: sheet.querySelector('#dDue').value || '',
           priority: Number(sheet.querySelector('#dPri').value) || 0,
+          after: sheet.querySelector('#dAfter')?.value || '',
           repeat: sheet.querySelector('#dRepeat').value || '',
           note: sheet.querySelector('#dNote').value,
           est,
@@ -2431,11 +2698,13 @@ function openHabitDetail(habit, ctx) {
           const done = habitDoneOn(cur, iso);
           const future = iso > today;
           const lvl = mode === 'count' && n ? Math.min(4, Math.max(1, Math.ceil((n / habitTarget(cur)) * 4))) : 0;
-          return `<button class="cal-cell hdcell ${done ? 'done' : ''} ${n && !done ? 'part l' + lvl : ''} ${future ? 'future' : ''} ${iso === today ? 'today' : ''}"
-            data-day="${iso}" ${future ? 'disabled' : ''}>${Number(iso.slice(-2))}${mode === 'count' && n ? `<i class="hcn">${n}</i>` : ''}</button>`;
+          const skip = skipOf(cur, iso);
+          const SKIP_MARK = { sick: '病', travel: '差', forgot: '忘' };
+          return `<button class="cal-cell hdcell ${done ? 'done' : ''} ${n && !done ? 'part l' + lvl : ''} ${skip ? 'skipped' : ''} ${future ? 'future' : ''} ${iso === today ? 'today' : ''}"
+            data-day="${iso}" ${future ? 'disabled' : ''} title="${skip ? `这天写了原因：${SKIP_MARK[skip] || skip}` : ''}">${Number(iso.slice(-2))}${mode === 'count' && n ? `<i class="hcn">${n}</i>` : ''}${skip ? `<i class="hsk">${SKIP_MARK[skip] || '·'}</i>` : ''}</button>`;
         }).join('')}
       </div>
-      <p class="hint" style="margin-top:16px">点任意一天可以补记或取消，改完立即保存。${mode === 'count' ? '计数型点一下记满，行里的 + / − 可以逐次加。' : ''}</p>`;
+      <p class="hint" style="margin-top:16px">点任意一天补记或取消，改完立即保存；右键某一天可以写一句「为什么断」。${mode === 'count' ? '计数型点一下记满，行里的 + / − 可以逐次加。' : ''}</p>`;
   };
 
   openSheet({
@@ -2447,6 +2716,35 @@ function openHabitDetail(habit, ctx) {
       <button class="btn ghost sm" id="hdSet" style="margin-left:auto">${icon('edit', 14)} 设置</button>`,
     onMount(sheet) {
       const wrap = sheet.querySelector('#hdWrap');
+      wrap.addEventListener('contextmenu', (e) => {
+        const cell = e.target.closest('[data-day]');
+        if (!cell) return;
+        e.preventDefault();
+        const iso = cell.dataset.day;
+        const curSkip = skipOf(cur, iso);
+        contextMenu({
+          x: e.clientX, y: e.clientY,
+          items: [
+            { head: `${iso.slice(5)} · 这天为什么没打` },
+            ...['sick', 'travel', 'forgot'].map((k) => ({
+              label: { sick: '生病', travel: '出差 / 出门', forgot: '就是忘了' }[k],
+              icon: 'spark',
+              onClick: () => {
+                setHabitSkip(cur.id, iso, curSkip === k ? '' : k);
+                cur = find('habits', cur.id) || cur;
+                wrap.innerHTML = view();
+                sheet.querySelector('#hdSaved').textContent = '已记下';
+              },
+            })),
+            ...(curSkip ? [{ label: '清掉这个说明', icon: 'x', onClick: () => {
+              setHabitSkip(cur.id, iso, '');
+              cur = find('habits', cur.id) || cur;
+              wrap.innerHTML = view();
+              sheet.querySelector('#hdSaved').textContent = '已清掉';
+            } }] : []),
+          ],
+        });
+      });
       wrap.addEventListener('click', (e) => {
         const nav = e.target.closest('[data-nav]');
         if (nav) {
@@ -3281,7 +3579,8 @@ export function renderShelf(ctx) {
 
   const html = `
     ${head('Shelf · 书影音与摘录', '收藏',
-      `<button class="btn sm" data-act="new">${icon('plus', 15)} 添加</button>`)}
+      `<button class="btn ghost sm" data-act="year">${icon('chart', 14)} 这一年</button>
+       <button class="btn sm" data-act="new">${icon('plus', 15)} 添加</button>`)}
     <div class="chip-row" style="margin-bottom:8px">
       <button class="chip ${!shelfKind ? 'on' : ''}" data-k="">全部 ${all.length}</button>
       ${counts.filter(([, n]) => n).map(([k, n]) => `<button class="chip ${shelfKind === k ? 'on' : ''}" data-k="${k}">${KINDS[k]} ${n}</button>`).join('')}
@@ -3322,6 +3621,7 @@ export function renderShelf(ctx) {
       root.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { shelfStatus = b.dataset.st; ctx.rerender(); });
       root.querySelectorAll('[data-s]').forEach((c) => c.onclick = () => openShelfEditor(find('shelf', c.dataset.s), ctx));
       root.querySelector('[data-act="new"]')?.addEventListener('click', () => openShelfEditor(null, ctx));
+      root.querySelector('[data-act="year"]')?.addEventListener('click', () => openShelfYear(ctx));
       let pending = '';
       try { pending = sessionStorage.getItem('inksime.openShelf') || ''; } catch { /* ignore */ }
       if (pending) {
@@ -3330,6 +3630,67 @@ export function renderShelf(ctx) {
       }
     },
   };
+}
+
+/* 收藏的「这一年」：读完几本、最高分、最勤的月份 */
+function openShelfYear(ctx) {
+  const year = Number(todayISO().slice(0, 4));
+  const inYear = (x) => Number(String(x.finishedAt || '').slice(0, 4)) === year;
+  const doneList = list('shelf').filter((x) => x.status === 'done' && inYear(x));
+  const all = list('shelf').filter(inYear);
+  const byKind = (k) => doneList.filter((x) => (x.kind || 'book') === k);
+  const rated = doneList.filter((x) => Number(x.rating) > 0);
+  const avg = rated.length ? (rated.reduce((n, x) => n + Number(x.rating), 0) / rated.length) : 0;
+  const top = rated.slice().sort((a, b) => (b.rating - a.rating) || String(b.finishedAt).localeCompare(String(a.finishedAt))).slice(0, 5);
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const mm = `${year}-${String(i + 1).padStart(2, '0')}`;
+    return doneList.filter((x) => String(x.finishedAt || '').startsWith(mm)).length;
+  });
+  const peak = months.indexOf(Math.max(...months));
+  const tagMap = new Map();
+  doneList.forEach((x) => (x.tags || []).forEach((t) => tagMap.set(t, (tagMap.get(t) || 0) + 1)));
+  const tags = [...tagMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const text = () => {
+    const lines = [`${year} · 书影音`, '', `读完 ${byKind('book').length} 本 · 看完 ${byKind('film').length} 部 · 听完 ${byKind('music').length} 张`,
+      avg ? `平均 ${avg.toFixed(1)} 分` : '', ...top.map((x) => `${'★'.repeat(x.rating)} ${x.title}`), '', '来自 INKSiME'];
+    return lines.filter(Boolean).join('\n');
+  };
+
+  openSheet({
+    title: `${year} · 书影音`,
+    sub: doneList.length ? `这一年完成 ${doneList.length} 条` : '今年还没有完成的收藏',
+    body: `
+      <div class="yr-shelf-stats">
+        <div><b>${byKind('book').length}</b><span>本书</span></div>
+        <div><b>${byKind('film').length}</b><span>部电影</span></div>
+        <div><b>${byKind('music').length}</b><span>张专辑</span></div>
+        <div><b>${avg ? avg.toFixed(1) : '—'}</b><span>平均分</span></div>
+      </div>
+      ${peak >= 0 && months[peak] ? `<p class="hint" style="margin:2px 0 16px">最勤的是 ${peak + 1} 月，完成了 ${months[peak]} 条。</p>` : ''}
+      <div class="yr-bars">${months.map((n, i) => `<div class="yr-bar" title="${i + 1} 月 · ${n} 条">
+        <i style="height:${n ? Math.max(8, Math.round((n / Math.max(1, ...months)) * 100)) : 2}%"></i><span>${i + 1}</span></div>`).join('')}</div>
+      ${top.length ? `<div class="field" style="margin-top:18px"><span class="lab">最高分的几条</span>
+        ${top.map((x) => `<div class="yr-top"><span>${'★'.repeat(x.rating)}</span><b>${esc(x.title)}</b><i>${esc(x.creator || '')}</i></div>`).join('')}</div>` : ''}
+      ${tags.length ? `<div class="field"><span class="lab">今年的标签</span>
+        <div class="chip-row" style="margin:0">${tags.map(([t, n]) => `<span class="chip">#${esc(t)} ${n}</span>`).join('')}</div></div>` : ''}`,
+    footer: `<button class="btn ghost sm" id="syCopy">复制文字</button>
+      <button class="btn ghost sm" id="syShare">加密分享</button>
+      <button class="btn sm" id="syOk" style="margin-left:auto">好了</button>`,
+    onMount(sheet) {
+      sheet.querySelector('#syOk').onclick = () => closeSheet();
+      sheet.querySelector('#syCopy').onclick = async () => {
+        try { await navigator.clipboard.writeText(text()); toast('已复制'); }
+        catch { toast('复制失败', 'err'); }
+      };
+      sheet.querySelector('#syShare').onclick = async () => {
+        const pass = await askPassphrase();
+        if (!pass) return;
+        const html = await buildShareHtml({ title: `${year} 年 · 书影音`, body: text(), passphrase: pass });
+        downloadShare(html, `INKSiME-${year}-书影音`);
+        toast('已生成分享文件');
+      };
+    },
+  });
 }
 
 function openShelfEditor(item, ctx) {
@@ -3737,9 +4098,68 @@ function hl(text, q) {
   return `${esc(src.slice(0, i))}<mark class="hl">${esc(src.slice(i, i + q.length))}</mark>${esc(src.slice(i + q.length))}`;
 }
 
-async function collectItems(q, tag) {
+/* ---------- 搜索语法 ----------
+   类型:待办  标签:工作  早于:2026-01  晚于:2025-06  含:某个词
+   不写类型的词照旧当普通关键词。 */
+const SMART_KEY = 'inksime.smart';
+const TYPE_ALIAS = {
+  笔记: 'note', note: 'note', notes: 'note',
+  待办: 'todo', todo: 'todo', todos: 'todo',
+  日记: 'journal', journal: 'journal',
+  收藏: 'shelf', shelf: 'shelf',
+  账目: 'ledger', ledger: 'ledger',
+  打卡: 'habit', habit: 'habit',
+  剪贴板: 'board', board: 'board',
+  贴纸: 'sticker', sticker: 'sticker',
+};
+function parseQuery(raw) {
+  const out = { text: [], types: [], tags: [], before: '', after: '' };
+  for (const part of String(raw || '').trim().split(/\s+/).filter(Boolean)) {
+    const m = /^(类型|type|标签|tag|早于|before|晚于|after|含|in):(.+)$/i.exec(part);
+    if (!m) { out.text.push(part); continue; }
+    const k = m[1].toLowerCase();
+    const v = m[2];
+    if (k === '类型' || k === 'type') {
+      const t = TYPE_ALIAS[v.toLowerCase()] || TYPE_ALIAS[v];
+      if (t) out.types.push(t);
+    } else if (k === '标签' || k === 'tag') out.tags.push(v.replace(/^#/, ''));
+    else if (k === '早于' || k === 'before') out.before = v;
+    else if (k === '晚于' || k === 'after') out.after = v;
+    else out.text.push(v);
+  }
+  out.q = out.text.join(' ').toLowerCase();
+  out.active = !!(out.types.length || out.tags.length || out.before || out.after);
+  return out;
+}
+export function smartLists() {
+  try { return JSON.parse(localStorage.getItem(SMART_KEY) || '[]') || []; } catch { return []; }
+}
+export function addSmartList(name, query) {
+  const list = smartLists();
+  const it = { id: 's' + Date.now().toString(36), name: String(name || '').slice(0, 24), q: String(query || '').slice(0, 120) };
+  list.unshift(it);
+  try { localStorage.setItem(SMART_KEY, JSON.stringify(list.slice(0, 12))); } catch { /* ignore */ }
+  return it;
+}
+export function removeSmartList(id) {
+  const list = smartLists().filter((x) => x.id !== id);
+  try { localStorage.setItem(SMART_KEY, JSON.stringify(list)); } catch { /* ignore */ }
+}
+
+async function collectItems(rawQ, tag) {
+  const P = parseQuery(rawQ);
+  const q = P.q;
   const items = [];
   const hit = (s2) => !q || String(s2 || '').toLowerCase().includes(q);
+  const want = (t) => !P.types.length || P.types.includes(t);
+  const dateOk = (d) => {
+    if (!P.before && !P.after) return true;
+    if (!d) return false;
+    if (P.before && d >= P.before) return false;
+    if (P.after && d <= P.after) return false;
+    return true;
+  };
+  const tagOk = (tags) => !P.tags.length || P.tags.every((t) => (tags || []).includes(t));
   const noteRow = (n) => ({
     kind: '笔记',
     title: n.title || '无标题',
@@ -3757,32 +4177,40 @@ async function collectItems(q, tag) {
     });
     return items;
   }
-  if (!q) return items;
+  if (!q && !P.active) return items;
 
-  visibleNotes().forEach((n) => {
+  if (want('note')) visibleNotes().forEach((n) => {
+    if (!tagOk(n.tags)) return;
+    if (!dateOk(isoOf(new Date(n.updatedAt || n.createdAt || Date.now())))) return;
     if (hit(n.title) || hit(n.body) || (n.tags || []).some(hit) || hit(n.place)) items.push(noteRow(n));
   });
-  list('todos').forEach((t) => {
+  if (want('todo')) list('todos').forEach((t) => {
+    if (!tagOk(t.tags)) return;
+    if (!dateOk(t.due || (t.doneAt ? isoOf(new Date(t.doneAt)) : ''))) return;
     if (hit(t.title) || hit(t.note)) items.push({ kind: '待办', title: t.title, sub: t.status === 'done' ? '已完成' : t.due ? relDay(t.due) : '未排期', raw: t.note || '', href: '#/todos' });
   });
-  list('journal').forEach((j) => {
+  if (want('journal')) list('journal').forEach((j) => {
+    if (!dateOk(j.date)) return;
     if (hit(j.body)) items.push({ kind: '日记', title: `${j.date} 的日记`, sub: fmtDateShort(j.date), raw: j.body.slice(0, 70), journal: j.date });
   });
-  list('shelf').forEach((x) => {
+  if (want('shelf')) list('shelf').forEach((x) => {
+    if (!tagOk(x.tags)) return;
+    if (!dateOk(x.finishedAt || x.startedAt || '')) return;
     if (hit(x.title) || hit(x.creator) || hit(x.note)) items.push({ kind: '收藏', title: x.title, sub: x.creator || '', raw: x.note || '', shelf: x });
   });
-  list('ledger').forEach((e) => {
+  if (want('ledger')) list('ledger').forEach((e) => {
+    if (!dateOk(e.date)) return;
     if (hit(e.note) || hit(e.category)) items.push({ kind: '账目', title: `${e.category} ${money(e.amount)}`, sub: e.date, raw: e.note || '', href: '#/ledger' });
   });
-  list('habits').forEach((h) => {
+  if (want('habit')) list('habits').forEach((h) => {
     if (hit(h.name)) items.push({ kind: '打卡', title: h.name, sub: `连续 ${habitStreak(h)} 天`, raw: '', href: '#/habits' });
   });
-  boardList().forEach((b) => {
+  if (want('board')) boardList().forEach((b) => {
     if (hit(b.name)) items.push({ kind: '剪贴板', title: b.name, sub: `${b.count || 0} 张贴纸`, raw: '', href: '#/board/' + b.id });
   });
 
   /* 贴纸里的字：板子列表只存名字，这里按需解密，命中即止。 */
-  if (q && q.length >= 2 && !tag) {
+  if (q && q.length >= 2 && !tag && want('sticker')) {
     let n = 0;
     for (const b of boardList()) {
       if (n >= 30) break;
@@ -3853,8 +4281,9 @@ export function renderSearch(ctx) {
     ${head('Search · 全部记录', '搜索')}
     <div class="searchbar">
       ${icon('search', 17, 'dim')}
-      <input id="sq" value="${esc(sq)}" placeholder="搜索笔记、待办、日记、账目、收藏、剪贴板…" data-autofocus aria-label="搜索">
+      <input id="sq" value="${esc(sq)}" placeholder="搜点什么；也可以用 类型:待办 标签:工作 早于:2026-01" data-autofocus aria-label="搜索">
     </div>
+    <div class="smart-row" id="smartRow"></div>
 
     ${tags.length ? `<div class="chip-row" style="margin-bottom:18px">
       <span class="hint" style="align-self:center">标签</span>
@@ -3870,6 +4299,52 @@ export function renderSearch(ctx) {
     bind(root) {
       const input = root.querySelector('#sq');
       const sr = root.querySelector('#sr');
+
+      /* 智能清单：把带语法的查询存下来，侧栏里点一下就能用 */
+      const smartRow = root.querySelector('#smartRow');
+      const paintSmart = () => {
+        const lists = smartLists();
+        const hasSyntax = /(类型|type|标签|tag|早于|before|晚于|after|含|in):/i.test(sq);
+        smartRow.innerHTML = (lists.length || hasSyntax)
+          ? `${lists.map((l) => `<button class="chip smart-chip" data-smartq="${esc(l.q)}" title="${esc(l.q)}">${icon('filter', 10)}${esc(l.name)}<i data-sdel="${l.id}">×</i></button>`).join('')}
+             ${hasSyntax ? `<button class="chip" data-smartsave style="border-style:dashed">＋ 存为清单</button>` : ''}`
+          : '';
+        smartRow.querySelectorAll('[data-smartq]').forEach((b) => b.onclick = (e) => {
+          if (e.target.closest('[data-sdel]')) return;
+          sq = b.dataset.smartq;
+          input.value = sq;
+          paint();
+        });
+        smartRow.querySelectorAll('[data-sdel]').forEach((x) => x.onclick = (e) => {
+          e.stopPropagation();
+          removeSmartList(x.dataset.sdel);
+          paintSmart();
+          ctx.refreshShell?.();
+        });
+        smartRow.querySelector('[data-smartsave]')?.addEventListener('click', () => {
+          openSheet({
+            title: '存为智能清单',
+            sub: esc(sq),
+            narrow: true,
+            body: `<label class="field" style="margin:0"><span class="lab">叫什么</span>
+              <input class="input" id="smName" maxlength="24" placeholder="比如：这个月没做完的" data-autofocus></label>`,
+            footer: '<button class="btn ghost sm" data-close>取消</button><button class="btn sm" id="smOk" style="margin-left:auto">存下来</button>',
+            onMount(sheet) {
+              sheet.querySelector('[data-close]').onclick = () => closeSheet();
+              const ok = () => {
+                const name = sheet.querySelector('#smName').value.trim() || sq.slice(0, 16);
+                addSmartList(name, sq);
+                closeSheet(true);
+                paintSmart();
+                ctx.refreshShell?.();
+                toast('已存进侧栏的「智能清单」');
+              };
+              sheet.querySelector('#smOk').onclick = ok;
+              sheet.querySelector('#smName').addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+            },
+          });
+        });
+      };
 
       let seq = 0;
       const paint = async () => {
@@ -3901,9 +4376,14 @@ export function renderSearch(ctx) {
           };
         });
       };
+      // 从侧栏的智能清单点进来：带着查询词
+      let boot = '';
+      try { boot = sessionStorage.getItem('inksime.search.q') || ''; sessionStorage.removeItem('inksime.search.q'); } catch { /* ignore */ }
+      if (boot) { sq = boot; input.value = boot; }
+      paintSmart();
       paint();
 
-      input.addEventListener('input', debounce(() => { sq = input.value; paint(); }, 140));
+      input.addEventListener('input', debounce(() => { sq = input.value; paint(); paintSmart(); }, 140));
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { rememberSearch(sq); paint(); } });
 
       root.querySelectorAll('[data-tag]').forEach((b) => b.onclick = () => {

@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="manifest" href="manifest.webmanifest"/>
 <style>
 /* ==========================================================================
    INKSiME — 私人记录馆
@@ -955,7 +956,9 @@ html[data-theme="dark"] .d-n{background:#d0a962}
 
 /* ---------- board links ---------- */
 /* thread goes over the paper, like real string on a board */
-.board-links{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:9000}
+/* 连线画在所有贴纸下面：纸压在线上，和真实的桌面一样。
+   点击用的透明层（.hit）也在 0，靠 DOM 顺序 + pointer-events 穿透。 */
+.board-links{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:0}
 .board-links.hit{z-index:0}
 .board-links .ln{fill:none;stroke:var(--ink-2);stroke-width:1.5;opacity:.7;stroke-linecap:round;stroke-dasharray:none}
 .board-links .ln-dot{fill:var(--ink-3);opacity:.7}
@@ -5921,6 +5924,253 @@ body.sheet-open .moment-panel,body.sheet-open .moment-ask{bottom:156px}
 
 .mt3d-meta i{display:block;font-style:normal;font-size:8.5px;color:var(--ink-4);margin-top:3px}
 
+/* ==========================================================================
+   2026-12-08 · 看板 / 演示 / 连线折线
+   ========================================================================== */
+
+/* ---------- 看板视图 ---------- */
+.kanban{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--paper)}
+.kanban[hidden]{display:none}
+.kb-bar{
+  display:flex;align-items:center;gap:10px;padding:10px 18px;
+  border-bottom:1px solid var(--line-2);flex:0 0 auto;
+}
+.kb-bar b{font-family:var(--f-serif);font-size:15px;font-weight:500}
+.kb-bar .hint{margin:0}
+.kb-cols{
+  flex:1;min-height:0;display:flex;gap:14px;padding:16px 18px 22px;
+  overflow:auto;align-items:flex-start;
+}
+.kb-col{
+  flex:0 0 246px;display:flex;flex-direction:column;max-height:100%;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:3px;
+}
+.kb-col > header{
+  display:flex;align-items:center;gap:7px;padding:9px 11px;
+  border-bottom:1px solid var(--line-2);flex:0 0 auto;
+}
+.kb-col > header i{width:7px;height:7px;border-radius:50%;background:var(--kc);flex:0 0 auto}
+.kb-col > header span{font-size:12px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kb-col > header b{margin-left:auto;font-family:var(--f-mono);font-size:10px;color:var(--ink-4);font-weight:400}
+.kb-list{
+  flex:1;min-height:64px;overflow:auto;padding:8px;
+  display:flex;flex-direction:column;gap:6px;border-radius:0 0 3px 3px;
+}
+.kb-list.over{background:color-mix(in srgb,var(--accent) 7%,transparent);outline:1px dashed var(--accent);outline-offset:-3px}
+.kb-card{
+  display:flex;align-items:flex-start;gap:7px;width:100%;text-align:left;
+  padding:8px 9px;border:1px solid var(--line);border-radius:3px;background:var(--paper);
+  font:inherit;font-size:12px;line-height:1.45;color:var(--ink);cursor:grab;
+  box-shadow:0 1px 0 rgba(20,16,10,.04);
+}
+.kb-card:hover{border-color:var(--ink-4)}
+.kb-card.dragging{opacity:.4}
+.kb-dot{flex:0 0 auto;width:8px;height:8px;border-radius:1px;margin-top:4px;border:1px solid rgba(20,16,10,.12)}
+.kb-t{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.kb-due{flex:0 0 auto;font-family:var(--f-mono);font-size:9px;font-style:normal;color:var(--accent)}
+.kb-empty{font-size:10.5px;color:var(--ink-4);text-align:center;margin:14px 0}
+
+/* ---------- 演示模式 ---------- */
+.ps-wrap{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center}
+.ps-bg{position:absolute;inset:0;background:rgba(16,14,11,.88);animation:fade .2s var(--ease)}
+.ps-stage{position:relative;display:flex;align-items:center;justify-content:center;animation:psIn .28s var(--ease)}
+@keyframes psIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.ps-card{position:relative;filter:drop-shadow(0 26px 60px rgba(0,0,0,.55))}
+.ps-card .stk{pointer-events:none}
+.ps-nav{
+  position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;
+  backdrop-filter:blur(4px);transition:background-color .15s;
+}
+.ps-nav:hover{background:rgba(255,255,255,.2)}
+.ps-nav.prev{left:22px}
+.ps-nav.next{right:22px}
+.ps-foot{
+  position:absolute;bottom:20px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:14px;color:rgba(255,255,255,.72);font-size:11px;
+}
+.ps-foot span{font-family:var(--f-mono);letter-spacing:.08em}
+.ps-foot i{font-style:normal;opacity:.7}
+body.presenting{overflow:hidden}
+body.presenting .moment-fab,body.presenting #stb{display:none !important}
+
+@media (max-width:640px){
+  .kb-col{flex:0 0 78vw}
+  .ps-nav{width:36px;height:36px}
+  .ps-nav.prev{left:8px}
+  .ps-nav.next{right:8px}
+}
+
+/* ==========================================================================
+   2026-12-08 · 笔记大纲 / 阅读模式
+   ========================================================================== */
+
+.note-side{min-width:0}
+.ns-tabs{display:flex;gap:2px;margin-bottom:10px;border-bottom:1px solid var(--line-2)}
+.ns-tab{
+  border:0;background:none;padding:4px 9px 7px;font:inherit;font-size:10.5px;
+  letter-spacing:.08em;color:var(--ink-4);cursor:pointer;border-bottom:1px solid transparent;
+  margin-bottom:-1px;transition:color .15s,border-color .15s;
+}
+.ns-tab:hover{color:var(--ink-2)}
+.ns-tab.on{color:var(--ink);border-bottom-color:var(--ink)}
+.note-toc{font-size:12px}
+.toc-row{
+  display:block;width:100%;text-align:left;border:0;background:none;cursor:pointer;
+  padding:5px 6px;border-radius:3px;font:inherit;font-size:12px;line-height:1.45;
+  color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.toc-row:hover{background:var(--paper-3);color:var(--ink)}
+.toc-row.lv-1{font-weight:500;color:var(--ink)}
+.toc-row.lv-2{padding-left:16px}
+.toc-row.lv-3{padding-left:28px;font-size:11.5px;color:var(--ink-3)}
+.toc-row.lv-4{padding-left:40px;font-size:11px;color:var(--ink-3)}
+
+/* ---------- 阅读模式 ---------- */
+.read-wrap{position:fixed;inset:0;z-index:110;display:flex;align-items:flex-start;justify-content:center;overflow:auto}
+.read-bg{position:fixed;inset:0;background:color-mix(in srgb,var(--paper) 62%,rgba(20,17,13,.32));backdrop-filter:blur(10px) saturate(.95);animation:fade .2s var(--ease)}
+.read-paper{
+  position:relative;z-index:1;width:min(var(--rlw,660px),calc(100% - 40px));
+  margin:6vh auto 90px;padding:56px 62px 64px;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:2px;
+  box-shadow:0 30px 80px -40px rgba(20,16,10,.5);
+  animation:viewIn .26s var(--ease);
+}
+.read-head{margin-bottom:30px;padding-bottom:22px;border-bottom:1px solid var(--line-2)}
+.read-kicker{font-family:var(--f-mono);font-size:9px;letter-spacing:.18em;color:var(--ink-4)}
+.read-head h1{
+  font-family:var(--f-serif);font-size:31px;font-weight:400;letter-spacing:-.02em;
+  line-height:1.28;margin:9px 0 0;
+}
+.read-meta{margin-top:9px;font-size:11px;color:var(--ink-3);letter-spacing:.02em}
+.read-body{font-size:var(--rfs,17px);line-height:1.95}
+.read-body h1,.read-body h2,.read-body h3{font-family:var(--f-serif);font-weight:500}
+.read-bar{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2;
+  display:flex;align-items:center;gap:4px;padding:6px 8px;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:99px;
+  box-shadow:var(--sh-lg);
+}
+.read-bar button{
+  border:0;background:none;font:inherit;font-size:11px;color:var(--ink-2);
+  padding:5px 9px;border-radius:99px;cursor:pointer;
+}
+.read-bar button:hover{background:var(--paper-3);color:var(--ink)}
+.read-sep{width:1px;height:14px;background:var(--line);margin:0 3px}
+body.reading{overflow:hidden}
+@media (max-width:640px){
+  .read-paper{padding:30px 22px 40px;margin:3vh auto 80px;width:calc(100% - 24px)}
+  .read-head h1{font-size:24px}
+  .ns-tabs{display:none}
+}
+
+/* ---------- 智能清单 ---------- */
+.smart-row{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 16px}
+.smart-row:empty{display:none}
+.smart-chip{display:inline-flex;align-items:center;gap:4px}
+.smart-chip .ic{opacity:.6}
+.smart-chip i{
+  font-style:normal;font-size:11px;line-height:1;color:var(--ink-4);
+  margin-left:2px;padding:0 1px;border-radius:2px;
+}
+.smart-chip i:hover{color:var(--accent)}
+.nav-item.smart{opacity:.92}
+.nav-item.smart span{font-size:12.5px}
+
+/* ---------- 整段引用 ---------- */
+.ref-block{
+  margin-left:auto;margin-right:4px;border:1px solid var(--line);background:var(--paper-2);
+  border-radius:99px;padding:2px 9px;font:inherit;font-size:10px;color:var(--ink-3);cursor:pointer;
+  letter-spacing:.02em;transition:.15s;
+}
+.ref-block:hover{border-color:var(--ink-4);color:var(--ink)}
+.ref-block.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.mention-bq{
+  margin:10px 0;padding:10px 14px 9px;border-left:2px solid color-mix(in srgb,var(--accent) 55%,var(--line));
+  background:color-mix(in srgb,var(--accent) 4%,transparent);border-radius:0 3px 3px 0;
+}
+.mention-bq blockquote{
+  margin:0;font-family:var(--f-serif);font-size:13.5px;line-height:1.85;color:var(--ink-2);
+}
+.mention-bq cite{
+  display:block;margin-top:6px;font-style:normal;font-size:10.5px;color:var(--ink-3);
+}
+.mention-bq cite::before{content:'— '}
+.md-bq{
+  margin:18px 0;padding:10px 16px 8px;border-left:2px solid color-mix(in srgb,var(--accent) 55%,var(--line));
+  background:color-mix(in srgb,var(--accent) 4%,transparent);
+}
+.md-bq blockquote{margin:0;font-family:var(--f-serif);font-size:.95em;line-height:1.85;color:var(--ink-2)}
+.md-bq cite{display:block;margin-top:6px;font-style:normal;font-size:.8em;color:var(--ink-3)}
+.md-bq cite::before{content:'— '}
+.md-bq cite .mention{font-size:inherit}
+
+/* ==========================================================================
+   2026-12-08 · 待办依赖 / 四象限 / 打卡说明
+   ========================================================================== */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.seg button{
+  border:0;background:none;font:inherit;font-size:11px;color:var(--ink-3);
+  padding:4px 11px;cursor:pointer;transition:.15s;
+}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--ink);color:var(--paper)}
+.subprog.wait{
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent) 26%,transparent);
+}
+.quad{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 18px}
+.quad-cell{
+  display:flex;flex-direction:column;min-height:180px;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:3px;
+}
+.quad-cell > header{display:flex;align-items:baseline;gap:7px;padding:9px 11px;border-bottom:1px solid var(--line-2)}
+.quad-cell > header b{font-size:11.5px;font-weight:500}
+.quad-cell > header span{font-size:10px;color:var(--ink-4)}
+.quad-cell > header i{margin-left:auto;font-family:var(--f-mono);font-size:10px;font-style:normal;color:var(--ink-4)}
+.quad-cell.q-iu{border-top:2px solid var(--accent)}
+.quad-cell.q-i{border-top:2px solid color-mix(in srgb,var(--accent) 45%,var(--line))}
+.quad-cell.q-u{border-top:2px solid color-mix(in srgb,var(--ink) 30%,var(--line))}
+.quad-list{flex:1;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:60px}
+.quad-list.over{background:color-mix(in srgb,var(--accent) 7%,transparent);outline:1px dashed var(--accent);outline-offset:-3px}
+.quad-card{
+  display:flex;align-items:baseline;gap:6px;width:100%;text-align:left;
+  padding:7px 9px;border:1px solid var(--line);border-radius:3px;background:var(--paper);
+  font:inherit;font-size:12px;line-height:1.45;color:var(--ink);cursor:grab;
+}
+.quad-card:hover{border-color:var(--ink-4)}
+.quad-card.dragging{opacity:.4}
+.quad-card span{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.quad-card em{flex:0 0 auto;font-family:var(--f-mono);font-size:9px;font-style:normal;color:var(--ink-4)}
+.quad-empty{font-size:10px;line-height:1.6;color:var(--ink-4);margin:10px 4px;text-align:center}
+@media (max-width:640px){
+  .quad{grid-template-columns:1fr}
+  .seg{display:none}
+}
+
+/* 打卡：写了"为什么断"的那一天 */
+.cal-cell.hdcell.skipped{background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink-3)}
+.cal-cell.hdcell .hsk{
+  position:absolute;left:2px;bottom:1px;font-family:var(--f-sans);font-size:8px;font-style:normal;
+  color:var(--ink-4);line-height:1;
+}
+
+/* 收藏的「这一年」 */
+.yr-shelf-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line-2);border:1px solid var(--line);border-radius:2px;overflow:hidden}
+.yr-shelf-stats > div{background:var(--paper-2);padding:11px 12px}
+.yr-shelf-stats b{display:block;font-family:var(--f-mono);font-size:20px;font-weight:500;line-height:1.2}
+.yr-shelf-stats span{display:block;font-size:9.5px;color:var(--ink-3);margin-top:2px}
+.yr-bars{display:flex;align-items:flex-end;gap:5px;height:96px;padding:6px 0 0;border-bottom:1px solid var(--line-2)}
+.yr-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.yr-bar i{width:100%;background:color-mix(in srgb,var(--accent) 62%,var(--line));border-radius:1px 1px 0 0;min-height:2px}
+.yr-bar span{font-family:var(--f-mono);font-size:8px;color:var(--ink-4)}
+.yr-top{display:flex;align-items:baseline;gap:8px;padding:4px 0;font-size:12px;min-width:0}
+.yr-top span{flex:0 0 auto;color:var(--accent);letter-spacing:1px;font-size:10px}
+.yr-top b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yr-top i{font-style:normal;font-size:10.5px;color:var(--ink-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){.yr-shelf-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 </head>
 <body>
@@ -6481,6 +6731,19 @@ const idbDel = (k) => tx('readwrite', (s) => s.delete(k));
 /* ==================== markdown.js ==================== */
 // markdown.js — a deliberately small renderer (no HTML passthrough, ever)
 
+/* 整段引用：@![显示](kind:id@ms)，独占一段。摘一段原文 + 出处，点出处跳转。 */
+function blockQuoteHtml(kind, id, display, at) {
+  let text = '';
+  if (kind === 'note') text = (find('notes', id) || {}).body || '';
+  else if (kind === 'journal') text = ((list('journal').find((x) => x.date === id)) || {}).body || '';
+  else if (kind === 'shelf') text = (find('shelf', id) || {}).note || '';
+  const plain = stripMd(text).replace(/\s+/g, ' ').trim().slice(0, 240);
+  return `<div class="md-bq" data-mk="${kind}" data-mid="${esc(id)}">
+    ${plain ? `<blockquote>${esc(plain)}${plain.length >= 240 ? '…' : ''}</blockquote>` : ''}
+    <cite><a class="mention" data-mk="${kind}" data-mid="${esc(id)}"${at ? ` data-at="${at}"` : ''}>${esc(display)}</a></cite>
+  </div>`;
+}
+
 function inline(s) {
   let t = esc(s);
   t = t.replace(/`([^`]+)`/g, (_, a) => `<code>${a}</code>`);
@@ -6554,6 +6817,13 @@ function md(src) {
     }
 
     if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flushP(); closeList(); out.push('<hr/>'); i++; continue; }
+
+    const bq = /^\s*@!\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\s]+)(?:@(\d{10,}))?\)\s*$/.exec(line);
+    if (bq) {
+      flushP(); closeList();
+      out.push(blockQuoteHtml(bq[2], bq[3], bq[1], bq[4]));
+      i++; continue;
+    }
 
     buf.push(line.trim());
     i++;
@@ -9135,9 +9405,25 @@ function habitStreak(h) {
   }
   let n = 0;
   let d = today;
-  if (!habitDoneOn(h, d)) d = addDays(d, -1);
-  while (habitDoneOn(h, d)) { n++; d = addDays(d, -1); }
+  const kept = (iso) => habitDoneOn(h, iso) || !!skipOf(h, iso);
+  if (!kept(d)) d = addDays(d, -1);
+  while (kept(d)) {
+    if (habitDoneOn(h, d)) n++;
+    d = addDays(d, -1);
+  }
   return n;
+}
+
+/** 这一天有没有写"为什么断"：sick / travel / forgot */
+const skipOf = (h, iso) => String(((h && h.skips) || {})[iso] || '');
+
+/** 给某一天写/清一个原因。写了不算打卡，但连续天数不会断在这里。 */
+function setHabitSkip(habitId, iso, reason) {
+  const h = find('habits', habitId);
+  if (!h) return null;
+  const skips = { ...(h.skips || {}) };
+  if (reason) skips[iso] = reason; else delete skips[iso];
+  return put('habits', { ...h, skips });
 }
 
 function habitLongest(h) {
@@ -10799,6 +11085,7 @@ function sourceInfo(kind, id) {
         lun?.text || '',
         plain ? `${plain.replace(/\s+/g, '').length} 字` : '空白',
         j.mood ? `心情 · ${PV_MOOD[j.mood] || ''}` : '',
+        j.updatedAt ? `原文更新于 ${fmtWhen(j.updatedAt)}` : '',
       ].filter(Boolean),
     };
   }
@@ -10825,6 +11112,7 @@ function sourceInfo(kind, id) {
       url: s.url || '',
       tags: s.tags || [],
       logs: Array.isArray(s.log) ? s.log : [],
+      when: s.updatedAt || s.createdAt || 0,
       // 明细都在正文里了，头部只留"这是什么、谁的"
       meta: [[PV_SHELF_KIND[s.kind || 'book'], s.creator].filter(Boolean).join(' · ')],
     };
@@ -10887,6 +11175,7 @@ function tipHtml(info, chipText, at) {
       <div class="mt3d-meta">
         ${stars}${stars && info.logs.length ? ' · ' : ''}${info.logs.length ? `${info.logs.length} 条日志` : ''}
         ${Number(at) > 0 ? `<i>引用于 ${esc(fmtWhen(Number(at)))}</i>` : ''}
+        ${info.when ? `<i>原文更新于 ${esc(fmtWhen(info.when))}</i>` : ''}
       </div>`;
   }
   return head;
@@ -10965,6 +11254,18 @@ function showTip(chip) {
     tip.addEventListener('click', () => openInstant(kind, id, pvCtx));
   } else if (kind && id) {
     tip.addEventListener('click', () => openInstant(kind, id, pvCtx));
+    if (kind === 'sticker') {
+      // 贴纸的更新时间要解密板子才知道：先把卡给出来，读到了再补一行
+      stickerInstantBody(id).then((d) => {
+        if (!d || !d.updatedAt || hoverEl !== tip) return;
+        const row = tip.querySelector('.mt-m');
+        if (!row || row.querySelector('[data-upd]')) return;
+        const span = document.createElement('span');
+        span.dataset.upd = '1';
+        span.textContent = `原文更新于 ${fmtWhen(d.updatedAt)}`;
+        row.appendChild(span);
+      }).catch(() => { /* ignore */ });
+    }
   }
 }
 
@@ -11062,6 +11363,7 @@ async function stickerInstantBody(id) {
   return {
     boardName: (boardList().find((b) => b.id === bid) || {}).name || '剪贴板',
     text,
+    updatedAt: Number(st.updatedAt) || Number(st.createdAt) || 0,
   };
 }
 
@@ -11260,6 +11562,7 @@ function initPreview(ctx) {
 //   @[显示文字](shelf:收藏id@1699999999999)
 //   @[显示文字](sticker:板子id/贴纸id@1699999999999)
 // 末尾的 @毫秒 是"什么时候引用的"，可以没有（老数据就没有）。
+// 行首多一个 ! 就是「整段引用」：@![显示](note:id@ms)，独占一段。
 // 编辑时 token 变成一枚不可拆的 chip（@ 自动消失），预览与导出仍是普通文本。
 
 
@@ -11295,6 +11598,17 @@ function mentionDisplay(kind, id) {
   return '引用';
 }
 
+/** 整段引用要摘的那一段：能同步拿到的就给，拿不到（贴纸要解密）就留空。 */
+function quoteTextOf(kind, id, max = 240) {
+  let text = '';
+  if (kind === 'note') text = (find('notes', id) || {}).body || '';
+  else if (kind === 'journal') {
+    const j = list('journal').find((x) => x.date === id);
+    text = (j || {}).body || '';
+  } else if (kind === 'shelf') text = (find('shelf', id) || {}).note || '';
+  return stripMd(text).replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
 /* ---------- 富文本：token <-> DOM ---------- */
 function mentionEl(kind, id, display, at) {
   const span = document.createElement('span');
@@ -11314,22 +11628,42 @@ function mentionEl(kind, id, display, at) {
 /** 给贴纸这种一次性渲染 HTML 的地方用：把 token 直接拼成带 chip 的字符串。 */
 function richHtml(text) {
   const src = String(text || '');
-  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  const re = /@(!?)\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
   let out = '';
   let last = 0;
   let m;
   while ((m = re.exec(src))) {
     if (m.index > last) out += esc(src.slice(last, m.index)).replace(/\n/g, '<br>');
     if (m[0].startsWith('![')) {
-      out += `<img class="rich-img" src="${m[5]}" alt="">`;
+      out += `<img class="rich-img" src="${m[6]}" alt="">`;
+    } else if (m[1]) {
+      const body = quoteTextOf(m[3], m[4]);
+      out += `<div class="mention-bq" contenteditable="false" data-mk="${m[3]}" data-mid="${esc(m[4])}"${m[5] ? ` data-at="${m[5]}"` : ''} data-display="${esc(m[2] || KIND_LABEL[m[3]])}">
+        ${body ? `<blockquote>${esc(body)}${body.length >= 240 ? '…' : ''}</blockquote>` : ''}
+        <cite>${esc(m[2] || KIND_LABEL[m[3]])}</cite></div>`;
     } else {
-      const atAttr = m[4] ? ` data-at="${m[4]}"` : '';
-      out += `<span class="mention" contenteditable="false" role="link" tabindex="0" data-mk="${m[2]}" data-mid="${esc(m[3])}"${atAttr} data-display="${esc(m[1] || KIND_LABEL[m[2]])}">${esc(m[1] || KIND_LABEL[m[2]])}</span>`;
+      const atAttr = m[5] ? ` data-at="${m[5]}"` : '';
+      out += `<span class="mention" contenteditable="false" role="link" tabindex="0" data-mk="${m[3]}" data-mid="${esc(m[4])}"${atAttr} data-display="${esc(m[2] || KIND_LABEL[m[3]])}">${esc(m[2] || KIND_LABEL[m[3]])}</span>`;
     }
     last = re.lastIndex;
   }
   if (last < src.length) out += esc(src.slice(last)).replace(/\n/g, '<br>');
   return out;
+}
+
+/** 整段引用：一小段原文 + 出处。和 chip 一样不可编辑，但独占一块。 */
+function mentionBlockEl(kind, id, display, at) {
+  const el = document.createElement('div');
+  el.className = 'mention-bq';
+  el.contentEditable = 'false';
+  el.dataset.mk = kind;
+  el.dataset.mid = id;
+  el.dataset.display = display;
+  if (Number(at) > 0) el.dataset.at = String(Math.round(Number(at)));
+  const body = quoteTextOf(kind, id);
+  el.innerHTML = `${body ? `<blockquote>${esc(body)}${body.length >= 240 ? '…' : ''}</blockquote>` : ''}
+    <cite>${esc(display || KIND_LABEL[kind] || '引用')}</cite>`;
+  return el;
 }
 
 function appendText(root, text) {
@@ -11345,19 +11679,24 @@ function fillRich(root, text) {
   if (!root) return;
   root.innerHTML = '';
   const src = String(text || '');
-  const re = /@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
+  const re = /@(!?)\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\n]+)(?:@(\d{10,}))?\)|!\[[^\]]*\]\((data:image\/[^)\s]+)\)/g;
   let last = 0;
   let m;
   while ((m = re.exec(src))) {
     if (m.index > last) appendText(root, src.slice(last, m.index));
     if (m[0].startsWith('![')) {
       const img = document.createElement('img');
-      img.src = m[5];
+      img.src = m[6];
       img.alt = '';
       img.className = 'rich-img';
       root.appendChild(img);
+    } else if (m[1]) {
+      const blk = mentionBlockEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]);
+      if (root.lastChild && root.lastChild.nodeName === 'BR') root.lastChild.remove();
+      root.appendChild(blk);
+      root.appendChild(document.createElement('br'));
     } else {
-      root.appendChild(mentionEl(m[2], m[3], m[1] || KIND_LABEL[m[2]], m[4]));
+      root.appendChild(mentionEl(m[3], m[4], m[2] || KIND_LABEL[m[3]], m[5]));
     }
     last = re.lastIndex;
   }
@@ -11373,6 +11712,11 @@ function richToText(root) {
       if (child.nodeType === 3) { out += child.nodeValue.replace(/\u00a0/g, ' '); continue; }
       if (child.nodeType !== 1) continue;
       const el = child;
+      if (el.classList && el.classList.contains('mention-bq')) {
+        const tok = mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || '', el.dataset.at);
+        out += `${out.trim() ? '\n\n' : ''}${tok.replace('@[', '@![')}\n\n`;
+        continue;
+      }
       if (el.classList && el.classList.contains('mention')) {
         out += mentionToken(el.dataset.mk, el.dataset.mid, el.dataset.display || el.textContent, el.dataset.at);
         continue;
@@ -11469,6 +11813,38 @@ function insertRichMention(el, { kind, id, display }, { range = null, ask = fals
   return chip;
 }
 
+/** 插入一整段引用（独占一段）。 */
+function insertRichBlock(el, { kind, id, display }) {
+  if (!el) return null;
+  el.focus();
+  const sel = window.getSelection();
+  const cur = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  const use = savedRange && el.contains(savedRange.startContainer) ? savedRange
+    : (cur && el.contains(cur.startContainer) ? cur : null);
+  const r = use || null;
+  if (r) {
+    sel.removeAllRanges();
+    sel.addRange(r);
+    r.deleteContents();
+  }
+  const blk = mentionBlockEl(kind, id, display || mentionDisplay(kind, id), Date.now());
+  const br = document.createElement('br');
+  if (r) {
+    r.insertNode(br);
+    r.insertNode(blk);
+    r.setStartAfter(br);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  } else {
+    el.appendChild(blk);
+    el.appendChild(br);
+  }
+  savedRange = null;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  return blk;
+}
+
 function insertRichImage(el, src) {
   if (!el || !src) return;
   el.focus();
@@ -11509,7 +11885,9 @@ function popShell(title, placeholder) {
   popEl.innerHTML = `
     <div class="ref-bg"></div>
     <div class="ref-card" role="dialog" aria-label="${esc(title)}">
-      <div class="ref-head">${esc(title)}<button class="btn quiet icon" data-refclose aria-label="关闭">${icon('x', 14)}</button></div>
+      <div class="ref-head">${esc(title)}
+        <button type="button" class="ref-block" data-refblock title="整段引用：把原文摘一小段嵌进来">整段</button>
+        <button class="btn quiet icon" data-refclose aria-label="关闭">${icon('x', 14)}</button></div>
       <input class="ref-input" placeholder="${esc(placeholder)}" aria-label="搜索">
       <div class="ref-list"></div>
       <div class="ref-foot">↑↓ 选择 · ↵ 插入 · esc 取消</div>
@@ -11602,7 +11980,14 @@ function openRefPicker(kind, { onPick, title, exclude = '' } = {}) {
   const host = popShell(title || `引用${KIND_LABEL[kind] || ''}`, '搜索标题或内容');
   let items = [];
   let ready = false;
-  const pick = (it) => { if (!it) return; closePop(); onPick?.(it); };
+  let blockMode = false;
+  const blockBtn = host.querySelector('[data-refblock]');
+  blockBtn.onclick = (e) => {
+    e.preventDefault();
+    blockMode = !blockMode;
+    blockBtn.classList.toggle('on', blockMode);
+  };
+  const pick = (it) => { if (!it) return; closePop(); onPick?.({ ...it, block: blockMode }); };
   let active = 0;
   const hitsNow = () => {
     const q = host.querySelector('.ref-input').value.trim().toLowerCase();
@@ -11867,7 +12252,8 @@ function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = 
       openRefPicker(atKind, {
         exclude: excludeNote,
         onPick: (it) => {
-          insertRichMention(el, it, { ask: true });
+          if (it.block) insertRichBlock(el, it);
+          else insertRichMention(el, it, { ask: true });
           onChange?.();
         },
       });
@@ -11877,7 +12263,8 @@ function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = 
       openSlashPalette({
         onPick: (kind) => openRefPicker(kind, {
           onPick: (it) => {
-            insertRichMention(el, it, { ask: true });
+            if (it.block) insertRichBlock(el, it);
+            else insertRichMention(el, it, { ask: true });
             onChange?.();
           },
         }),
@@ -12379,6 +12766,7 @@ const st = {
   sel: null,
   multi: new Set(),   // 框选 / ⇧点击选中的其它贴纸
   editing: null,
+  kanban: false,
   zoom: 0.85,
   bg: 'dots',      // 板子底：点阵 / 方格 / 木桌 / 亚麻 / 纯色
   grid: 0,         // 吸附网格，0 = 关
@@ -14378,6 +14766,7 @@ function renderBoard(ctx) {
     st.undo = [];
     st.redo = [];
     st.editing = null;
+    st.kanban = false;
     st.error = '';
     st.over = { x: 0, y: 0 };
     st.log = [];
@@ -14500,6 +14889,8 @@ function renderBoard(ctx) {
           <button class="btn quiet icon" id="bUndo" title="撤销 ⌘Z">${icon('undo', 15)}</button>
           <button class="btn quiet icon" id="bRedo" title="重做 ⇧⌘Z" style="transform:scaleX(-1)">${icon('undo', 15)}</button>
           <span class="bar-sep"></span>
+          <button class="btn ghost sm" id="bKanbanBtn" title="按分组排成几列">${icon('grid', 14)} 看板</button>
+          <button class="btn ghost sm" id="bPresentBtn" title="一张张讲（← → 翻，Esc 退出）">${icon('play', 14)} 演示</button>
           <button class="btn sm" id="bAdd">${icon('plus', 15)} 贴纸</button>
         </div>
       </div>
@@ -14508,6 +14899,7 @@ function renderBoard(ctx) {
       <div class="b-trays" id="bTrays"></div>
       <div class="toc-back" id="bTocBack" hidden></div>
       <div class="board-main">
+      <div class="kanban" id="bKanban" hidden></div>
       <div class="board-view" id="bv">
         <div class="board-surface" id="bs" style="width:${Math.round(world.w * z)}px;height:${Math.round(world.h * z)}px">
           <div class="board-stage" id="bst" style="width:${world.w}px;height:${world.h}px;transform:scale(${z});--z:${z}">
@@ -14898,13 +15290,18 @@ function bindCanvas(root, ctx) {
         const cx = mx - (dy / len) * off;
         const cy = my + (dx / len) * off;
         const straight = style === 'line' || style === 'thick';
-        const d = straight
-          ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(p2.x)} ${fmt(p2.y)}`
-          : `M ${fmt(p1.x)} ${fmt(p1.y)} Q ${fmt(cx)} ${fmt(cy)} ${fmt(p2.x)} ${fmt(p2.y)}`;
+        const elbow = style === 'elbow';
+        const ex = (p1.x + p2.x) / 2;
+        const d = elbow
+          ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(ex)} ${fmt(p1.y)} L ${fmt(ex)} ${fmt(p2.y)} L ${fmt(p2.x)} ${fmt(p2.y)}`
+          : straight
+            ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(p2.x)} ${fmt(p2.y)}`
+            : `M ${fmt(p1.x)} ${fmt(p1.y)} Q ${fmt(cx)} ${fmt(cy)} ${fmt(p2.x)} ${fmt(p2.y)}`;
         segs.push({ d, arrow: true });
         parts.push(`<path class="${cls}" data-id="${l.id}" d="${d}" marker-end="url(#arw)"${l.both ? ' marker-start="url(#arw)"' : ''}></path>`);
         parts.push(`<circle class="ln-dot" cx="${fmt(p1.x)}" cy="${fmt(p1.y)}" r="2.6"></circle>`);
-        labelAt = straight ? { x: mx, y: my } : { x: mx + (cx - mx) * 0.5, y: my + (cy - my) * 0.5 };
+        labelAt = elbow ? { x: ex, y: (p1.y + p2.y) / 2 }
+          : straight ? { x: mx, y: my } : { x: mx + (cx - mx) * 0.5, y: my + (cy - my) * 0.5 };
       } else {
         /* 一条线从 a 出发，走一段主干，在一个「叉口」分成几支，各指向一张纸 */
         let sx = 0;
@@ -14931,9 +15328,12 @@ function bindCanvas(root, ctx) {
         const m1x = (p1.x + fx) / 2 - uy * bend;
         const m1y = (p1.y + fy) / 2 + ux * bend;
         const straight = style === 'line' || style === 'thick';
-        const mainD = straight
-          ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(fx)} ${fmt(fy)}`
-          : `M ${fmt(p1.x)} ${fmt(p1.y)} Q ${fmt(m1x)} ${fmt(m1y)} ${fmt(fx)} ${fmt(fy)}`;
+        const mmx = (p1.x + fx) / 2;
+        const mainD = style === 'elbow'
+          ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(mmx)} ${fmt(p1.y)} L ${fmt(mmx)} ${fmt(fy)} L ${fmt(fx)} ${fmt(fy)}`
+          : straight
+            ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(fx)} ${fmt(fy)}`
+            : `M ${fmt(p1.x)} ${fmt(p1.y)} Q ${fmt(m1x)} ${fmt(m1y)} ${fmt(fx)} ${fmt(fy)}`;
         segs.push({ d: mainD, arrow: false });
         parts.push(`<path class="${cls}" data-id="${l.id}" d="${mainD}"></path>`);
         parts.push(`<circle class="ln-dot" cx="${fmt(p1.x)}" cy="${fmt(p1.y)}" r="2.6"></circle>`);
@@ -14948,9 +15348,12 @@ function bindCanvas(root, ctx) {
           const off = Math.min(38, len * 0.14) * side;
           const cx = (fx + p2.x) / 2 - (dy / len) * off;
           const cy = (fy + p2.y) / 2 + (dx / len) * off;
-          const d = straight
-            ? `M ${fmt(fx)} ${fmt(fy)} L ${fmt(p2.x)} ${fmt(p2.y)}`
-            : `M ${fmt(fx)} ${fmt(fy)} Q ${fmt(cx)} ${fmt(cy)} ${fmt(p2.x)} ${fmt(p2.y)}`;
+          const bx = (fx + p2.x) / 2;
+          const d = style === 'elbow'
+            ? `M ${fmt(fx)} ${fmt(fy)} L ${fmt(bx)} ${fmt(fy)} L ${fmt(bx)} ${fmt(p2.y)} L ${fmt(p2.x)} ${fmt(p2.y)}`
+            : straight
+              ? `M ${fmt(fx)} ${fmt(fy)} L ${fmt(p2.x)} ${fmt(p2.y)}`
+              : `M ${fmt(fx)} ${fmt(fy)} Q ${fmt(cx)} ${fmt(cy)} ${fmt(p2.x)} ${fmt(p2.y)}`;
           segs.push({ d, arrow: true });
           parts.push(`<path class="${cls}" data-id="${l.id}" d="${d}" marker-end="url(#arw)"${l.both ? ' marker-start="url(#arw)"' : ''}></path>`);
         });
@@ -15318,6 +15721,8 @@ function bindCanvas(root, ctx) {
       // 边框本身也能拖
       frame.addEventListener('pointerdown', (e) => {
         if (e.target.closest('.bg-head') || e.target.closest('[data-gfold]')) return;
+        // ⇧ / ⌘ 点选时别顺手把整组拖起来，否则刚加进选择的那张会被组拖重置
+        if (e.shiftKey || e.metaKey || e.ctrlKey) return;
         startGroupDrag(e, frame);
       });
       // 收成一摞之后，双击框里那张纸也能摊开
@@ -15329,6 +15734,174 @@ function bindCanvas(root, ctx) {
     });
     applyGroupVisibility();
   }
+
+  /* ==================== 看板视图 ====================
+     分组框就是列：一张纸属于哪一组，就落在哪一列。拖动一张卡片到另一列，
+     等于把它挪进那个分组——数据还是同一份，只是换了个看法。
+     ==================================================== */
+  const kbEl = root.querySelector('#bKanban');
+  const kanbanBtn = root.querySelector('#bKanbanBtn');
+  const stickerTitle = (s) => {
+    const t = String(s.text || '').replace(/@\[[^\]]*\]\([^)]*\)/g, ' ').replace(/[#>*_`]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (t) return t.slice(0, 60);
+    if (s.kind === 'todo') return (s.items || []).map((i) => i.text).filter(Boolean)[0] || '待办';
+    if (s.kind === 'photo') return s.text || '一张照片';
+    if (s.kind === 'swatch') return '色板';
+    return '（空白）';
+  };
+  const kbCard = (s) => `
+    <button type="button" class="kb-card" draggable="true" data-kid="${s.id}">
+      <i class="kb-dot" style="background:${PAPER_TINT[safePaper(s.paper)] || '#f6e6a4'}"></i>
+      <span class="kb-t">${esc(stickerTitle(s))}</span>
+      ${s.due ? `<em class="kb-due">${esc(String(s.due).slice(5))}</em>` : ''}
+    </button>`;
+
+  const paintKanban = () => {
+    if (!kbEl) return;
+    kbEl.hidden = !st.kanban;
+    const view = root.querySelector('#bv');
+    if (view) view.style.display = st.kanban ? 'none' : '';
+    kanbanBtn?.classList.toggle('on', !!st.kanban);
+    if (!st.kanban) return;
+    const alive = st.stickers.filter((s) => !isArchived(s));
+    const inGroup = new Set(st.groups.flatMap((g) => g.ids || []));
+    const cols = [
+      ...st.groups.map((g) => ({
+        id: g.id, name: g.name || '一组', color: g.color || GROUP_COLORS[0],
+        list: (g.ids || []).map(byId).filter((s) => s && !isArchived(s)),
+      })),
+      { id: '', name: '未分组', color: 'transparent', list: alive.filter((s) => !inGroup.has(s.id)) },
+    ];
+    kbEl.innerHTML = `
+      <div class="kb-bar">
+        <b>看板</b>
+        <span class="hint">拖动卡片换分组 · 点一下回画布定位</span>
+        <button class="btn ghost sm" id="kbBack" style="margin-left:auto">${icon('chevL', 13)} 回画布</button>
+      </div>
+      <div class="kb-cols">
+        ${cols.map((c) => `<section class="kb-col" data-col="${esc(c.id)}" style="--kc:${c.color}">
+          <header><i></i><span>${esc(c.name)}</span><b>${c.list.length}</b></header>
+          <div class="kb-list" data-drop="${esc(c.id)}">
+            ${c.list.map(kbCard).join('')}
+            ${c.list.length ? '' : '<p class="kb-empty">拖一张过来</p>'}
+          </div>
+        </section>`).join('')}
+      </div>`;
+
+    kbEl.querySelector('#kbBack').onclick = () => { st.kanban = false; paintKanban(); };
+    let dragId = '';
+    kbEl.querySelectorAll('[data-kid]').forEach((card) => {
+      card.addEventListener('dragstart', (e) => {
+        dragId = card.dataset.kid;
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', dragId); } catch { /* ignore */ }
+        card.classList.add('dragging');
+      });
+      card.addEventListener('dragend', () => { card.classList.remove('dragging'); dragId = ''; });
+      card.onclick = () => {
+        st.kanban = false;
+        paintKanban();
+        select(card.dataset.kid);
+        const s = byId(card.dataset.kid);
+        if (s) {
+          view.scrollTo({ left: Math.max(0, s.x * st.zoom - view.clientWidth / 2 + s.w), top: Math.max(0, s.y * st.zoom - view.clientHeight / 2), behavior: 'smooth' });
+        }
+      };
+    });
+    kbEl.querySelectorAll('[data-drop]').forEach((zone) => {
+      zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zone.classList.remove('over');
+        const id = dragId || e.dataTransfer.getData('text/plain');
+        if (!id) return;
+        moveToGroup(id, zone.dataset.drop);
+      });
+    });
+  };
+
+  /* ==================== 演示模式 ====================
+     全屏一张张看：把画布上的那张纸克隆过来、等比放大。
+     不重新排版，所以颜色、折角、印章、照片都和板子上看到的一模一样。
+     ==================================================== */
+  const openPresent = () => {
+    const ids = (st.order.length ? st.order : st.stickers.slice().sort((a, b) => (a.z || 1) - (b.z || 1)).map((s) => s.id))
+      .filter((id) => { const s = byId(id); return s && !isArchived(s); });
+    if (!ids.length) return toast('这块板子还是空的');
+    let i = 0;
+    const host = document.createElement('div');
+    host.className = 'ps-wrap';
+    host.innerHTML = `
+      <div class="ps-bg"></div>
+      <div class="ps-stage"><div class="ps-card" id="psCard"></div></div>
+      <button type="button" class="ps-nav prev" data-ps="prev" aria-label="上一张">${icon('chevL', 20)}</button>
+      <button type="button" class="ps-nav next" data-ps="next" aria-label="下一张">${icon('chevR', 20)}</button>
+      <div class="ps-foot"><span id="psN"></span><i>← → 翻页 · Esc 退出</i></div>`;
+    document.body.appendChild(host);
+    document.body.classList.add('presenting');
+    const card = host.querySelector('#psCard');
+
+    const paint = () => {
+      const s = byId(ids[i]);
+      if (!s) return;
+      const src = els.get(s.id);
+      card.innerHTML = '';
+      if (!src) return;
+      const clone = src.cloneNode(true);
+      clone.classList.remove('sel', 'msel', 'editing', 'fresh', 'dragging', 'in-stack');
+      clone.style.position = 'relative';
+      clone.style.left = '0';
+      clone.style.top = '0';
+      clone.style.margin = '0';
+      clone.style.transformOrigin = 'top left';
+      const k = Math.min((window.innerWidth * 0.74) / s.w, (window.innerHeight * 0.66) / s.h, 2.6);
+      clone.style.transform = `scale(${k})`;
+      card.style.width = `${Math.round(s.w * k)}px`;
+      card.style.height = `${Math.round(s.h * k)}px`;
+      card.appendChild(clone);
+      host.querySelector('#psN').textContent = `${i + 1} / ${ids.length}`;
+      host.classList.toggle('solo', ids.length === 1);
+    };
+    const go = (d) => {
+      i = Math.max(0, Math.min(ids.length - 1, i + d));
+      paint();
+      SND.pageTurn();
+    };
+    const close = () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.body.classList.remove('presenting');
+      host.remove();
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+      else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    host.querySelector('[data-ps="prev"]').onclick = (e) => { e.stopPropagation(); go(-1); };
+    host.querySelector('[data-ps="next"]').onclick = (e) => { e.stopPropagation(); go(1); };
+    host.querySelector('.ps-bg').onclick = close;
+    paint();
+  };
+
+  const moveToGroup = (sid, gid) => {
+    const s = byId(sid);
+    if (!s) return;
+    const from = st.groups.find((g) => (g.ids || []).includes(sid));
+    if ((gid && from?.id === gid) || (!gid && !from)) return;
+    pushUndo('换分组');
+    st.groups.forEach((g) => { g.ids = (g.ids || []).filter((x) => x !== sid); });
+    st.groups = st.groups.filter((g) => (g.ids || []).length);
+    if (gid) {
+      const g = st.groups.find((x) => x.id === gid);
+      if (g) g.ids = [...(g.ids || []), sid];
+    }
+    persist();
+    paintGroups();
+    paintKanban();
+    SND.tick();
+  };
 
   const setCollapsed = (g, on) => {
     pushUndo(on ? '收成一摞' : '摊开');
@@ -15622,6 +16195,7 @@ function bindCanvas(root, ctx) {
   const LINK_STYLES = [
     { id: 'curve', label: '曲线' },
     { id: 'line', label: '直线' },
+    { id: 'elbow', label: '折线' },
     { id: 'dashed', label: '虚线' },
     { id: 'thick', label: '粗线' },
   ];
@@ -15814,7 +16388,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         {
           label: '翻转弯曲方向',
           icon: 'flip',
-          disabled: safeLinkStyle(l.style) === 'line' || safeLinkStyle(l.style) === 'thick',
+          disabled: ['line', 'thick', 'elbow'].includes(safeLinkStyle(l.style)),
           onClick: () => {
             pushUndo('翻转弯曲');
             const side = l.bend ? (l.bend > 0 ? 1 : -1) : ((l.id || '').charCodeAt(0) % 2 ? 1 : -1);
@@ -16714,6 +17288,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       </div>
       <div class="stk-grp">
         ${pill('paper', '纸', '换纸')}
+        ${pill('mfont', '字', '换字体')}
       </div>
       <div class="stk-grp">
         <button class="btn quiet icon" data-m="alignL" title="左对齐">${icon('alignL', 15)}</button>
@@ -16730,6 +17305,8 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         <button class="btn quiet icon" data-m="dup" title="复制这些">${icon('copy', 15)}</button>
         <button class="btn quiet icon" data-m="link" title="把它们串起来">${icon('spark', 15)}</button>
         <button class="btn quiet icon" data-m="due" title="给这些设到期">${icon('bell', 15)}</button>
+        <button class="btn quiet icon" data-m="lock" title="锁住位置">${icon('lock', 15)}</button>
+        <button class="btn quiet icon" data-m="png" title="把这几张导出成一张图">${icon('download', 15)}</button>
         <button class="btn quiet icon" data-m="archive" title="归档这些（不删，随时放回来）">${icon('archive', 15)}</button>
         <button class="btn quiet icon" data-m="del" title="撕掉这些 Del">${icon('trash', 15)}</button>
       </div>`;
@@ -16842,6 +17419,46 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     p.querySelectorAll('[data-ink]').forEach((b) => b.onclick = () => save(() => { s.ink = b.dataset.ink; }));
   };
 
+  /* 多选时的"字"：只给字体 / 字号 / 对齐，一次改一片 */
+  const popFontMany = (anchor, list) => {
+    const first = list[0] || {};
+    const p = openPop(anchor, `
+      <div class="po-h">字体 · ${list.length} 张</div>
+      <div class="po-fonts" data-fonts-grid>
+        ${FONTS.map((f) => `<button type="button" class="po-font${safeFont(first.font) === f.id ? ' on' : ''}" data-fk="${f.id}" title="${f.label}"><span style="font-family:${f.css}">${f.label}</span></button>`).join('')}
+      </div>
+      <div class="po-h">字号</div>
+      <div class="po-seg-row">${segBtns(SIZES, safeSize(first.size), 'sz')}</div>
+      <div class="po-h">对齐</div>
+      <div class="po-seg-row">
+        <button type="button" class="po-seg${first.align === 'left' ? ' on' : ''}" data-al="left">左</button>
+        <button type="button" class="po-seg${first.align === 'center' ? ' on' : ''}" data-al="center">中</button>
+        <button type="button" class="po-seg${first.align === 'right' ? ' on' : ''}" data-al="right">右</button>
+      </div>`, 'tall');
+    const seg = (attr, val) => p.querySelectorAll(`[data-${attr}]`).forEach((b) => {
+      b.classList.toggle('on', String(b.dataset[attr]) === String(val));
+    });
+    const save = (fn) => {
+      pushUndo('批量改排版');
+      list.forEach((it) => { fn(it); applyLook(it); });
+      persist();
+      renderToolbar();
+    };
+    p.querySelectorAll('[data-fk]').forEach((b) => b.onclick = () => {
+      save((it) => { it.font = b.dataset.fk; });
+      p.querySelectorAll('[data-fk]').forEach((x) => x.classList.toggle('on', x === b));
+      SND.pageTurn();
+    });
+    p.querySelectorAll('[data-sz]').forEach((b) => b.onclick = () => {
+      save((it) => { it.size = Number(b.dataset.sz); });
+      seg('sz', b.dataset.sz);
+    });
+    p.querySelectorAll('[data-al]').forEach((b) => b.onclick = () => {
+      save((it) => { it.align = b.dataset.al; });
+      seg('al', b.dataset.al);
+    });
+  };
+
   const popShape = (anchor, s) => {
     const p = openPop(anchor, `
       <div class="po-h">纸张形态</div>
@@ -16895,9 +17512,22 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
 
     const paperPill = toolbar.querySelector('[data-pop="paper"]');
     if (paperPill) paperPill.onclick = () => popPaper(paperPill, null, items());
+    const fontPill = toolbar.querySelector('[data-pop="mfont"]');
+    if (fontPill) fontPill.onclick = () => popFontMany(fontPill, items());
 
     toolbar.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => {
       const mode = b.dataset.m;
+      if (mode === 'lock') {
+        const list = items();
+        const lock = !list.every((s) => s.locked);
+        pushUndo(lock ? '锁住这几张' : '解锁这几张');
+        list.forEach((s) => { s.locked = lock; });
+        persist();
+        ctx.rerender();
+        toast(lock ? '锁住了，不会再被拖动' : '解锁了');
+        return;
+      }
+      if (mode === 'png') { exportPng(items().map((s) => s.id)).catch((e) => toast('导出失败：' + e.message, 'err')); return; }
       if (mode === 'dup') { duplicateMany(items()); return; }
       if (mode === 'del') { tearMany(items()); return; }
       if (mode === 'link') { chainLinks(items()); return; }
@@ -20320,6 +20950,15 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur(); });
 
   root.querySelector('#bAdd').onclick = () => openTemplates(ctx, view, surface, stage);
+  root.querySelector('#bKanbanBtn')?.addEventListener('click', () => {
+    st.kanban = !st.kanban;
+    if (st.kanban) deselect();
+    paintKanban();
+    SND.tick();
+    if (st.kanban) toast('看板：拖动卡片换分组');
+  });
+  root.querySelector('#bPresentBtn')?.addEventListener('click', () => openPresent());
+  paintKanban();
   root.querySelector('#bPrint').onclick = () => window.print();
   root.querySelector('#bArrange').onclick = () => openArrange(arrange);
   root.querySelector('#bUndo').onclick = doUndo;
@@ -22112,10 +22751,11 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     return out;
   };
 
-  const exportPng = async () => {
-    if (!st.stickers.length) return toast('这块板子还是空的');
+  const exportPng = async (only = null) => {
+    const pick = only && only.length ? st.stickers.filter((s) => only.includes(s.id)) : st.stickers;
+    if (!pick.length) return toast('这块板子还是空的');
     if (typeof document.fonts?.ready?.then === 'function') await document.fonts.ready.catch(() => {});
-    const box = unionOf(st.stickers.map((s) => s.id));
+    const box = unionOf(pick.map((s) => s.id));
     const pad = 56;
     const W = Math.ceil(box.w + pad * 2);
     const H = Math.ceil(box.h + pad * 2);
@@ -22146,14 +22786,14 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     }
 
     const imgs = {};
-    await Promise.all(st.stickers.filter((s) => s.image).map(async (s) => { imgs[s.id] = await loadImage(s.image); }));
+    await Promise.all(pick.filter((s) => s.image).map(async (s) => { imgs[s.id] = await loadImage(s.image); }));
 
     const fontOf = (s, size) => {
       const f = FONTS.find((x) => x.id === safeFont(s.font)) || FONTS[0];
       return `500 ${Math.round(size)}px ${f.css}`;
     };
 
-    for (const s of st.stickers.slice().sort((a, b) => (a.z || 1) - (b.z || 1))) {
+    for (const s of pick.slice().sort((a, b) => (a.z || 1) - (b.z || 1))) {
       const tint = PAPER_TINT[safePaper(s.paper)];
       g.save();
       g.translate(s.x - box.x + pad + s.w / 2, s.y - box.y + pad + s.h / 2);
@@ -23078,11 +23718,13 @@ function openDay(iso, idx, ctx) {
       <div class="day-sec"><h4>待办 <span class="cnt" data-count="todos">${b.todos.filter((t) => t.status === 'done').length}/${b.todos.length}</span></h4>
         ${b.todos.length ? b.todos.map((t) => {
           const p = todoProgress(t);
-          const locked = !!(p && p.done < p.total && t.status !== 'done');
+          const dep = t.after ? list('todos').find((x) => x.id === t.after) : null;
+          const waiting = !!(dep && dep.status !== 'done');
+          const locked = !!(p && p.done < p.total && t.status !== 'done') || waiting;
           return `<button type="button" class="li day-todo${t.status === 'done' ? ' done' : ''}"
           data-tday="${t.id}" role="checkbox" aria-checked="${t.status === 'done' ? 'true' : 'false'}"
           ${locked ? 'disabled aria-disabled="true"' : ''}
-          title="${locked ? '先把子任务做完' : `点一下${t.status === 'done' ? '取消完成' : '标记完成'}`}">
+          title="${waiting ? `等《${esc(dep.title || '那一项')}》做完` : locked ? '先把子任务做完' : `点一下${t.status === 'done' ? '取消完成' : '标记完成'}`}">
           <span class="check ${t.status === 'done' ? 'on' : ''} ${locked ? 'locked' : ''}">${icon('check', 10)}</span>
           <div class="li-main"><span class="li-title${t.status === 'done' ? ' strike' : ''}">${esc(t.title)}</span>
           ${(t.place || t.people) ? `<span class="li-sub">${[t.place, t.people ? `与 ${t.people}` : ''].filter(Boolean).map(esc).join(' · ')}</span>` : ''}</div>
@@ -23772,6 +24414,25 @@ function head(eyebrow, title, actions = '') {
 
 function emptyState(quote, action = '') {
   return `<div class="empty"><div class="q">${esc(quote)}</div>${action ? `<div class="e-act">${action}</div>` : ''}</div>`;
+}
+
+/** 这张纸在等谁：返回那个还没做完的待办（没有就 null）。 */
+function todoWaiting(t) {
+  if (!t || !t.after) return null;
+  const dep = find('todos', t.after);
+  if (!dep) return null;
+  return dep.status === 'done' ? null : dep;
+}
+function wouldLoop(todoId, afterId) {
+  let cur = afterId;
+  const seen = new Set();
+  while (cur && !seen.has(cur)) {
+    if (cur === todoId) return true;
+    seen.add(cur);
+    const t = find('todos', cur);
+    cur = t && t.after;
+  }
+  return false;
 }
 
 function priDot(p) {
@@ -24564,6 +25225,62 @@ function runCheckup() {
     if (!tagMap.has(k)) tagMap.set(k, new Set());
     tagMap.get(k).add(String(tag));
   }));
+  /* 指向已删内容的引用（断链） */
+  const noteIds = new Set(list('notes').map((n) => n.id));
+  const shelfIds = new Set(list('shelf').map((x) => x.id));
+  const jDates = new Set(list('journal').map((j) => j.date));
+  const broken = [];
+  const scanRefs = (text, where) => {
+    const re = /@!?\[[^\]\n]*\]\((note|journal|shelf):([^)@\n]+)/g;
+    let m;
+    while ((m = re.exec(String(text || '')))) {
+      const ok = m[1] === 'note' ? noteIds.has(m[2]) : m[1] === 'shelf' ? shelfIds.has(m[2]) : jDates.has(m[2]);
+      if (!ok) broken.push({ where, kind: m[1], id: m[2] });
+    }
+  };
+  list('notes').forEach((n) => scanRefs(n.body, '笔记'));
+  list('journal').forEach((j) => scanRefs(j.body, '日记'));
+  list('shelf').forEach((x) => scanRefs(x.note, '收藏'));
+  if (broken.length) {
+    issues.push({
+      id: 'broken', title: '指向已删内容的引用', count: broken.length,
+      detail: `${broken.slice(0, 2).map((b) => `${b.where}里的 ${b.kind}:${b.id}`).join('；')} 等，点开会是空的`,
+      go: '#/search',
+    });
+  }
+
+  /* 重复的记录：同一类型、同一天、同标题 */
+  const dupKey = (r, dateKey) => `${(r.title || r.name || '').trim()}|${r[dateKey] || ''}`;
+  const dupGroups = (arr, dateKey, label, go) => {
+    const m = new Map();
+    arr.forEach((r) => {
+      const k = dupKey(r, dateKey);
+      if (!k.split('|')[0]) return;
+      m.set(k, (m.get(k) || []).concat(r));
+    });
+    const dups = [...m.values()].filter((g) => g.length > 1);
+    if (!dups.length) return;
+    const extra = dups.reduce((n, g) => n + g.length - 1, 0);
+    issues.push({
+      id: 'dup' + label, title: `重复的${label}`, count: extra,
+      detail: `${dups.slice(0, 2).map((g) => `「${g[0].title || g[0].name}」${g.length} 条`).join('；')} 等`,
+      go,
+    });
+  };
+  dupGroups(list('notes'), 'updatedAt', '笔记', '#/notes');
+  dupGroups(list('shelf'), 'finishedAt', '收藏', '#/shelf');
+
+  /* 太大的图片：单张超过 900KB 的照片会拖慢同步 */
+  const bigImgs = list('shelf').filter((x) => String(x.cover || '').length > 900000)
+    .concat(list('notes').filter((n) => String(n.body || '').length > 1200000).map((n) => ({ ...n, cover: n.body })));
+  if (bigImgs.length) {
+    issues.push({
+      id: 'bigimg', title: '体积过大的图片 / 正文', count: bigImgs.length,
+      detail: '单条超过约 1MB，同步和打开都会变慢；可以换一张小一点的图',
+      go: '#/shelf',
+    });
+  }
+
   const dupTags = [...tagMap.values()].filter((s) => s.size > 1);
   if (dupTags.length) {
     issues.push({ id: 'tags', title: '重复的标签', count: dupTags.length, detail: `${dupTags.slice(0, 3).map((s) => [...s].join(' / ')).join('；')} 这类只差大小写或空格`, go: '#/search' });
@@ -24989,7 +25706,14 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
           <div class="md" id="nPreview" hidden style="min-height:44vh"></div>
         </div>
       </div>
-      <aside class="note-rel" id="nRel" aria-label="关系"></aside>
+      <aside class="note-side">
+        <div class="ns-tabs" role="tablist">
+          <button type="button" class="ns-tab on" data-nstab="rel">关系</button>
+          <button type="button" class="ns-tab" data-nstab="toc">大纲</button>
+        </div>
+        <div class="note-rel" id="nRel" aria-label="关系"></div>
+        <div class="note-toc" id="nToc" hidden aria-label="大纲"></div>
+      </aside>
     </div>`;
 
   const footer = `
@@ -25000,6 +25724,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       <button class="btn quiet icon" id="nImg" title="插入图片">${icon('image', 16)}</button>
       <button class="btn quiet icon" id="nMd" title="导出 Markdown">${icon('download', 16)}</button>
       <button class="btn quiet icon" id="nShare" title="加密分享">${icon('upload', 16)}</button>
+      <button class="btn quiet icon" id="nRead" title="阅读模式">${icon('book', 16)}</button>
       <button class="btn ghost sm" id="nPrev">预览</button>
       ${note ? `<button class="btn quiet icon" id="nDel" title="删除">${icon('trash', 16)}</button>` : ''}
       <button class="btn sm" id="nDone">完成</button>
@@ -25234,6 +25959,116 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       refreshRel = debounce(renderRel, 240);
       renderRel();
 
+      /* ---------- 大纲 ----------
+         从 ## 标题生成目录，点一条就把光标送到那一段。 */
+      const tocEl = sheet.querySelector('#nToc');
+      const sideTabs = [...sheet.querySelectorAll('[data-nstab]')];
+      const headingsOf = (text) => String(text || '').split('\n')
+        .map((line) => /^(#{1,4})\s+(.+?)\s*$/.exec(line))
+        .filter(Boolean)
+        .map((m) => ({ level: m[1].length, text: m[2].replace(/[*_`]/g, '').trim() }))
+        .filter((h) => h.text);
+
+      const gotoHeading = (text) => {
+        const walker = document.createTreeWalker(bEl, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          const i = String(node.nodeValue || '').indexOf(text);
+          if (i < 0) continue;
+          const r = document.createRange();
+          r.setStart(node, i);
+          r.collapse(true);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(r);
+          bEl.focus();
+          (node.parentElement || bEl).scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return true;
+        }
+        // 正文里没有（比如只在标题里）就退一步：滚到顶
+        bEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        return false;
+      };
+
+      const renderToc = () => {
+        const hs = headingsOf(current.body || '');
+        tocEl.innerHTML = hs.length
+          ? `<div class="rel-head">${icon('notes', 13)}<span>大纲</span></div>`
+            + hs.map((h) => `<button class="toc-row lv-${h.level}" data-h="${esc(h.text)}">${esc(h.text)}</button>`).join('')
+          : `<p class="rel-none">正文里写 <b>## 小标题</b>，这里会自动列出来。</p>`;
+        tocEl.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => gotoHeading(b.dataset.h));
+      };
+
+      sideTabs.forEach((b) => b.onclick = () => {
+        sideTabs.forEach((x) => x.classList.toggle('on', x === b));
+        const toc = b.dataset.nstab === 'toc';
+        tocEl.hidden = !toc;
+        relEl.hidden = toc;
+        if (toc) renderToc();
+      });
+
+      /* ---------- 阅读模式 ---------- */
+      const READ_KEY = 'inksime.read';
+      const readOpt = () => {
+        try { return { fs: 17, lw: 660, ...(JSON.parse(localStorage.getItem(READ_KEY) || '{}') || {}) }; }
+        catch { return { fs: 17, lw: 660 }; }
+      };
+      const openReader = () => {
+        save();
+        const opt = readOpt();
+        const host = document.createElement('div');
+        host.className = 'read-wrap';
+        host.innerHTML = `
+          <div class="read-bg"></div>
+          <article class="read-paper" style="--rfs:${opt.fs}px;--rlw:${opt.lw}px">
+            <header class="read-head">
+              <div class="read-kicker">${esc(fmtDateCN(isoOf(new Date(current.updatedAt || Date.now()))))}</div>
+              <h1>${esc(current.title || '无标题')}</h1>
+              <div class="read-meta">${(current.tags || []).map((t) => `#${esc(t)}`).join('　')}</div>
+            </header>
+            <div class="md read-body">${md(current.body || '')}</div>
+          </article>
+          <div class="read-bar">
+            <button type="button" data-r="fs-">A−</button>
+            <button type="button" data-r="fs+">A+</button>
+            <span class="read-sep"></span>
+            <button type="button" data-r="lw-">窄</button>
+            <button type="button" data-r="lw+">宽</button>
+            <span class="read-sep"></span>
+            <button type="button" data-r="close">合上</button>
+          </div>`;
+        document.body.appendChild(host);
+        document.body.classList.add('reading');
+        const paper = host.querySelector('.read-paper');
+        const saveOpt = () => {
+          paper.style.setProperty('--rfs', `${opt.fs}px`);
+          paper.style.setProperty('--rlw', `${opt.lw}px`);
+          try { localStorage.setItem(READ_KEY, JSON.stringify(opt)); } catch { /* ignore */ }
+        };
+        const close = () => {
+          document.removeEventListener('keydown', onKey, true);
+          document.body.classList.remove('reading');
+          host.remove();
+        };
+        const onKey = (e) => {
+          if (e.key === 'Escape') { e.stopPropagation(); close(); }
+        };
+        document.addEventListener('keydown', onKey, true);
+        host.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => {
+          const k = b.dataset.r;
+          if (k === 'close') return close();
+          if (k === 'fs-') opt.fs = Math.max(13, opt.fs - 1);
+          if (k === 'fs+') opt.fs = Math.min(24, opt.fs + 1);
+          if (k === 'lw-') opt.lw = Math.max(480, opt.lw - 60);
+          if (k === 'lw+') opt.lw = Math.min(860, opt.lw + 60);
+          saveOpt();
+          SND.tick(0.015);
+        });
+        host.querySelector('.read-bg').onclick = close;
+      };
+      sheet.querySelector('#nRead').onclick = openReader;
+      sheet.querySelector('#nToc')?.setAttribute('data-ready', '1');
+
       pEl.addEventListener('click', (e) => {
         const a = e.target.closest('[data-wiki]');
         if (!a) return;
@@ -25389,23 +26224,25 @@ function renderTodos(ctx) {
   const all = list('todos');
   const open = all.filter((t) => t.status !== 'done');
   const today = todayISO();
-  const overdue = open.filter((t) => t.due && t.due < today).sort((a, b) => (a.due < b.due ? -1 : 1));
-  const dueToday = open.filter((t) => t.due === today).sort((a, b) => (b.priority || 0) - (a.priority || 0));
-  const upcoming = open.filter((t) => t.due && t.due > today).sort((a, b) => (a.due < b.due ? -1 : 1));
-  const someday = open.filter((t) => !t.due).sort((a, b) => (b.priority || 0) - (a.priority || 0));
+  const sink = (arr) => arr.slice().sort((a, b) => (todoWaiting(a) ? 1 : 0) - (todoWaiting(b) ? 1 : 0));
+  const overdue = sink(open.filter((t) => t.due && t.due < today).sort((a, b) => (a.due < b.due ? -1 : 1)));
+  const dueToday = sink(open.filter((t) => t.due === today).sort((a, b) => (b.priority || 0) - (a.priority || 0)));
+  const upcoming = sink(open.filter((t) => t.due && t.due > today).sort((a, b) => (a.due < b.due ? -1 : 1)));
+  const someday = sink(open.filter((t) => !t.due).sort((a, b) => (b.priority || 0) - (a.priority || 0)));
   const done = all.filter((t) => t.status === 'done').sort((a, b) => (b.doneAt || b.updatedAt || 0) - (a.doneAt || a.updatedAt || 0));
 
   const row = (t) => {
     const prog = todoProgress(t);
-    const locked = !!(prog && prog.done < prog.total && t.status !== 'done');
+    const wait = todoWaiting(t);
+    const locked = !!(prog && prog.done < prog.total && t.status !== 'done') || !!wait;
     return `
     <div class="todo-item ${t.status === 'done' ? 'done' : ''}">
       <div class="li" data-row="${t.id}">
-        <span class="check ${t.status === 'done' ? 'on' : ''} ${locked ? 'locked' : ''}" ${locked ? 'title="先把子任务做完"' : `data-toggle="${t.id}"`}>${icon('check', 10)}</span>
+        <span class="check ${t.status === 'done' ? 'on' : ''} ${locked ? 'locked' : ''}" ${locked ? `title="${wait ? `等《${esc(wait.title)}》做完` : '先把子任务做完'}"` : `data-toggle="${t.id}"`}>${icon('check', 10)}</span>
         ${t.priority ? priDot(t.priority) : ''}
         ${t.repeat ? `<span class="rep" title="${t.repeat === 'daily' ? '每天' : t.repeat === 'weekly' ? '每周' : '每月'}重复">↻</span>` : ''}
         <div class="li-main">
-          <span class="li-title">${esc(t.title || '未命名')}${prog ? `<span class="subprog" title="${prog.done}/${prog.total} 个子任务">${prog.done}/${prog.total}</span>` : ''}</span>
+          <span class="li-title">${esc(t.title || '未命名')}${prog ? `<span class="subprog" title="${prog.done}/${prog.total} 个子任务">${prog.done}/${prog.total}</span>` : ''}${wait ? `<span class="subprog wait" title="等《${esc(wait.title)}》做完">等《${esc(wait.title.slice(0, 10))}》</span>` : ''}</span>
           ${(t.due || t.at || t.note || t.place || t.people || t.est) ? `<span class="li-sub">${t.due ? `<span class="${t.due < today && t.status !== 'done' ? 'accent' : ''}">${esc(relDay(t.due))}</span>` : ''}${t.at ? `${t.due ? ' · ' : ''}${esc(fmtWhen(t.at))}` : ''}${t.place ? ` · ${esc(t.place)}` : ''}${t.people ? ` · 与 ${esc(t.people)}` : ''}${t.note ? ` · ${esc(t.note.slice(0, 32))}` : ''}</span>` : ''}
         </div>
         ${t.est ? `<span class="est" title="预计 ${t.est} 分钟">${fmtMins(t.est)}</span>` : ''}
@@ -25430,7 +26267,11 @@ function renderTodos(ctx) {
 
   const html = `
     ${head('Tasks · 把事做完', '待办',
-      `<span class="hint">${open.length} 项未完成 · ${done.length} 项已归档</span>
+      `<div class="seg" style="margin-right:6px">
+         <button type="button" data-tv="list" class="${todoView === 'list' ? 'on' : ''}">列表</button>
+         <button type="button" data-tv="quad" class="${todoView === 'quad' ? 'on' : ''}">四象限</button>
+       </div>
+       <span class="hint">${open.length} 项未完成 · ${done.length} 项已归档</span>
        <button class="btn sm" data-act="new">${icon('plus', 15)} 新待办</button>`)}
 
     <div class="capture split">
@@ -25444,11 +26285,35 @@ function renderTodos(ctx) {
     </div>
     <div class="hint capture-hint" id="tHint" aria-live="polite"></div>
 
+    ${todoView === 'quad' ? (() => {
+      const qOf = (t) => {
+        const urgent = !!t.due && t.due <= addDays(today, 1);
+        const important = (t.priority || 0) >= 1;
+        return `${important ? 'i' : ''}${urgent ? 'u' : ''}` || 'n';
+      };
+      const groups = { iu: [], i: [], u: [], n: [] };
+      open.forEach((t) => groups[qOf(t)].push(t));
+      const Q = [
+        { k: 'iu', h: '重要 · 紧急', sub: '现在做', hint: '拖到这里：优先级变紧急，截止今天' },
+        { k: 'i', h: '重要 · 不紧急', sub: '排进日程', hint: '拖到这里：重要，截止一周后' },
+        { k: 'u', h: '紧急 · 不重要', sub: '快点处理', hint: '拖到这里：普通优先级，截止今天' },
+        { k: 'n', h: '都不', sub: '可以扔掉', hint: '拖到这里：普通优先级，去掉截止' },
+      ];
+      return `<div class="quad">${Q.map((q) => `<section class="quad-cell q-${q.k}" data-q="${q.k}">
+        <header><b>${q.h}</b><span>${q.sub}</span><i>${groups[q.k].length}</i></header>
+        <div class="quad-list" data-qdrop="${q.k}">
+          ${groups[q.k].map((t) => `<button type="button" class="quad-card" draggable="true" data-qid="${t.id}">
+            <span>${esc(t.title || '未命名')}</span>
+            ${t.due ? `<em>${esc(String(t.due).slice(5))}</em>` : ''}
+          </button>`).join('') || `<p class="quad-empty">${q.hint}</p>`}
+        </div>
+      </section>`).join('')}</div>`;
+    })() : `
     ${section('已逾期', overdue)}
     ${section('今天', dueToday)}
     ${section('接下来', upcoming)}
     ${section('随时', someday)}
-    ${!open.length ? emptyState('清单是空的。享受这一刻。', `<button class="btn sm" data-act="new">添加第一项</button>`) : ''}
+    ${!open.length ? emptyState('清单是空的。享受这一刻。', `<button class="btn sm" data-act="new">添加第一项</button>`) : ''}`}
 
     ${done.length ? `<section class="card" style="margin-top:16px">
       <div class="card-head"><h3>已完成</h3>
@@ -25461,6 +26326,41 @@ function renderTodos(ctx) {
   return {
     html,
     bind(root) {
+      root.querySelectorAll('[data-tv]').forEach((b) => b.onclick = () => {
+        todoView = b.dataset.tv;
+        ctx.rerender();
+      });
+      /* 四象限：拖一张到别的格子，就等于改它的优先级和截止 */
+      let qid = '';
+      root.querySelectorAll('[data-qid]').forEach((card) => {
+        card.addEventListener('dragstart', (e) => {
+          qid = card.dataset.qid;
+          e.dataTransfer.effectAllowed = 'move';
+          try { e.dataTransfer.setData('text/plain', qid); } catch { /* ignore */ }
+          card.classList.add('dragging');
+        });
+        card.addEventListener('dragend', () => { card.classList.remove('dragging'); qid = ''; });
+        card.onclick = () => {
+          const t = find('todos', card.dataset.qid);
+          if (t) openTodoEditor(t, ctx);
+        };
+      });
+      root.querySelectorAll('[data-qdrop]').forEach((zone) => {
+        zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+        zone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          zone.classList.remove('over');
+          const t = find('todos', qid || e.dataTransfer.getData('text/plain'));
+          if (!t) return;
+          const q = zone.dataset.qdrop;
+          const due = q === 'iu' || q === 'u' ? todayISO() : q === 'i' ? addDays(todayISO(), 7) : '';
+          put('todos', { ...t, priority: q === 'iu' || q === 'i' ? 2 : 0, due });
+          SND.tick();
+          ctx.rerender();
+        });
+      });
+
       const input = root.querySelector('#tInput');
       const hint = root.querySelector('#tHint');
       const showHint = () => {
@@ -25532,6 +26432,8 @@ function renderTodos(ctx) {
   };
 }
 
+let todoView = 'list';
+
 function openTodoEditor(todo, ctx) {
   const cur = todo || makeRecord('todos', { title: '', status: 'todo', priority: 0, due: '', note: '' });
   let subs = (cur.subtasks || []).map((s) => ({ ...s }));
@@ -25555,6 +26457,12 @@ function openTodoEditor(todo, ctx) {
           ] })}</div>
         <label class="field"><span class="lab">预计用时（分钟）</span>
           <input class="input" id="dEst" type="number" min="0" step="5" value="${cur.est || ''}" placeholder="比如 30"></label>
+        <div class="field"><span class="lab">等谁做完</span>
+          ${uiSelect({ id: 'dAfter', value: cur.after || '', options: [
+            { value: '', label: '不等，随时能做' },
+            ...list('todos').filter((t) => t.id !== cur.id && t.status !== 'done' && !wouldLoop(cur.id, t.id))
+              .map((t) => ({ value: t.id, label: String(t.title || '未命名').slice(0, 18) })),
+          ] })}</div>
         ${todo && (todo.status === 'done' || todo.actual) ? `<label class="field"><span class="lab">实际用时（分钟）</span>
           <input class="input" id="dActual" type="number" min="0" step="5" value="${cur.actual || ''}" placeholder="完成时记的"></label>` : ''}
       </div>
@@ -25621,6 +26529,7 @@ function openTodoEditor(todo, ctx) {
           title,
           due: sheet.querySelector('#dDue').value || '',
           priority: Number(sheet.querySelector('#dPri').value) || 0,
+          after: sheet.querySelector('#dAfter')?.value || '',
           repeat: sheet.querySelector('#dRepeat').value || '',
           note: sheet.querySelector('#dNote').value,
           est,
@@ -26162,11 +27071,13 @@ function openHabitDetail(habit, ctx) {
           const done = habitDoneOn(cur, iso);
           const future = iso > today;
           const lvl = mode === 'count' && n ? Math.min(4, Math.max(1, Math.ceil((n / habitTarget(cur)) * 4))) : 0;
-          return `<button class="cal-cell hdcell ${done ? 'done' : ''} ${n && !done ? 'part l' + lvl : ''} ${future ? 'future' : ''} ${iso === today ? 'today' : ''}"
-            data-day="${iso}" ${future ? 'disabled' : ''}>${Number(iso.slice(-2))}${mode === 'count' && n ? `<i class="hcn">${n}</i>` : ''}</button>`;
+          const skip = skipOf(cur, iso);
+          const SKIP_MARK = { sick: '病', travel: '差', forgot: '忘' };
+          return `<button class="cal-cell hdcell ${done ? 'done' : ''} ${n && !done ? 'part l' + lvl : ''} ${skip ? 'skipped' : ''} ${future ? 'future' : ''} ${iso === today ? 'today' : ''}"
+            data-day="${iso}" ${future ? 'disabled' : ''} title="${skip ? `这天写了原因：${SKIP_MARK[skip] || skip}` : ''}">${Number(iso.slice(-2))}${mode === 'count' && n ? `<i class="hcn">${n}</i>` : ''}${skip ? `<i class="hsk">${SKIP_MARK[skip] || '·'}</i>` : ''}</button>`;
         }).join('')}
       </div>
-      <p class="hint" style="margin-top:16px">点任意一天可以补记或取消，改完立即保存。${mode === 'count' ? '计数型点一下记满，行里的 + / − 可以逐次加。' : ''}</p>`;
+      <p class="hint" style="margin-top:16px">点任意一天补记或取消，改完立即保存；右键某一天可以写一句「为什么断」。${mode === 'count' ? '计数型点一下记满，行里的 + / − 可以逐次加。' : ''}</p>`;
   };
 
   openSheet({
@@ -26178,6 +27089,35 @@ function openHabitDetail(habit, ctx) {
       <button class="btn ghost sm" id="hdSet" style="margin-left:auto">${icon('edit', 14)} 设置</button>`,
     onMount(sheet) {
       const wrap = sheet.querySelector('#hdWrap');
+      wrap.addEventListener('contextmenu', (e) => {
+        const cell = e.target.closest('[data-day]');
+        if (!cell) return;
+        e.preventDefault();
+        const iso = cell.dataset.day;
+        const curSkip = skipOf(cur, iso);
+        contextMenu({
+          x: e.clientX, y: e.clientY,
+          items: [
+            { head: `${iso.slice(5)} · 这天为什么没打` },
+            ...['sick', 'travel', 'forgot'].map((k) => ({
+              label: { sick: '生病', travel: '出差 / 出门', forgot: '就是忘了' }[k],
+              icon: 'spark',
+              onClick: () => {
+                setHabitSkip(cur.id, iso, curSkip === k ? '' : k);
+                cur = find('habits', cur.id) || cur;
+                wrap.innerHTML = view();
+                sheet.querySelector('#hdSaved').textContent = '已记下';
+              },
+            })),
+            ...(curSkip ? [{ label: '清掉这个说明', icon: 'x', onClick: () => {
+              setHabitSkip(cur.id, iso, '');
+              cur = find('habits', cur.id) || cur;
+              wrap.innerHTML = view();
+              sheet.querySelector('#hdSaved').textContent = '已清掉';
+            } }] : []),
+          ],
+        });
+      });
       wrap.addEventListener('click', (e) => {
         const nav = e.target.closest('[data-nav]');
         if (nav) {
@@ -27012,7 +27952,8 @@ function renderShelf(ctx) {
 
   const html = `
     ${head('Shelf · 书影音与摘录', '收藏',
-      `<button class="btn sm" data-act="new">${icon('plus', 15)} 添加</button>`)}
+      `<button class="btn ghost sm" data-act="year">${icon('chart', 14)} 这一年</button>
+       <button class="btn sm" data-act="new">${icon('plus', 15)} 添加</button>`)}
     <div class="chip-row" style="margin-bottom:8px">
       <button class="chip ${!shelfKind ? 'on' : ''}" data-k="">全部 ${all.length}</button>
       ${counts.filter(([, n]) => n).map(([k, n]) => `<button class="chip ${shelfKind === k ? 'on' : ''}" data-k="${k}">${KINDS[k]} ${n}</button>`).join('')}
@@ -27053,6 +27994,7 @@ function renderShelf(ctx) {
       root.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { shelfStatus = b.dataset.st; ctx.rerender(); });
       root.querySelectorAll('[data-s]').forEach((c) => c.onclick = () => openShelfEditor(find('shelf', c.dataset.s), ctx));
       root.querySelector('[data-act="new"]')?.addEventListener('click', () => openShelfEditor(null, ctx));
+      root.querySelector('[data-act="year"]')?.addEventListener('click', () => openShelfYear(ctx));
       let pending = '';
       try { pending = sessionStorage.getItem('inksime.openShelf') || ''; } catch { /* ignore */ }
       if (pending) {
@@ -27061,6 +28003,67 @@ function renderShelf(ctx) {
       }
     },
   };
+}
+
+/* 收藏的「这一年」：读完几本、最高分、最勤的月份 */
+function openShelfYear(ctx) {
+  const year = Number(todayISO().slice(0, 4));
+  const inYear = (x) => Number(String(x.finishedAt || '').slice(0, 4)) === year;
+  const doneList = list('shelf').filter((x) => x.status === 'done' && inYear(x));
+  const all = list('shelf').filter(inYear);
+  const byKind = (k) => doneList.filter((x) => (x.kind || 'book') === k);
+  const rated = doneList.filter((x) => Number(x.rating) > 0);
+  const avg = rated.length ? (rated.reduce((n, x) => n + Number(x.rating), 0) / rated.length) : 0;
+  const top = rated.slice().sort((a, b) => (b.rating - a.rating) || String(b.finishedAt).localeCompare(String(a.finishedAt))).slice(0, 5);
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const mm = `${year}-${String(i + 1).padStart(2, '0')}`;
+    return doneList.filter((x) => String(x.finishedAt || '').startsWith(mm)).length;
+  });
+  const peak = months.indexOf(Math.max(...months));
+  const tagMap = new Map();
+  doneList.forEach((x) => (x.tags || []).forEach((t) => tagMap.set(t, (tagMap.get(t) || 0) + 1)));
+  const tags = [...tagMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const text = () => {
+    const lines = [`${year} · 书影音`, '', `读完 ${byKind('book').length} 本 · 看完 ${byKind('film').length} 部 · 听完 ${byKind('music').length} 张`,
+      avg ? `平均 ${avg.toFixed(1)} 分` : '', ...top.map((x) => `${'★'.repeat(x.rating)} ${x.title}`), '', '来自 INKSiME'];
+    return lines.filter(Boolean).join('\n');
+  };
+
+  openSheet({
+    title: `${year} · 书影音`,
+    sub: doneList.length ? `这一年完成 ${doneList.length} 条` : '今年还没有完成的收藏',
+    body: `
+      <div class="yr-shelf-stats">
+        <div><b>${byKind('book').length}</b><span>本书</span></div>
+        <div><b>${byKind('film').length}</b><span>部电影</span></div>
+        <div><b>${byKind('music').length}</b><span>张专辑</span></div>
+        <div><b>${avg ? avg.toFixed(1) : '—'}</b><span>平均分</span></div>
+      </div>
+      ${peak >= 0 && months[peak] ? `<p class="hint" style="margin:2px 0 16px">最勤的是 ${peak + 1} 月，完成了 ${months[peak]} 条。</p>` : ''}
+      <div class="yr-bars">${months.map((n, i) => `<div class="yr-bar" title="${i + 1} 月 · ${n} 条">
+        <i style="height:${n ? Math.max(8, Math.round((n / Math.max(1, ...months)) * 100)) : 2}%"></i><span>${i + 1}</span></div>`).join('')}</div>
+      ${top.length ? `<div class="field" style="margin-top:18px"><span class="lab">最高分的几条</span>
+        ${top.map((x) => `<div class="yr-top"><span>${'★'.repeat(x.rating)}</span><b>${esc(x.title)}</b><i>${esc(x.creator || '')}</i></div>`).join('')}</div>` : ''}
+      ${tags.length ? `<div class="field"><span class="lab">今年的标签</span>
+        <div class="chip-row" style="margin:0">${tags.map(([t, n]) => `<span class="chip">#${esc(t)} ${n}</span>`).join('')}</div></div>` : ''}`,
+    footer: `<button class="btn ghost sm" id="syCopy">复制文字</button>
+      <button class="btn ghost sm" id="syShare">加密分享</button>
+      <button class="btn sm" id="syOk" style="margin-left:auto">好了</button>`,
+    onMount(sheet) {
+      sheet.querySelector('#syOk').onclick = () => closeSheet();
+      sheet.querySelector('#syCopy').onclick = async () => {
+        try { await navigator.clipboard.writeText(text()); toast('已复制'); }
+        catch { toast('复制失败', 'err'); }
+      };
+      sheet.querySelector('#syShare').onclick = async () => {
+        const pass = await askPassphrase();
+        if (!pass) return;
+        const html = await buildShareHtml({ title: `${year} 年 · 书影音`, body: text(), passphrase: pass });
+        downloadShare(html, `INKSiME-${year}-书影音`);
+        toast('已生成分享文件');
+      };
+    },
+  });
 }
 
 function openShelfEditor(item, ctx) {
@@ -27468,9 +28471,68 @@ function hl(text, q) {
   return `${esc(src.slice(0, i))}<mark class="hl">${esc(src.slice(i, i + q.length))}</mark>${esc(src.slice(i + q.length))}`;
 }
 
-async function collectItems(q, tag) {
+/* ---------- 搜索语法 ----------
+   类型:待办  标签:工作  早于:2026-01  晚于:2025-06  含:某个词
+   不写类型的词照旧当普通关键词。 */
+const SMART_KEY = 'inksime.smart';
+const TYPE_ALIAS = {
+  笔记: 'note', note: 'note', notes: 'note',
+  待办: 'todo', todo: 'todo', todos: 'todo',
+  日记: 'journal', journal: 'journal',
+  收藏: 'shelf', shelf: 'shelf',
+  账目: 'ledger', ledger: 'ledger',
+  打卡: 'habit', habit: 'habit',
+  剪贴板: 'board', board: 'board',
+  贴纸: 'sticker', sticker: 'sticker',
+};
+function parseQuery(raw) {
+  const out = { text: [], types: [], tags: [], before: '', after: '' };
+  for (const part of String(raw || '').trim().split(/\s+/).filter(Boolean)) {
+    const m = /^(类型|type|标签|tag|早于|before|晚于|after|含|in):(.+)$/i.exec(part);
+    if (!m) { out.text.push(part); continue; }
+    const k = m[1].toLowerCase();
+    const v = m[2];
+    if (k === '类型' || k === 'type') {
+      const t = TYPE_ALIAS[v.toLowerCase()] || TYPE_ALIAS[v];
+      if (t) out.types.push(t);
+    } else if (k === '标签' || k === 'tag') out.tags.push(v.replace(/^#/, ''));
+    else if (k === '早于' || k === 'before') out.before = v;
+    else if (k === '晚于' || k === 'after') out.after = v;
+    else out.text.push(v);
+  }
+  out.q = out.text.join(' ').toLowerCase();
+  out.active = !!(out.types.length || out.tags.length || out.before || out.after);
+  return out;
+}
+function smartLists() {
+  try { return JSON.parse(localStorage.getItem(SMART_KEY) || '[]') || []; } catch { return []; }
+}
+function addSmartList(name, query) {
+  const list = smartLists();
+  const it = { id: 's' + Date.now().toString(36), name: String(name || '').slice(0, 24), q: String(query || '').slice(0, 120) };
+  list.unshift(it);
+  try { localStorage.setItem(SMART_KEY, JSON.stringify(list.slice(0, 12))); } catch { /* ignore */ }
+  return it;
+}
+function removeSmartList(id) {
+  const list = smartLists().filter((x) => x.id !== id);
+  try { localStorage.setItem(SMART_KEY, JSON.stringify(list)); } catch { /* ignore */ }
+}
+
+async function collectItems(rawQ, tag) {
+  const P = parseQuery(rawQ);
+  const q = P.q;
   const items = [];
   const hit = (s2) => !q || String(s2 || '').toLowerCase().includes(q);
+  const want = (t) => !P.types.length || P.types.includes(t);
+  const dateOk = (d) => {
+    if (!P.before && !P.after) return true;
+    if (!d) return false;
+    if (P.before && d >= P.before) return false;
+    if (P.after && d <= P.after) return false;
+    return true;
+  };
+  const tagOk = (tags) => !P.tags.length || P.tags.every((t) => (tags || []).includes(t));
   const noteRow = (n) => ({
     kind: '笔记',
     title: n.title || '无标题',
@@ -27488,32 +28550,40 @@ async function collectItems(q, tag) {
     });
     return items;
   }
-  if (!q) return items;
+  if (!q && !P.active) return items;
 
-  visibleNotes().forEach((n) => {
+  if (want('note')) visibleNotes().forEach((n) => {
+    if (!tagOk(n.tags)) return;
+    if (!dateOk(isoOf(new Date(n.updatedAt || n.createdAt || Date.now())))) return;
     if (hit(n.title) || hit(n.body) || (n.tags || []).some(hit) || hit(n.place)) items.push(noteRow(n));
   });
-  list('todos').forEach((t) => {
+  if (want('todo')) list('todos').forEach((t) => {
+    if (!tagOk(t.tags)) return;
+    if (!dateOk(t.due || (t.doneAt ? isoOf(new Date(t.doneAt)) : ''))) return;
     if (hit(t.title) || hit(t.note)) items.push({ kind: '待办', title: t.title, sub: t.status === 'done' ? '已完成' : t.due ? relDay(t.due) : '未排期', raw: t.note || '', href: '#/todos' });
   });
-  list('journal').forEach((j) => {
+  if (want('journal')) list('journal').forEach((j) => {
+    if (!dateOk(j.date)) return;
     if (hit(j.body)) items.push({ kind: '日记', title: `${j.date} 的日记`, sub: fmtDateShort(j.date), raw: j.body.slice(0, 70), journal: j.date });
   });
-  list('shelf').forEach((x) => {
+  if (want('shelf')) list('shelf').forEach((x) => {
+    if (!tagOk(x.tags)) return;
+    if (!dateOk(x.finishedAt || x.startedAt || '')) return;
     if (hit(x.title) || hit(x.creator) || hit(x.note)) items.push({ kind: '收藏', title: x.title, sub: x.creator || '', raw: x.note || '', shelf: x });
   });
-  list('ledger').forEach((e) => {
+  if (want('ledger')) list('ledger').forEach((e) => {
+    if (!dateOk(e.date)) return;
     if (hit(e.note) || hit(e.category)) items.push({ kind: '账目', title: `${e.category} ${money(e.amount)}`, sub: e.date, raw: e.note || '', href: '#/ledger' });
   });
-  list('habits').forEach((h) => {
+  if (want('habit')) list('habits').forEach((h) => {
     if (hit(h.name)) items.push({ kind: '打卡', title: h.name, sub: `连续 ${habitStreak(h)} 天`, raw: '', href: '#/habits' });
   });
-  boardList().forEach((b) => {
+  if (want('board')) boardList().forEach((b) => {
     if (hit(b.name)) items.push({ kind: '剪贴板', title: b.name, sub: `${b.count || 0} 张贴纸`, raw: '', href: '#/board/' + b.id });
   });
 
   /* 贴纸里的字：板子列表只存名字，这里按需解密，命中即止。 */
-  if (q && q.length >= 2 && !tag) {
+  if (q && q.length >= 2 && !tag && want('sticker')) {
     let n = 0;
     for (const b of boardList()) {
       if (n >= 30) break;
@@ -27584,8 +28654,9 @@ function renderSearch(ctx) {
     ${head('Search · 全部记录', '搜索')}
     <div class="searchbar">
       ${icon('search', 17, 'dim')}
-      <input id="sq" value="${esc(sq)}" placeholder="搜索笔记、待办、日记、账目、收藏、剪贴板…" data-autofocus aria-label="搜索">
+      <input id="sq" value="${esc(sq)}" placeholder="搜点什么；也可以用 类型:待办 标签:工作 早于:2026-01" data-autofocus aria-label="搜索">
     </div>
+    <div class="smart-row" id="smartRow"></div>
 
     ${tags.length ? `<div class="chip-row" style="margin-bottom:18px">
       <span class="hint" style="align-self:center">标签</span>
@@ -27601,6 +28672,52 @@ function renderSearch(ctx) {
     bind(root) {
       const input = root.querySelector('#sq');
       const sr = root.querySelector('#sr');
+
+      /* 智能清单：把带语法的查询存下来，侧栏里点一下就能用 */
+      const smartRow = root.querySelector('#smartRow');
+      const paintSmart = () => {
+        const lists = smartLists();
+        const hasSyntax = /(类型|type|标签|tag|早于|before|晚于|after|含|in):/i.test(sq);
+        smartRow.innerHTML = (lists.length || hasSyntax)
+          ? `${lists.map((l) => `<button class="chip smart-chip" data-smartq="${esc(l.q)}" title="${esc(l.q)}">${icon('filter', 10)}${esc(l.name)}<i data-sdel="${l.id}">×</i></button>`).join('')}
+             ${hasSyntax ? `<button class="chip" data-smartsave style="border-style:dashed">＋ 存为清单</button>` : ''}`
+          : '';
+        smartRow.querySelectorAll('[data-smartq]').forEach((b) => b.onclick = (e) => {
+          if (e.target.closest('[data-sdel]')) return;
+          sq = b.dataset.smartq;
+          input.value = sq;
+          paint();
+        });
+        smartRow.querySelectorAll('[data-sdel]').forEach((x) => x.onclick = (e) => {
+          e.stopPropagation();
+          removeSmartList(x.dataset.sdel);
+          paintSmart();
+          ctx.refreshShell?.();
+        });
+        smartRow.querySelector('[data-smartsave]')?.addEventListener('click', () => {
+          openSheet({
+            title: '存为智能清单',
+            sub: esc(sq),
+            narrow: true,
+            body: `<label class="field" style="margin:0"><span class="lab">叫什么</span>
+              <input class="input" id="smName" maxlength="24" placeholder="比如：这个月没做完的" data-autofocus></label>`,
+            footer: '<button class="btn ghost sm" data-close>取消</button><button class="btn sm" id="smOk" style="margin-left:auto">存下来</button>',
+            onMount(sheet) {
+              sheet.querySelector('[data-close]').onclick = () => closeSheet();
+              const ok = () => {
+                const name = sheet.querySelector('#smName').value.trim() || sq.slice(0, 16);
+                addSmartList(name, sq);
+                closeSheet(true);
+                paintSmart();
+                ctx.refreshShell?.();
+                toast('已存进侧栏的「智能清单」');
+              };
+              sheet.querySelector('#smOk').onclick = ok;
+              sheet.querySelector('#smName').addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+            },
+          });
+        });
+      };
 
       let seq = 0;
       const paint = async () => {
@@ -27632,9 +28749,14 @@ function renderSearch(ctx) {
           };
         });
       };
+      // 从侧栏的智能清单点进来：带着查询词
+      let boot = '';
+      try { boot = sessionStorage.getItem('inksime.search.q') || ''; sessionStorage.removeItem('inksime.search.q'); } catch { /* ignore */ }
+      if (boot) { sq = boot; input.value = boot; }
+      paintSmart();
       paint();
 
-      input.addEventListener('input', debounce(() => { sq = input.value; paint(); }, 140));
+      input.addEventListener('input', debounce(() => { sq = input.value; paint(); paintSmart(); }, 140));
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { rememberSearch(sq); paint(); } });
 
       root.querySelectorAll('[data-tag]').forEach((b) => b.onclick = () => {
@@ -28608,6 +29730,14 @@ function renderShell() {
           ${icon(ic, 17)}<span>${label}</span>
           <span class="count" data-c="${href}"></span>
         </a>`).join('')}`).join('')}
+    ${(() => {
+      const lists = smartLists();
+      if (!lists.length) return '';
+      return `<div class="nav-label">智能清单</div>
+        ${lists.slice(0, 6).map((l) => `<a class="nav-item smart" data-smart="${esc(l.q)}" href="#/search" title="${esc(l.q)}">
+          ${icon('filter', 15)}<span>${esc(l.name)}</span>
+        </a>`).join('')}`;
+    })()}
     <div class="side-foot">
       <div class="user-chip" id="userChip">
         <div class="avatar">${isDataImage(S.vault?.profile?.avatar)
@@ -28638,6 +29768,13 @@ function renderShell() {
   $('#userChip').onclick = (e) => { if (!e.target.closest('#lockBtn')) go('#/settings'); };
   $('#navBtn').onclick = () => toggleSidebar();
   sideEl.querySelectorAll('.nav-item').forEach((a) => a.addEventListener('click', () => toggleSidebar(false)));
+  sideEl.querySelectorAll('[data-smart]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    try { sessionStorage.setItem('inksime.search.q', a.dataset.smart); } catch { /* ignore */ }
+    toggleSidebar(false);
+    if (location.hash === '#/search') paint({ scroll: true });
+    else go('#/search');
+  }));
 
   updateSync();
   syncGuestBar();
@@ -28809,7 +29946,7 @@ function paint({ scroll = false, animate = false } = {}) {
 const ctx = {
   go,
   rerender: () => paint(),
-  refreshShell: () => { updateSync(); updateNav(currentRoute()); refreshUser(); },
+  refreshShell: () => { renderShell(); updateSync(); updateNav(currentRoute()); },
   relock: (forget) => relock(forget),
   exitGuest,
   isGuest: () => !!S.guest,
@@ -29051,6 +30188,10 @@ function syncSound() {
 
 function enterApp() {
   markBooted();
+  // 离线：装到桌面 / 断网也能开。file:// 下没有 service worker，跳过
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* 离线不是必须的 */ });
+  }
   syncSound();
   setTimeout(maybeNotify, 1500);
   resetIdle();

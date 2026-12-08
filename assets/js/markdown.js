@@ -1,5 +1,20 @@
 // markdown.js — a deliberately small renderer (no HTML passthrough, ever)
 import { esc } from './utils.js';
+import { find, list } from './store.js';
+import { stripMd } from './utils.js';
+
+/* 整段引用：@![显示](kind:id@ms)，独占一段。摘一段原文 + 出处，点出处跳转。 */
+function blockQuoteHtml(kind, id, display, at) {
+  let text = '';
+  if (kind === 'note') text = (find('notes', id) || {}).body || '';
+  else if (kind === 'journal') text = ((list('journal').find((x) => x.date === id)) || {}).body || '';
+  else if (kind === 'shelf') text = (find('shelf', id) || {}).note || '';
+  const plain = stripMd(text).replace(/\s+/g, ' ').trim().slice(0, 240);
+  return `<div class="md-bq" data-mk="${kind}" data-mid="${esc(id)}">
+    ${plain ? `<blockquote>${esc(plain)}${plain.length >= 240 ? '…' : ''}</blockquote>` : ''}
+    <cite><a class="mention" data-mk="${kind}" data-mid="${esc(id)}"${at ? ` data-at="${at}"` : ''}>${esc(display)}</a></cite>
+  </div>`;
+}
 
 function inline(s) {
   let t = esc(s);
@@ -74,6 +89,13 @@ export function md(src) {
     }
 
     if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flushP(); closeList(); out.push('<hr/>'); i++; continue; }
+
+    const bq = /^\s*@!\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\s]+)(?:@(\d{10,}))?\)\s*$/.exec(line);
+    if (bq) {
+      flushP(); closeList();
+      out.push(blockQuoteHtml(bq[2], bq[3], bq[1], bq[4]));
+      i++; continue;
+    }
 
     buf.push(line.trim());
     i++;

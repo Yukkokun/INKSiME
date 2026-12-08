@@ -160,6 +160,7 @@ const st = {
   sel: null,
   multi: new Set(),   // 框选 / ⇧点击选中的其它贴纸
   editing: null,
+  kanban: false,
   zoom: 0.85,
   bg: 'dots',      // 板子底：点阵 / 方格 / 木桌 / 亚麻 / 纯色
   grid: 0,         // 吸附网格，0 = 关
@@ -2159,6 +2160,7 @@ export function renderBoard(ctx) {
     st.undo = [];
     st.redo = [];
     st.editing = null;
+    st.kanban = false;
     st.error = '';
     st.over = { x: 0, y: 0 };
     st.log = [];
@@ -2281,6 +2283,8 @@ export function renderBoard(ctx) {
           <button class="btn quiet icon" id="bUndo" title="撤销 ⌘Z">${icon('undo', 15)}</button>
           <button class="btn quiet icon" id="bRedo" title="重做 ⇧⌘Z" style="transform:scaleX(-1)">${icon('undo', 15)}</button>
           <span class="bar-sep"></span>
+          <button class="btn ghost sm" id="bKanbanBtn" title="按分组排成几列">${icon('grid', 14)} 看板</button>
+          <button class="btn ghost sm" id="bPresentBtn" title="一张张讲（← → 翻，Esc 退出）">${icon('play', 14)} 演示</button>
           <button class="btn sm" id="bAdd">${icon('plus', 15)} 贴纸</button>
         </div>
       </div>
@@ -2289,6 +2293,7 @@ export function renderBoard(ctx) {
       <div class="b-trays" id="bTrays"></div>
       <div class="toc-back" id="bTocBack" hidden></div>
       <div class="board-main">
+      <div class="kanban" id="bKanban" hidden></div>
       <div class="board-view" id="bv">
         <div class="board-surface" id="bs" style="width:${Math.round(world.w * z)}px;height:${Math.round(world.h * z)}px">
           <div class="board-stage" id="bst" style="width:${world.w}px;height:${world.h}px;transform:scale(${z});--z:${z}">
@@ -2679,13 +2684,18 @@ function bindCanvas(root, ctx) {
         const cx = mx - (dy / len) * off;
         const cy = my + (dx / len) * off;
         const straight = style === 'line' || style === 'thick';
-        const d = straight
-          ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(p2.x)} ${fmt(p2.y)}`
-          : `M ${fmt(p1.x)} ${fmt(p1.y)} Q ${fmt(cx)} ${fmt(cy)} ${fmt(p2.x)} ${fmt(p2.y)}`;
+        const elbow = style === 'elbow';
+        const ex = (p1.x + p2.x) / 2;
+        const d = elbow
+          ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(ex)} ${fmt(p1.y)} L ${fmt(ex)} ${fmt(p2.y)} L ${fmt(p2.x)} ${fmt(p2.y)}`
+          : straight
+            ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(p2.x)} ${fmt(p2.y)}`
+            : `M ${fmt(p1.x)} ${fmt(p1.y)} Q ${fmt(cx)} ${fmt(cy)} ${fmt(p2.x)} ${fmt(p2.y)}`;
         segs.push({ d, arrow: true });
         parts.push(`<path class="${cls}" data-id="${l.id}" d="${d}" marker-end="url(#arw)"${l.both ? ' marker-start="url(#arw)"' : ''}></path>`);
         parts.push(`<circle class="ln-dot" cx="${fmt(p1.x)}" cy="${fmt(p1.y)}" r="2.6"></circle>`);
-        labelAt = straight ? { x: mx, y: my } : { x: mx + (cx - mx) * 0.5, y: my + (cy - my) * 0.5 };
+        labelAt = elbow ? { x: ex, y: (p1.y + p2.y) / 2 }
+          : straight ? { x: mx, y: my } : { x: mx + (cx - mx) * 0.5, y: my + (cy - my) * 0.5 };
       } else {
         /* 一条线从 a 出发，走一段主干，在一个「叉口」分成几支，各指向一张纸 */
         let sx = 0;
@@ -2712,9 +2722,12 @@ function bindCanvas(root, ctx) {
         const m1x = (p1.x + fx) / 2 - uy * bend;
         const m1y = (p1.y + fy) / 2 + ux * bend;
         const straight = style === 'line' || style === 'thick';
-        const mainD = straight
-          ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(fx)} ${fmt(fy)}`
-          : `M ${fmt(p1.x)} ${fmt(p1.y)} Q ${fmt(m1x)} ${fmt(m1y)} ${fmt(fx)} ${fmt(fy)}`;
+        const mmx = (p1.x + fx) / 2;
+        const mainD = style === 'elbow'
+          ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(mmx)} ${fmt(p1.y)} L ${fmt(mmx)} ${fmt(fy)} L ${fmt(fx)} ${fmt(fy)}`
+          : straight
+            ? `M ${fmt(p1.x)} ${fmt(p1.y)} L ${fmt(fx)} ${fmt(fy)}`
+            : `M ${fmt(p1.x)} ${fmt(p1.y)} Q ${fmt(m1x)} ${fmt(m1y)} ${fmt(fx)} ${fmt(fy)}`;
         segs.push({ d: mainD, arrow: false });
         parts.push(`<path class="${cls}" data-id="${l.id}" d="${mainD}"></path>`);
         parts.push(`<circle class="ln-dot" cx="${fmt(p1.x)}" cy="${fmt(p1.y)}" r="2.6"></circle>`);
@@ -2729,9 +2742,12 @@ function bindCanvas(root, ctx) {
           const off = Math.min(38, len * 0.14) * side;
           const cx = (fx + p2.x) / 2 - (dy / len) * off;
           const cy = (fy + p2.y) / 2 + (dx / len) * off;
-          const d = straight
-            ? `M ${fmt(fx)} ${fmt(fy)} L ${fmt(p2.x)} ${fmt(p2.y)}`
-            : `M ${fmt(fx)} ${fmt(fy)} Q ${fmt(cx)} ${fmt(cy)} ${fmt(p2.x)} ${fmt(p2.y)}`;
+          const bx = (fx + p2.x) / 2;
+          const d = style === 'elbow'
+            ? `M ${fmt(fx)} ${fmt(fy)} L ${fmt(bx)} ${fmt(fy)} L ${fmt(bx)} ${fmt(p2.y)} L ${fmt(p2.x)} ${fmt(p2.y)}`
+            : straight
+              ? `M ${fmt(fx)} ${fmt(fy)} L ${fmt(p2.x)} ${fmt(p2.y)}`
+              : `M ${fmt(fx)} ${fmt(fy)} Q ${fmt(cx)} ${fmt(cy)} ${fmt(p2.x)} ${fmt(p2.y)}`;
           segs.push({ d, arrow: true });
           parts.push(`<path class="${cls}" data-id="${l.id}" d="${d}" marker-end="url(#arw)"${l.both ? ' marker-start="url(#arw)"' : ''}></path>`);
         });
@@ -3099,6 +3115,8 @@ function bindCanvas(root, ctx) {
       // 边框本身也能拖
       frame.addEventListener('pointerdown', (e) => {
         if (e.target.closest('.bg-head') || e.target.closest('[data-gfold]')) return;
+        // ⇧ / ⌘ 点选时别顺手把整组拖起来，否则刚加进选择的那张会被组拖重置
+        if (e.shiftKey || e.metaKey || e.ctrlKey) return;
         startGroupDrag(e, frame);
       });
       // 收成一摞之后，双击框里那张纸也能摊开
@@ -3110,6 +3128,174 @@ function bindCanvas(root, ctx) {
     });
     applyGroupVisibility();
   }
+
+  /* ==================== 看板视图 ====================
+     分组框就是列：一张纸属于哪一组，就落在哪一列。拖动一张卡片到另一列，
+     等于把它挪进那个分组——数据还是同一份，只是换了个看法。
+     ==================================================== */
+  const kbEl = root.querySelector('#bKanban');
+  const kanbanBtn = root.querySelector('#bKanbanBtn');
+  const stickerTitle = (s) => {
+    const t = String(s.text || '').replace(/@\[[^\]]*\]\([^)]*\)/g, ' ').replace(/[#>*_`]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (t) return t.slice(0, 60);
+    if (s.kind === 'todo') return (s.items || []).map((i) => i.text).filter(Boolean)[0] || '待办';
+    if (s.kind === 'photo') return s.text || '一张照片';
+    if (s.kind === 'swatch') return '色板';
+    return '（空白）';
+  };
+  const kbCard = (s) => `
+    <button type="button" class="kb-card" draggable="true" data-kid="${s.id}">
+      <i class="kb-dot" style="background:${PAPER_TINT[safePaper(s.paper)] || '#f6e6a4'}"></i>
+      <span class="kb-t">${esc(stickerTitle(s))}</span>
+      ${s.due ? `<em class="kb-due">${esc(String(s.due).slice(5))}</em>` : ''}
+    </button>`;
+
+  const paintKanban = () => {
+    if (!kbEl) return;
+    kbEl.hidden = !st.kanban;
+    const view = root.querySelector('#bv');
+    if (view) view.style.display = st.kanban ? 'none' : '';
+    kanbanBtn?.classList.toggle('on', !!st.kanban);
+    if (!st.kanban) return;
+    const alive = st.stickers.filter((s) => !isArchived(s));
+    const inGroup = new Set(st.groups.flatMap((g) => g.ids || []));
+    const cols = [
+      ...st.groups.map((g) => ({
+        id: g.id, name: g.name || '一组', color: g.color || GROUP_COLORS[0],
+        list: (g.ids || []).map(byId).filter((s) => s && !isArchived(s)),
+      })),
+      { id: '', name: '未分组', color: 'transparent', list: alive.filter((s) => !inGroup.has(s.id)) },
+    ];
+    kbEl.innerHTML = `
+      <div class="kb-bar">
+        <b>看板</b>
+        <span class="hint">拖动卡片换分组 · 点一下回画布定位</span>
+        <button class="btn ghost sm" id="kbBack" style="margin-left:auto">${icon('chevL', 13)} 回画布</button>
+      </div>
+      <div class="kb-cols">
+        ${cols.map((c) => `<section class="kb-col" data-col="${esc(c.id)}" style="--kc:${c.color}">
+          <header><i></i><span>${esc(c.name)}</span><b>${c.list.length}</b></header>
+          <div class="kb-list" data-drop="${esc(c.id)}">
+            ${c.list.map(kbCard).join('')}
+            ${c.list.length ? '' : '<p class="kb-empty">拖一张过来</p>'}
+          </div>
+        </section>`).join('')}
+      </div>`;
+
+    kbEl.querySelector('#kbBack').onclick = () => { st.kanban = false; paintKanban(); };
+    let dragId = '';
+    kbEl.querySelectorAll('[data-kid]').forEach((card) => {
+      card.addEventListener('dragstart', (e) => {
+        dragId = card.dataset.kid;
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', dragId); } catch { /* ignore */ }
+        card.classList.add('dragging');
+      });
+      card.addEventListener('dragend', () => { card.classList.remove('dragging'); dragId = ''; });
+      card.onclick = () => {
+        st.kanban = false;
+        paintKanban();
+        select(card.dataset.kid);
+        const s = byId(card.dataset.kid);
+        if (s) {
+          view.scrollTo({ left: Math.max(0, s.x * st.zoom - view.clientWidth / 2 + s.w), top: Math.max(0, s.y * st.zoom - view.clientHeight / 2), behavior: 'smooth' });
+        }
+      };
+    });
+    kbEl.querySelectorAll('[data-drop]').forEach((zone) => {
+      zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zone.classList.remove('over');
+        const id = dragId || e.dataTransfer.getData('text/plain');
+        if (!id) return;
+        moveToGroup(id, zone.dataset.drop);
+      });
+    });
+  };
+
+  /* ==================== 演示模式 ====================
+     全屏一张张看：把画布上的那张纸克隆过来、等比放大。
+     不重新排版，所以颜色、折角、印章、照片都和板子上看到的一模一样。
+     ==================================================== */
+  const openPresent = () => {
+    const ids = (st.order.length ? st.order : st.stickers.slice().sort((a, b) => (a.z || 1) - (b.z || 1)).map((s) => s.id))
+      .filter((id) => { const s = byId(id); return s && !isArchived(s); });
+    if (!ids.length) return toast('这块板子还是空的');
+    let i = 0;
+    const host = document.createElement('div');
+    host.className = 'ps-wrap';
+    host.innerHTML = `
+      <div class="ps-bg"></div>
+      <div class="ps-stage"><div class="ps-card" id="psCard"></div></div>
+      <button type="button" class="ps-nav prev" data-ps="prev" aria-label="上一张">${icon('chevL', 20)}</button>
+      <button type="button" class="ps-nav next" data-ps="next" aria-label="下一张">${icon('chevR', 20)}</button>
+      <div class="ps-foot"><span id="psN"></span><i>← → 翻页 · Esc 退出</i></div>`;
+    document.body.appendChild(host);
+    document.body.classList.add('presenting');
+    const card = host.querySelector('#psCard');
+
+    const paint = () => {
+      const s = byId(ids[i]);
+      if (!s) return;
+      const src = els.get(s.id);
+      card.innerHTML = '';
+      if (!src) return;
+      const clone = src.cloneNode(true);
+      clone.classList.remove('sel', 'msel', 'editing', 'fresh', 'dragging', 'in-stack');
+      clone.style.position = 'relative';
+      clone.style.left = '0';
+      clone.style.top = '0';
+      clone.style.margin = '0';
+      clone.style.transformOrigin = 'top left';
+      const k = Math.min((window.innerWidth * 0.74) / s.w, (window.innerHeight * 0.66) / s.h, 2.6);
+      clone.style.transform = `scale(${k})`;
+      card.style.width = `${Math.round(s.w * k)}px`;
+      card.style.height = `${Math.round(s.h * k)}px`;
+      card.appendChild(clone);
+      host.querySelector('#psN').textContent = `${i + 1} / ${ids.length}`;
+      host.classList.toggle('solo', ids.length === 1);
+    };
+    const go = (d) => {
+      i = Math.max(0, Math.min(ids.length - 1, i + d));
+      paint();
+      SND.pageTurn();
+    };
+    const close = () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.body.classList.remove('presenting');
+      host.remove();
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+      else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    host.querySelector('[data-ps="prev"]').onclick = (e) => { e.stopPropagation(); go(-1); };
+    host.querySelector('[data-ps="next"]').onclick = (e) => { e.stopPropagation(); go(1); };
+    host.querySelector('.ps-bg').onclick = close;
+    paint();
+  };
+
+  const moveToGroup = (sid, gid) => {
+    const s = byId(sid);
+    if (!s) return;
+    const from = st.groups.find((g) => (g.ids || []).includes(sid));
+    if ((gid && from?.id === gid) || (!gid && !from)) return;
+    pushUndo('换分组');
+    st.groups.forEach((g) => { g.ids = (g.ids || []).filter((x) => x !== sid); });
+    st.groups = st.groups.filter((g) => (g.ids || []).length);
+    if (gid) {
+      const g = st.groups.find((x) => x.id === gid);
+      if (g) g.ids = [...(g.ids || []), sid];
+    }
+    persist();
+    paintGroups();
+    paintKanban();
+    SND.tick();
+  };
 
   const setCollapsed = (g, on) => {
     pushUndo(on ? '收成一摞' : '摊开');
@@ -3403,6 +3589,7 @@ function bindCanvas(root, ctx) {
   const LINK_STYLES = [
     { id: 'curve', label: '曲线' },
     { id: 'line', label: '直线' },
+    { id: 'elbow', label: '折线' },
     { id: 'dashed', label: '虚线' },
     { id: 'thick', label: '粗线' },
   ];
@@ -3595,7 +3782,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         {
           label: '翻转弯曲方向',
           icon: 'flip',
-          disabled: safeLinkStyle(l.style) === 'line' || safeLinkStyle(l.style) === 'thick',
+          disabled: ['line', 'thick', 'elbow'].includes(safeLinkStyle(l.style)),
           onClick: () => {
             pushUndo('翻转弯曲');
             const side = l.bend ? (l.bend > 0 ? 1 : -1) : ((l.id || '').charCodeAt(0) % 2 ? 1 : -1);
@@ -4495,6 +4682,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       </div>
       <div class="stk-grp">
         ${pill('paper', '纸', '换纸')}
+        ${pill('mfont', '字', '换字体')}
       </div>
       <div class="stk-grp">
         <button class="btn quiet icon" data-m="alignL" title="左对齐">${icon('alignL', 15)}</button>
@@ -4511,6 +4699,8 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
         <button class="btn quiet icon" data-m="dup" title="复制这些">${icon('copy', 15)}</button>
         <button class="btn quiet icon" data-m="link" title="把它们串起来">${icon('spark', 15)}</button>
         <button class="btn quiet icon" data-m="due" title="给这些设到期">${icon('bell', 15)}</button>
+        <button class="btn quiet icon" data-m="lock" title="锁住位置">${icon('lock', 15)}</button>
+        <button class="btn quiet icon" data-m="png" title="把这几张导出成一张图">${icon('download', 15)}</button>
         <button class="btn quiet icon" data-m="archive" title="归档这些（不删，随时放回来）">${icon('archive', 15)}</button>
         <button class="btn quiet icon" data-m="del" title="撕掉这些 Del">${icon('trash', 15)}</button>
       </div>`;
@@ -4623,6 +4813,46 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     p.querySelectorAll('[data-ink]').forEach((b) => b.onclick = () => save(() => { s.ink = b.dataset.ink; }));
   };
 
+  /* 多选时的"字"：只给字体 / 字号 / 对齐，一次改一片 */
+  const popFontMany = (anchor, list) => {
+    const first = list[0] || {};
+    const p = openPop(anchor, `
+      <div class="po-h">字体 · ${list.length} 张</div>
+      <div class="po-fonts" data-fonts-grid>
+        ${FONTS.map((f) => `<button type="button" class="po-font${safeFont(first.font) === f.id ? ' on' : ''}" data-fk="${f.id}" title="${f.label}"><span style="font-family:${f.css}">${f.label}</span></button>`).join('')}
+      </div>
+      <div class="po-h">字号</div>
+      <div class="po-seg-row">${segBtns(SIZES, safeSize(first.size), 'sz')}</div>
+      <div class="po-h">对齐</div>
+      <div class="po-seg-row">
+        <button type="button" class="po-seg${first.align === 'left' ? ' on' : ''}" data-al="left">左</button>
+        <button type="button" class="po-seg${first.align === 'center' ? ' on' : ''}" data-al="center">中</button>
+        <button type="button" class="po-seg${first.align === 'right' ? ' on' : ''}" data-al="right">右</button>
+      </div>`, 'tall');
+    const seg = (attr, val) => p.querySelectorAll(`[data-${attr}]`).forEach((b) => {
+      b.classList.toggle('on', String(b.dataset[attr]) === String(val));
+    });
+    const save = (fn) => {
+      pushUndo('批量改排版');
+      list.forEach((it) => { fn(it); applyLook(it); });
+      persist();
+      renderToolbar();
+    };
+    p.querySelectorAll('[data-fk]').forEach((b) => b.onclick = () => {
+      save((it) => { it.font = b.dataset.fk; });
+      p.querySelectorAll('[data-fk]').forEach((x) => x.classList.toggle('on', x === b));
+      SND.pageTurn();
+    });
+    p.querySelectorAll('[data-sz]').forEach((b) => b.onclick = () => {
+      save((it) => { it.size = Number(b.dataset.sz); });
+      seg('sz', b.dataset.sz);
+    });
+    p.querySelectorAll('[data-al]').forEach((b) => b.onclick = () => {
+      save((it) => { it.align = b.dataset.al; });
+      seg('al', b.dataset.al);
+    });
+  };
+
   const popShape = (anchor, s) => {
     const p = openPop(anchor, `
       <div class="po-h">纸张形态</div>
@@ -4676,9 +4906,22 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
 
     const paperPill = toolbar.querySelector('[data-pop="paper"]');
     if (paperPill) paperPill.onclick = () => popPaper(paperPill, null, items());
+    const fontPill = toolbar.querySelector('[data-pop="mfont"]');
+    if (fontPill) fontPill.onclick = () => popFontMany(fontPill, items());
 
     toolbar.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => {
       const mode = b.dataset.m;
+      if (mode === 'lock') {
+        const list = items();
+        const lock = !list.every((s) => s.locked);
+        pushUndo(lock ? '锁住这几张' : '解锁这几张');
+        list.forEach((s) => { s.locked = lock; });
+        persist();
+        ctx.rerender();
+        toast(lock ? '锁住了，不会再被拖动' : '解锁了');
+        return;
+      }
+      if (mode === 'png') { exportPng(items().map((s) => s.id)).catch((e) => toast('导出失败：' + e.message, 'err')); return; }
       if (mode === 'dup') { duplicateMany(items()); return; }
       if (mode === 'del') { tearMany(items()); return; }
       if (mode === 'link') { chainLinks(items()); return; }
@@ -8101,6 +8344,15 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
   nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur(); });
 
   root.querySelector('#bAdd').onclick = () => openTemplates(ctx, view, surface, stage);
+  root.querySelector('#bKanbanBtn')?.addEventListener('click', () => {
+    st.kanban = !st.kanban;
+    if (st.kanban) deselect();
+    paintKanban();
+    SND.tick();
+    if (st.kanban) toast('看板：拖动卡片换分组');
+  });
+  root.querySelector('#bPresentBtn')?.addEventListener('click', () => openPresent());
+  paintKanban();
   root.querySelector('#bPrint').onclick = () => window.print();
   root.querySelector('#bArrange').onclick = () => openArrange(arrange);
   root.querySelector('#bUndo').onclick = doUndo;
@@ -9893,10 +10145,11 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     return out;
   };
 
-  const exportPng = async () => {
-    if (!st.stickers.length) return toast('这块板子还是空的');
+  const exportPng = async (only = null) => {
+    const pick = only && only.length ? st.stickers.filter((s) => only.includes(s.id)) : st.stickers;
+    if (!pick.length) return toast('这块板子还是空的');
     if (typeof document.fonts?.ready?.then === 'function') await document.fonts.ready.catch(() => {});
-    const box = unionOf(st.stickers.map((s) => s.id));
+    const box = unionOf(pick.map((s) => s.id));
     const pad = 56;
     const W = Math.ceil(box.w + pad * 2);
     const H = Math.ceil(box.h + pad * 2);
@@ -9927,14 +10180,14 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
     }
 
     const imgs = {};
-    await Promise.all(st.stickers.filter((s) => s.image).map(async (s) => { imgs[s.id] = await loadImage(s.image); }));
+    await Promise.all(pick.filter((s) => s.image).map(async (s) => { imgs[s.id] = await loadImage(s.image); }));
 
     const fontOf = (s, size) => {
       const f = FONTS.find((x) => x.id === safeFont(s.font)) || FONTS[0];
       return `500 ${Math.round(size)}px ${f.css}`;
     };
 
-    for (const s of st.stickers.slice().sort((a, b) => (a.z || 1) - (b.z || 1))) {
+    for (const s of pick.slice().sort((a, b) => (a.z || 1) - (b.z || 1))) {
       const tint = PAPER_TINT[safePaper(s.paper)];
       g.save();
       g.translate(s.x - box.x + pad + s.w / 2, s.y - box.y + pad + s.h / 2);

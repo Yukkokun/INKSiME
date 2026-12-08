@@ -77,6 +77,7 @@ export function sourceInfo(kind, id) {
         lun?.text || '',
         plain ? `${plain.replace(/\s+/g, '').length} 字` : '空白',
         j.mood ? `心情 · ${PV_MOOD[j.mood] || ''}` : '',
+        j.updatedAt ? `原文更新于 ${fmtWhen(j.updatedAt)}` : '',
       ].filter(Boolean),
     };
   }
@@ -103,6 +104,7 @@ export function sourceInfo(kind, id) {
       url: s.url || '',
       tags: s.tags || [],
       logs: Array.isArray(s.log) ? s.log : [],
+      when: s.updatedAt || s.createdAt || 0,
       // 明细都在正文里了，头部只留"这是什么、谁的"
       meta: [[PV_SHELF_KIND[s.kind || 'book'], s.creator].filter(Boolean).join(' · ')],
     };
@@ -165,6 +167,7 @@ function tipHtml(info, chipText, at) {
       <div class="mt3d-meta">
         ${stars}${stars && info.logs.length ? ' · ' : ''}${info.logs.length ? `${info.logs.length} 条日志` : ''}
         ${Number(at) > 0 ? `<i>引用于 ${esc(fmtWhen(Number(at)))}</i>` : ''}
+        ${info.when ? `<i>原文更新于 ${esc(fmtWhen(info.when))}</i>` : ''}
       </div>`;
   }
   return head;
@@ -243,6 +246,18 @@ function showTip(chip) {
     tip.addEventListener('click', () => openInstant(kind, id, pvCtx));
   } else if (kind && id) {
     tip.addEventListener('click', () => openInstant(kind, id, pvCtx));
+    if (kind === 'sticker') {
+      // 贴纸的更新时间要解密板子才知道：先把卡给出来，读到了再补一行
+      stickerInstantBody(id).then((d) => {
+        if (!d || !d.updatedAt || hoverEl !== tip) return;
+        const row = tip.querySelector('.mt-m');
+        if (!row || row.querySelector('[data-upd]')) return;
+        const span = document.createElement('span');
+        span.dataset.upd = '1';
+        span.textContent = `原文更新于 ${fmtWhen(d.updatedAt)}`;
+        row.appendChild(span);
+      }).catch(() => { /* ignore */ });
+    }
   }
 }
 
@@ -340,6 +355,7 @@ async function stickerInstantBody(id) {
   return {
     boardName: (boardList().find((b) => b.id === bid) || {}).name || '剪贴板',
     text,
+    updatedAt: Number(st.updatedAt) || Number(st.createdAt) || 0,
   };
 }
 

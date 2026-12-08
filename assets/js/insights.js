@@ -256,11 +256,13 @@ function openDay(iso, idx, ctx) {
       <div class="day-sec"><h4>待办 <span class="cnt" data-count="todos">${b.todos.filter((t) => t.status === 'done').length}/${b.todos.length}</span></h4>
         ${b.todos.length ? b.todos.map((t) => {
           const p = todoProgress(t);
-          const locked = !!(p && p.done < p.total && t.status !== 'done');
+          const dep = t.after ? list('todos').find((x) => x.id === t.after) : null;
+          const waiting = !!(dep && dep.status !== 'done');
+          const locked = !!(p && p.done < p.total && t.status !== 'done') || waiting;
           return `<button type="button" class="li day-todo${t.status === 'done' ? ' done' : ''}"
           data-tday="${t.id}" role="checkbox" aria-checked="${t.status === 'done' ? 'true' : 'false'}"
           ${locked ? 'disabled aria-disabled="true"' : ''}
-          title="${locked ? '先把子任务做完' : `点一下${t.status === 'done' ? '取消完成' : '标记完成'}`}">
+          title="${waiting ? `等《${esc(dep.title || '那一项')}》做完` : locked ? '先把子任务做完' : `点一下${t.status === 'done' ? '取消完成' : '标记完成'}`}">
           <span class="check ${t.status === 'done' ? 'on' : ''} ${locked ? 'locked' : ''}">${icon('check', 10)}</span>
           <div class="li-main"><span class="li-title${t.status === 'done' ? ' strike' : ''}">${esc(t.title)}</span>
           ${(t.place || t.people) ? `<span class="li-sub">${[t.place, t.people ? `与 ${t.people}` : ''].filter(Boolean).map(esc).join(' · ')}</span>` : ''}</div>
