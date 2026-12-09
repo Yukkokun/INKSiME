@@ -19,7 +19,7 @@ import {
 } from './utils.js';
 import { md, outlineOf } from './markdown.js';
 import { renderBoards, renderBoard, focusStickerOnBoard } from './board.js';
-import { renderCalendar, renderStats, renderBooklet, renderYear } from './insights.js';
+import { renderCalendar, renderStats, renderBooklet, renderYear, renderWeek } from './insights.js';
 import { buildShareHtml, downloadShare } from './share.js';
 import { pickImage, pickAvatar, pickCover } from './media.js';
 import { lunarLabel, monthTerms } from './lunar.js';
@@ -31,6 +31,9 @@ import { openFindBar, closeFindBars } from './findbar.js';
 import { revOpts, setRevOpts, pushRev, saveRev, noteRevs, revDelta, clearRevs, wordsOf } from './revs.js';
 import { noteHtml, downloadHtmlFile, printDoc } from './exportdoc.js';
 import { setMomentInsertHandler } from './moment.js';
+import { focusCard, bindFocus } from './focus.js';
+import { pickBoardAt, quoteToBoard } from './bridge.js';
+import { openRelationGraph } from './relgraph.js';
 import { openSheet, closeSheet, toast, confirmDialog, uiSelect, mountSelects, setSelectOptions, finishTodo, contextMenu } from './ui.js';
 import * as SND from './audio.js';
 
@@ -256,6 +259,8 @@ export function renderToday(ctx) {
       </div>`;
     })()}
 
+    ${focusCard()}
+
     <div class="stats">
       <div class="stat"><b>${countAll()}</b><span>全部记录</span></div>
       <div class="stat"><b>${weekNew}</b><span>近七日新增</span></div>
@@ -393,6 +398,8 @@ export function renderToday(ctx) {
         toast(`已记一笔 · ${money(e.amount)}`);
         ctx.rerender();
       });
+
+      bindFocus(root);
 
       const rb = root.querySelector('#restBtn');
       if (rb) rb.onclick = () => { toggleRest(); ctx.rerender(); };
@@ -1374,6 +1381,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       <button class="btn quiet icon" id="nPin" title="置顶">${icon('pin', 16)}</button>
       <button class="btn quiet icon" id="nFind" title="在正文里查找 / 替换（⌘F）">${icon('search', 16)}</button>
       <button class="btn quiet icon" id="nHist" title="版本时光机">${icon('history', 16)}</button>
+      <button class="btn quiet icon" id="nGraph" title="关系图">${icon('share', 16)}</button>
       <button class="btn quiet icon" id="nImg" title="插入图片">${icon('image', 16)}</button>
       <button class="btn quiet icon" id="nMdSrc" title="Markdown 源码（⌘/Ctrl+↩ 看效果）">${icon('code', 16)}</button>
       <button class="btn quiet icon" id="nMd" title="导出 / 打印">${icon('download', 16)}</button>
@@ -1791,6 +1799,11 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         paint();
       };
       sheet.querySelector('#nHist').onclick = openHistory;
+      sheet.querySelector('#nGraph').onclick = () => {
+        save();
+        closeSheet(true);
+        setTimeout(() => openRelationGraph(ctx, 'note', current.id), 140);
+      };
 
       /* ---------- 导出 / 打印 ---------- */
       const exportBody = () => {
@@ -2522,7 +2535,8 @@ function openTodoEditor(todo, ctx) {
       ${metaGrid(cur)}
       <label class="field"><span class="lab">备注</span>
         <textarea class="textarea" id="dNote" rows="3">${esc(cur.note || '')}</textarea></label>`,
-    footer: `${todo ? `<button class="btn quiet icon" id="dDel" title="删除">${icon('trash', 16)}</button>` : '<span></span>'}
+    footer: `${todo ? `<button class="btn quiet icon" id="dDel" title="删除">${icon('trash', 16)}</button>
+        <button class="btn quiet icon" id="dGraph" title="关系图">${icon('share', 16)}</button>` : '<span></span>'}
       <button class="btn sm" id="dSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       const readMeta = bindMeta(sheet, cur);
@@ -2589,6 +2603,10 @@ function openTodoEditor(todo, ctx) {
         });
         closeSheet(true); ctx.rerender();
       };
+      sheet.querySelector('#dGraph')?.addEventListener('click', () => {
+        sheet.querySelector('#dSave')?.click();
+        setTimeout(() => openRelationGraph(ctx, 'todo', cur.id), 220);
+      });
       const del = sheet.querySelector('#dDel');
       if (del) del.onclick = async () => {
         if (!await confirmDialog({ title: '删除这项待办？', confirmText: '删除', danger: true })) return;
@@ -3629,6 +3647,7 @@ function openLedgerEditor(e, ctx) {
           <input class="input" id="lePeople" value="${esc(e.people || '')}"></label>
       </div>`,
     footer: `<button class="btn quiet icon" id="leDel" title="删除">${icon('trash', 16)}</button>
+      ${e ? `<button class="btn quiet icon" id="leGraph" title="关系图">${icon('share', 16)}</button>` : ''}
       <button class="btn sm" id="leSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
@@ -3674,6 +3693,10 @@ function openLedgerEditor(e, ctx) {
         });
         closeSheet(true); ctx.rerender();
       };
+      sheet.querySelector('#leGraph')?.addEventListener('click', () => {
+        sheet.querySelector('#leSave')?.click();
+        setTimeout(() => openRelationGraph(ctx, 'ledger', e.id), 220);
+      });
       sheet.querySelector('#leDel').onclick = async () => {
         if (!await confirmDialog({ title: '删除这笔记账？', confirmText: '删除', danger: true })) return;
         remove('ledger', e.id); closeSheet(true); ctx.rerender();
@@ -4222,7 +4245,9 @@ function openShelfEditor(item, ctx) {
         <label class="field"><span class="lab">链接</span>
           <input class="input" id="kUrl" value="${esc(cur.url || '')}" placeholder="https://"></label>
       </div>`,
-    footer: `${item ? `<button class="btn quiet icon" id="kDel" title="删除">${icon('trash', 16)}</button>` : '<span></span>'}
+    footer: `<button class="btn quiet icon" id="kToBoard" title="贴到剪贴板">${icon('board', 16)}</button>
+      ${item ? `<button class="btn quiet icon" id="kDel" title="删除">${icon('trash', 16)}</button>
+        <button class="btn quiet icon" id="kGraph" title="关系图">${icon('share', 16)}</button>` : ''}
       <button class="btn sm" id="kSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
@@ -4240,6 +4265,20 @@ function openShelfEditor(item, ctx) {
         renderCover();
       };
       delCover.onclick = () => { cover = ''; renderCover(); };
+      sheet.querySelector('#kToBoard').onclick = (ev) => {
+        const t = sheet.querySelector('#kTitle').value.trim();
+        const note = sheet.querySelector('#kNote').value.trim();
+        const by = sheet.querySelector('#kCreator').value.trim();
+        if (!t && !note) { toast('先写一句，再贴到剪贴板'); return; }
+        pickBoardAt(ev.currentTarget.getBoundingClientRect(), async (bid, name) => {
+          await quoteToBoard({ title: t || note.slice(0, 24), creator: by, note: t ? note : '' }, bid);
+          toast(`已贴到「${name}」`);
+        });
+      };
+      sheet.querySelector('#kGraph')?.addEventListener('click', () => {
+        sheet.querySelector('#kSave')?.click();
+        setTimeout(() => openRelationGraph(ctx, 'shelf', cur.id), 220);
+      });
 
       const logList = sheet.querySelector('#kLogList');
       const logN = sheet.querySelector('#kLogN');
@@ -5399,6 +5438,7 @@ export const VIEWS = {
   '#/calendar': { title: '日历', render: renderCalendar },
   '#/stats': { title: '统计', render: renderStats },
   '#/year': { title: '年度回顾', render: renderYear },
+  '#/week': { title: '这周', render: renderWeek },
   '#/booklet': { title: '装订', render: renderBooklet },
   '#/ledger': { title: '账目', render: renderLedger },
   '#/shelf': { title: '收藏', render: renderShelf },

@@ -12,6 +12,7 @@ import { qrMatrix } from './qr.js';
 import { packShare } from './sharelink.js';
 import { foldSizeFor, FOLD_OPEN, FOLD_SHUT } from './fold3d.js';
 import { addMoment, setMomentInsertHandler } from './moment.js';
+import { stickerToShelf } from './bridge.js';
 import { richHtml, richToText, fillRich, attachRichTyping, bindMentionClicks, insertRichMention } from './mentions.js';
 
 function boardHead(eyebrow, title, actions = '') {
@@ -6155,6 +6156,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       { ic: 'spark', t: '连到另一张…', d: '拉一条线过去，建立引用关系', act: () => { setLinkMode(s.id); renderToolbar(); } },
       { ic: 'archive', t: '归档', d: '从板上挪开，随时能放回来', act: () => archiveIds([s.id], true) },
       { ic: 'mark', t: '标签…', d: '挂几个词，搜索能按标签筛', act: () => openTagEditor(s) },
+      { ic: 'shelf', t: '收进收藏', d: '把这张纸上的字存成一条摘录', act: () => stickerToShelf(s, boardById(st.boardId)?.name || '') },
       {
         ic: 'lock',
         t: isTimeLocked(s) ? `时间锁（${lockLabel(s)}）` : '给这张上时间锁',

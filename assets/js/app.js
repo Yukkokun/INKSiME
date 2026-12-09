@@ -594,6 +594,8 @@ function currentRoute() {
   if (m) return { key: '#/boards', boardId: decodeURIComponent(m[1]) };
   const y = /^#\/year\/(\d{4})$/.exec(h);
   if (y) return { key: '#/year', boardId: null, year: Number(y[1]) };
+  const w = /^#\/week\/(\d{4}-\d{2}-\d{2})$/.exec(h);
+  if (w) return { key: '#/week', boardId: null, week: w[1] };
   return { key: VIEWS[h] ? h : '#/', boardId: null };
 }
 
@@ -612,6 +614,7 @@ function paint({ scroll = false, animate = false } = {}) {
   const h = route.key;
   ctx.boardId = route.boardId;
   ctx.year = route.year || null;
+  ctx.week = route.week || null;
   viewEl.classList.toggle('full', !!route.boardId);
   const v = VIEWS[h];
   let out;
@@ -693,6 +696,7 @@ function collect(q) {
     ['记一笔账', 'ledger', () => go('#/ledger')],
     ['写今天的日记', 'journal', () => go('#/journal')],
     ['新建笔记', 'notes', () => go('#/notes')],
+    ['看这一周', 'chart', () => go('#/week')],
   ];
   if (!s) {
     nav.slice(0, 6).forEach(([h, , label]) => out.push({ kind: '前往', title: label, sub: '', run: () => go(h) }));

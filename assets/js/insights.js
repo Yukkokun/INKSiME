@@ -3,6 +3,7 @@ import { list, visibleNotes, isSealed, isRest, toggleHabitToday, whenMs, capsule
 import { icon } from './icons.js';
 import { esc, todayISO, isoOf, parseISO, addDays, WEEK_CN, fmtDateCN, fmtClock, money, num, sum, pad, stripMd } from './utils.js';
 import { openSheet, closeSheet, finishTodo, toast } from './ui.js';
+import { noteHtml, downloadHtmlFile, printDoc } from './exportdoc.js';
 import { buildShareHtml, downloadShare } from './share.js';
 import * as SND from './audio.js';
 
@@ -558,7 +559,8 @@ export function renderStats(ctx) {
 
   const html = `
     ${insightHead('Stats · 回头看看', '统计',
-      `<div style="display:flex;align-items:center;gap:4px">
+      `<button class="btn ghost sm" id="wkOpen" style="margin-right:6px">这周 ${icon('chevR', 13)}</button>
+       <div style="display:flex;align-items:center;gap:4px">
         <button class="btn quiet icon" id="yrPrev">${icon('chevL', 15)}</button>
         <span class="mono" style="font-size:12.5px">${statYear}</span>
         <button class="btn quiet icon" id="yrNext">${icon('chevR', 15)}</button>
@@ -684,6 +686,7 @@ export function renderStats(ctx) {
       root.querySelector('#yrPrev').onclick = () => { statYear -= 1; ctx.rerender(); };
       root.querySelector('#yrNext').onclick = () => { statYear += 1; ctx.rerender(); };
       root.querySelector('#yrOpen').onclick = () => ctx.go('#/year/' + statYear);
+      root.querySelector('#wkOpen')?.addEventListener('click', () => ctx.go('#/week'));
     },
   };
 }
@@ -777,6 +780,173 @@ function askYearPass() {
       onClose() { if (!settled) { settled = true; resolve(null); } },
     });
   });
+}
+
+/* ============================== 这周 ============================== */
+
+/** 那一周从周一开始。 */
+function weekStartOf(iso) {
+  const dow = parseISO(iso).getDay();
+  return addDays(iso, dow === 0 ? -6 : 1 - dow);
+}
+
+/** ISO 周号，用来在标题右侧标一句「第 N 周」。 */
+function isoWeekNo(iso) {
+  const d = parseISO(iso);
+  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = (t.getDay() + 6) % 7;          // 周一 = 0
+  t.setDate(t.getDate() - day + 3);          // 那一周的周四
+  const firstThu = new Date(t.getFullYear(), 0, 4);
+  const fday = (firstThu.getDay() + 6) % 7;
+  firstThu.setDate(firstThu.getDate() - fday + 3);
+  return 1 + Math.round((t - firstThu) / (7 * 86400000));
+}
+
+function weekTextOf(rows, label, active, doneAll, spendAll, chars) {
+  const out = [`${label} · 这周`, '',
+    `记录 ${active} 天 · 待办完成 ${doneAll.length} 件 · 支出 ${money(spendAll)} · 日记 ${chars} 字`, ''];
+  for (const r of rows) {
+    const bits = [];
+    if (r.done.length) bits.push(`完成 ${r.done.length} 件：${r.done.slice(0, 4).map((t) => t.title || '未命名').join('、')}`);
+    if (r.spend) bits.push(`支出 ${money(r.spend)}`);
+    if (r.habits) bits.push(`打卡 ${r.habits} 次`);
+    if (r.notes) bits.push(`笔记 ${r.notes} 条`);
+    if (!r.quote && !bits.length) continue;
+    out.push(`## 周${WEEK_CN[r.dow]} ${r.iso.slice(5).replace('-', '/')}`);
+    out.push('');
+    if (r.quote) out.push(`> ${r.quote}${(r.journal && r.journal.body || '').length > 92 ? '…' : ''}`, '');
+    if (bits.length) out.push(bits.join(' · '), '');
+  }
+  out.push('来自 INKSiME');
+  return out.join('\n');
+}
+
+export function renderWeek(ctx) {
+  const base = /^\d{4}-\d{2}-\d{2}$/.test(String(ctx.week || '')) ? ctx.week : todayISO();
+  const start = weekStartOf(base);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const end = days[6];
+  const idx = dayIndex();
+
+  const rows = days.map((iso) => {
+    const b = idx.get(iso) || { journal: null, todos: [], ledger: [], habits: [], notes: [] };
+    const body = (b.journal && b.journal.body) || '';
+    const done = b.todos.filter((t) => t.status === 'done' && t.doneAt && isoOf(new Date(t.doneAt)) === iso);
+    const spend = sum(b.ledger.filter((e) => e.type === 'expense'), (e) => e.amount);
+    return {
+      iso,
+      dow: parseISO(iso).getDay(),
+      journal: b.journal,
+      quote: body ? stripMd(body).replace(/\s+/g, ' ').trim().slice(0, 92) : '',
+      more: body.length > 92,
+      done,
+      spend,
+      habits: b.habits.length,
+      notes: b.notes.length,
+      isToday: iso === todayISO(),
+      has: !!(body || done.length || spend || b.habits.length || b.notes.length),
+    };
+  });
+
+  const doneAll = rows.flatMap((r) => r.done);
+  const spendAll = sum(rows, (r) => r.spend);
+  const chars = rows.reduce((n, r) => n + ((r.journal && r.journal.body) || '').length, 0);
+  const active = rows.filter((r) => r.has).length;
+  const y = start.slice(0, 4);
+  const label = `${Number(start.slice(5, 7))}月${Number(start.slice(8))}日 – ${Number(end.slice(5, 7))}月${Number(end.slice(8))}日`;
+  const weekNo = isoWeekNo(start);
+  const thisWeek = start === weekStartOf(todayISO());
+
+  const makeDoc = () => noteHtml({
+    title: `${y} 年第 ${weekNo} 周 · 这周`,
+    body: weekTextOf(rows, `${y} 年 ${label}`, active, doneAll, spendAll, chars),
+    tags: ['这周'],
+    updated: Date.now(),
+  });
+
+  const html = `
+    ${insightHead('Week · 一周一页', '这周',
+      `<button class="btn quiet icon" data-wknav="-7" title="上一周">${icon('chevL', 15)}</button>
+       <button class="btn ghost sm" data-wk="today"${thisWeek ? ' hidden' : ''}>回到这周</button>
+       <button class="btn quiet icon" data-wknav="7" title="下一周">${icon('chevR', 15)}</button>
+       <button class="btn ghost sm" data-wk="html" style="margin-left:6px">导出</button>
+       <button class="btn ghost sm" data-wk="print">打印</button>`)}
+
+    <div class="wk-range">
+      <b>${esc(label)}</b>
+      <span class="hint">${y} 年第 ${weekNo} 周${thisWeek ? ' · 就是这周' : ''}</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>${active}<small>/7</small></b><span>有记录的天</span></div>
+      <div class="stat"><b>${doneAll.length}</b><span>完成的事</span></div>
+      <div class="stat"><b class="mono">${money(spendAll)}</b><span>支出</span></div>
+      <div class="stat"><b>${chars}</b><span>日记字数</span></div>
+    </div>
+
+    <div class="wk-days">
+      ${rows.map((r) => `
+        <article class="wk-day${r.isToday ? ' today' : ''}${r.has ? '' : ' blank'}">
+          <div class="wk-date"><b>周${WEEK_CN[r.dow]}</b><span>${Number(r.iso.slice(8))}</span></div>
+          <div class="wk-main">
+            ${r.quote ? `<p class="wk-q">${esc(r.quote)}${r.more ? '…' : ''}</p>` : '<p class="wk-q wk-none">这一天没有留下字。</p>'}
+            <div class="wk-meta">
+              ${r.done.length ? `<span class="wk-tag">完成 ${r.done.length}</span>` : ''}
+              ${r.done.slice(0, 2).map((t) => `<span class="wk-item">${esc(String(t.title || '').slice(0, 18))}</span>`).join('')}
+              ${r.spend ? `<span class="wk-tag mono">${money(r.spend)}</span>` : ''}
+              ${r.habits ? `<span class="wk-tag">打卡 ${r.habits}</span>` : ''}
+              ${r.notes ? `<span class="wk-tag">笔记 ${r.notes}</span>` : ''}
+            </div>
+          </div>
+        </article>`).join('')}
+    </div>
+
+    <div class="grid cols-2" style="margin-top:18px">
+      <section class="card">
+        <div class="card-head"><h3>这周做完的</h3><span class="more">${doneAll.length}</span></div>
+        ${doneAll.length ? `<div class="list">${doneAll.slice(0, 12).map((t) => `
+          <div class="li">
+            <span class="check on">${icon('check', 10)}</span>
+            <div class="li-main"><span class="li-title">${esc(t.title || '未命名')}</span>
+              <span class="li-sub">${t.doneAt ? `周${WEEK_CN[new Date(t.doneAt).getDay()]}` : ''}${t.actual ? ` · 用了 ${t.actual} 分钟` : ''}</span></div>
+          </div>`).join('')}</div>` : '<div class="empty" style="padding:22px 0"><div class="q">这周还没勾掉什么事。</div></div>'}
+      </section>
+      <section class="card">
+        <div class="card-head"><h3>下周已排上的</h3><span class="more" id="wkNextGo">去待办 ${icon('chevR', 13)}</span></div>
+        ${(() => {
+          const nextStart = addDays(start, 7);
+          const nextEnd = addDays(start, 13);
+          const next = list('todos')
+            .filter((t) => t.status !== 'done' && t.due && t.due >= nextStart && t.due <= nextEnd)
+            .sort((a, b) => (a.due < b.due ? -1 : 1));
+          return next.length
+            ? `<div class="list">${next.slice(0, 8).map((t) => `
+              <div class="li"><div class="li-main"><span class="li-title">${esc(t.title || '未命名')}</span>
+                <span class="li-sub">${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8))} · 周${WEEK_CN[parseISO(t.due).getDay()]}</span></div>
+                ${t.est ? `<span class="est">${t.est}m</span>` : ''}</div>`).join('')}</div>`
+            : '<div class="empty" style="padding:22px 0"><div class="q">下周还是空的。</div></div>';
+        })()}
+      </section>
+    </div>`;
+
+  return {
+    html,
+    bind(root) {
+      root.querySelectorAll('[data-wknav]').forEach((b) => b.onclick = () => {
+        ctx.go(`#/week/${addDays(start, Number(b.dataset.wknav) || 0)}`);
+      });
+      root.querySelector('[data-wk="today"]')?.addEventListener('click', () => ctx.go('#/week'));
+      root.querySelector('[data-wk="print"]')?.addEventListener('click', () => {
+        printDoc(makeDoc());
+        toast('正在准备打印');
+      });
+      root.querySelector('[data-wk="html"]')?.addEventListener('click', () => {
+        downloadHtmlFile(makeDoc(), `${y}-W${weekNo}-这周`);
+        toast('已导出这一周');
+      });
+      root.querySelector('#wkNextGo')?.addEventListener('click', () => ctx.go('#/todos'));
+    },
+  };
 }
 
 export function renderYear(ctx) {

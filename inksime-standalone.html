@@ -6717,6 +6717,145 @@ html[data-theme="dark"] .rich-input mark{color:#1b1813}
 }
 .po-seg:active,.day-seg:active{transform:scale(.93)}
 
+/* ==========================================================================
+   2026-12-10 · 今日页：专注计时
+   ========================================================================== */
+.focus-card{padding:13px 15px 12px;gap:9px}
+.fc-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fc-k{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;letter-spacing:.14em;color:var(--ink-4)}
+.fc-k .ic{width:13px;height:13px;opacity:.7}
+.fc-time{
+  font-family:var(--f-mono);font-size:25px;line-height:1;letter-spacing:.01em;
+  font-variant-numeric:tabular-nums;color:var(--ink);
+}
+.focus-card.running .fc-time{color:var(--accent)}
+.fc-state{font-size:10.5px;color:var(--ink-3);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fc-bar{width:100%;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.fc-bar i{display:block;height:100%;background:var(--accent);border-radius:2px;transition:width .3s linear}
+.focus-card.paused .fc-bar i{background:var(--ink-4)}
+.fc-pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fc-pick .selwrap{min-width:190px;max-width:340px}
+.fc-pick .fc-dur{min-width:104px;max-width:120px;flex:0 0 auto}
+.fc-act{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fc-hint{margin-left:auto;font-size:9.5px;color:var(--ink-4)}
+.fc-empty{margin:0;font-size:11px;color:var(--ink-3)}
+.fc-empty .more{display:inline;cursor:pointer;color:var(--accent)}
+
+/* ==========================================================================
+   2026-12-10 · 这周：一周一页
+   ========================================================================== */
+.wk-range{display:flex;align-items:baseline;gap:12px;margin:2px 0 14px}
+.wk-range b{font-family:var(--f-serif);font-size:19px;font-weight:500;letter-spacing:-.01em}
+.wk-range .hint{font-size:10px;color:var(--ink-4)}
+.wk-days{border-top:1px solid var(--line)}
+.wk-day{
+  display:grid;grid-template-columns:66px minmax(0,1fr);gap:14px;
+  padding:11px 4px;border-bottom:1px solid var(--line-2);
+}
+.wk-day.blank{opacity:.6}
+.wk-day.today{background:color-mix(in srgb,var(--accent) 4%,transparent);border-radius:2px}
+.wk-date{display:flex;flex-direction:column;gap:1px;padding-top:1px}
+.wk-date b{font-size:11.5px;font-weight:500;color:var(--ink-2)}
+.wk-date span{font-family:var(--f-mono);font-size:10px;color:var(--ink-4)}
+.wk-main{min-width:0}
+.wk-q{margin:0;font-family:var(--f-serif);font-size:13.5px;line-height:1.72;color:var(--ink)}
+.wk-q.wk-none{font-family:var(--f-sans);font-size:11.5px;color:var(--ink-4)}
+.wk-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px}
+.wk-tag{
+  font-size:9.5px;color:var(--ink-3);border:1px solid var(--line-2);
+  border-radius:99px;padding:1px 7px;line-height:1.6;
+}
+.wk-tag.mono{font-family:var(--f-mono);letter-spacing:.01em}
+.wk-item{font-size:10px;color:var(--ink-4);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){
+  .wk-day{grid-template-columns:46px minmax(0,1fr);gap:9px}
+  .wk-q{font-size:13px}
+  .wk-item{display:none}
+}
+
+/* ==========================================================================
+   2026-12-10 · 关系图
+   ========================================================================== */
+.rg-wrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+.rg-canvas{background:var(--paper-2);border:1px solid var(--line-2);border-radius:3px;padding:6px}
+.rg-svg{width:100%;height:auto;display:block}
+.rg-line{stroke:var(--line);stroke-width:1;opacity:.8}
+.rg-line.rg-note{stroke:color-mix(in srgb,var(--ink) 26%,var(--line))}
+.rg-line.rg-todo{stroke:color-mix(in srgb,var(--accent) 34%,var(--line))}
+.rg-line.rg-shelf{stroke:color-mix(in srgb,#3f6b4a 30%,var(--line))}
+.rg-hub{fill:var(--ink)}
+.rg-hub-t{fill:var(--paper);font-family:var(--f-sans);font-size:10px;letter-spacing:.06em}
+.rg-hub-s{fill:color-mix(in srgb,var(--paper) 70%,var(--ink));font-family:var(--f-mono);font-size:8px}
+.rg-node{cursor:pointer}
+.rg-node circle{fill:var(--ink-3);transition:r .15s var(--ease);r:6.5}
+.rg-node text{fill:var(--ink-2);font-family:var(--f-sans);font-size:10px}
+.rg-node:hover circle,.rg-node:focus-visible circle{r:9;fill:var(--accent)}
+.rg-node:hover text,.rg-node:focus-visible text{fill:var(--ink)}
+.rg-node:focus-visible{outline:none}
+.rg-node.rg-note circle{fill:var(--ink-3)}
+.rg-node.rg-todo circle{fill:color-mix(in srgb,var(--accent) 70%,var(--ink-4))}
+.rg-node.rg-journal circle{fill:color-mix(in srgb,var(--ink) 45%,var(--ink-4))}
+.rg-node.rg-ledger circle{fill:#8a5a2b}
+.rg-node.rg-shelf circle{fill:#3f6b4a}
+.rg-side{min-width:0}
+.rg-legend{display:flex;flex-wrap:wrap;gap:9px;font-size:9.5px;color:var(--ink-4);margin-bottom:8px}
+.rg-k{display:inline-flex;align-items:center;gap:4px}
+.rg-k i{width:7px;height:7px;border-radius:50%;background:var(--ink-3)}
+.rg-k.rg-todo i{background:color-mix(in srgb,var(--accent) 70%,var(--ink-4))}
+.rg-k.rg-ledger i{background:#8a5a2b}
+.rg-k.rg-shelf i{background:#3f6b4a}
+.rg-center-t{font-family:var(--f-serif);font-size:14px;margin:0 0 2px}
+.rg-list{max-height:300px;overflow:auto;margin-top:8px}
+.rg-group{margin-bottom:8px}
+.rg-group > b{display:block;font-size:9px;letter-spacing:.12em;color:var(--ink-4);margin-bottom:3px}
+.rg-row{
+  display:flex;align-items:center;gap:7px;width:100%;padding:4px 5px;
+  border:0;background:none;text-align:left;font:inherit;font-size:11px;color:var(--ink-2);
+  border-radius:3px;cursor:pointer;
+}
+.rg-row:hover{background:var(--paper-3);color:var(--ink)}
+.rg-dot{width:6px;height:6px;border-radius:50%;background:var(--ink-3);flex:none}
+.rg-dot.rg-todo{background:color-mix(in srgb,var(--accent) 70%,var(--ink-4))}
+.rg-dot.rg-ledger{background:#8a5a2b}
+.rg-dot.rg-shelf{background:#3f6b4a}
+.rg-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg-k2{font-size:9px;color:var(--ink-4);flex:none}
+.rg-none{
+  padding:60px 20px;text-align:center;font-family:var(--f-serif);font-size:14px;color:var(--ink-3);
+  line-height:1.9;
+}
+.rg-none span{display:block;font-family:var(--f-sans);font-size:10.5px;color:var(--ink-4)}
+@media (max-width:760px){
+  .rg-wrap{grid-template-columns:1fr}
+  .rg-list{max-height:34vh}
+}
+
+/* 关系图：居中一张卡，不用整条抽屉 */
+.rg-modal{position:fixed;inset:0;z-index:168;display:grid;place-items:center;padding:24px}
+.rg-bg{
+  position:absolute;inset:0;
+  background:color-mix(in srgb,var(--paper) 38%,rgba(16,13,10,.34));
+  backdrop-filter:blur(12px) saturate(.95);
+  animation:fade .2s var(--ease);
+}
+.rg-card{
+  position:relative;z-index:1;display:flex;flex-direction:column;gap:12px;
+  width:min(1000px,94vw);max-height:90vh;padding:16px 20px 14px;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:5px;
+  box-shadow:0 40px 100px -36px rgba(16,13,10,.55);
+  animation:viewIn .22s var(--ease);
+  overflow:auto;
+}
+.rg-head{display:flex;align-items:baseline;gap:10px;padding-bottom:9px;border-bottom:1px solid var(--line-2)}
+.rg-eyebrow{font-family:var(--f-mono);font-size:8px;letter-spacing:.16em;color:var(--ink-4)}
+.rg-head h3{font-family:var(--f-serif);font-size:17px;font-weight:500;margin:0;max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg-head .hint{font-size:10px;color:var(--ink-4)}
+.rg-head .btn{margin-left:auto;align-self:center}
+.rg-foot-bar{display:flex;align-items:center;gap:12px;padding-top:8px;border-top:1px solid var(--line-2)}
+.rg-foot-bar .hint{font-size:9.5px;color:var(--ink-4)}
+.rg-rules{font-size:9px;letter-spacing:.06em;color:var(--ink-4);margin-left:auto}
+.rg-foot-bar .btn{margin-left:10px}
+
 </style>
 </head>
 <body>
@@ -14405,6 +14544,228 @@ function attachMdPaste(ta, { onChange } = {}) {
 }
 
 
+/* ==================== focus.js ==================== */
+// focus.js — 今日页的专注计时。
+//
+// 一轮 15 / 25 / 45 分钟，选一条待办开跑；结束（或提前结束）时把真正过的分钟数
+// 写进那条待办的「实际用时」，统计页就能拿它和「预计」对比。
+// 计时状态存在 localStorage，换页面、重渲染、刷新都不会把这一轮弄丢。
+
+
+const FC_KEY = 'inksime.focus.v1';
+const FC_DURS = [15, 25, 45];
+
+const fcBlank = () => ({ taskId: '', minutes: 25, left: 25 * 60000, endAt: 0, running: false, spent: 0 });
+
+function fcLoad() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FC_KEY) || 'null');
+    if (raw && typeof raw === 'object' && Number(raw.minutes) > 0) return { ...fcBlank(), ...raw };
+  } catch { /* 存坏了就从零开始 */ }
+  return fcBlank();
+}
+
+let fc = fcLoad();
+let fcTimer = 0;
+
+const fcPersist = () => { try { localStorage.setItem(FC_KEY, JSON.stringify(fc)); } catch { /* ignore */ } };
+const fcRemain = () => (fc.running ? Math.max(0, fc.endAt - Date.now()) : Math.max(0, fc.left));
+
+const mmss = (ms) => {
+  const total = Math.ceil(ms / 1000);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+};
+
+const unfinished = () => list('todos')
+  .filter((t) => t.status !== 'done')
+  .sort((a, b) => {
+    const ad = a.due || '9999-99-99';
+    const bd = b.due || '9999-99-99';
+    if (ad !== bd) return ad < bd ? -1 : 1;
+    return (b.priority || 0) - (a.priority || 0);
+  });
+
+const taskName = (id) => {
+  const t = find('todos', id);
+  return t ? String(t.title || '未命名').slice(0, 18) : '';
+};
+
+function fcPaint() {
+  const card = document.getElementById('focusCard');
+  if (!card) return;
+  const left = fcRemain();
+  const total = fc.minutes * 60000;
+  const timeEl = card.querySelector('#fcTime');
+  const barEl = card.querySelector('#fcBar');
+  const stateEl = card.querySelector('#fcState');
+  const goEl = card.querySelector('#fcGo');
+  const endEl = card.querySelector('#fcEnd');
+  if (timeEl) timeEl.textContent = mmss(left);
+  if (barEl) barEl.style.width = `${Math.max(0, Math.min(100, 100 - (left / total) * 100))}%`;
+  card.classList.toggle('running', !!fc.running);
+  card.classList.toggle('paused', !fc.running && left < total);
+  if (stateEl) {
+    if (fc.running) stateEl.textContent = taskName(fc.taskId) ? `专注 · ${taskName(fc.taskId)}` : '专注中';
+    else if (left < total) stateEl.textContent = `暂停 · 还剩 ${mmss(left)}`;
+    else stateEl.textContent = '选一条待办，开始';
+  }
+  if (goEl) goEl.textContent = fc.running ? '暂停' : left < total ? '继续' : '开始';
+  if (endEl) endEl.hidden = fc.running ? false : left >= total;
+}
+
+function logMinutes(taskId, mins) {
+  const t = find('todos', taskId);
+  if (!t || !mins) return;
+  put('todos', { ...t, actual: Number(t.actual || 0) + mins });
+}
+
+function complete() {
+  const mins = Math.max(1, Math.round(fc.minutes));
+  const name = taskName(fc.taskId);
+  logMinutes(fc.taskId, mins);
+  SND.settle?.();
+  toast(name ? `专注完成 · ${mins} 分钟记进「${name}」` : `专注完成 · ${mins} 分钟`);
+  fc = { ...fcBlank(), taskId: fc.taskId, minutes: fc.minutes, spent: Number(fc.spent || 0) + mins };
+  fcPersist();
+  fcPaint();
+}
+
+function fcTick() {
+  if (fc.running && fcRemain() <= 0) { complete(); return; }
+  fcPaint();
+}
+
+function ensureTimer() {
+  if (fcTimer) return;
+  fcTimer = setInterval(() => {
+    if (!fc.running) return;
+    fcTick();
+  }, 250);
+}
+
+function focusStart() {
+  if (fc.running) return;
+  fc.running = true;
+  fc.endAt = Date.now() + Math.max(1000, fc.left);
+  fcPersist();
+  ensureTimer();
+  SND.stick?.('cream');
+  fcPaint();
+}
+
+function focusPause() {
+  if (!fc.running) return;
+  fc.left = fcRemain();
+  fc.running = false;
+  fcPersist();
+  fcPaint();
+}
+
+/** 结束这一轮（提前也算），把真正过的分钟数写进待办。 */
+function focusEnd() {
+  const total = fc.minutes * 60000;
+  const left = fcRemain();
+  const past = total - left;
+  const mins = past < 60000 ? 0 : Math.round(past / 60000);
+  fc.running = false;
+  if (mins > 0) {
+    logMinutes(fc.taskId, mins);
+    toast(taskName(fc.taskId) ? `记下 ${mins} 分钟 · ${taskName(fc.taskId)}` : `记下 ${mins} 分钟`);
+  } else {
+    toast('还不到一分钟，先不记了');
+  }
+  fc = { ...fcBlank(), taskId: fc.taskId, minutes: fc.minutes };
+  fcPersist();
+  fcPaint();
+}
+
+function focusReset() {
+  fc = { ...fcBlank(), taskId: fc.taskId, minutes: fc.minutes };
+  fcPersist();
+  fcPaint();
+}
+
+/** 今日页那一块。没有待办时不装作有。 */
+function focusCard() {
+  const tasks = unfinished();
+  const selected = fc.taskId && tasks.some((t) => t.id === fc.taskId) ? fc.taskId : (tasks[0] ? tasks[0].id : '');
+  if (!selected && !fc.taskId) fc.taskId = '';
+  const total = fc.minutes * 60000;
+  const left = fcRemain();
+  return `<section class="card focus-card${fc.running ? ' running' : ''}${!fc.running && left < total ? ' paused' : ''}" id="focusCard">
+    <div class="fc-top">
+      <span class="fc-k">${icon('clock', 13)} 专注</span>
+      <b class="fc-time" id="fcTime">${mmss(left)}</b>
+      <span class="fc-state" id="fcState">${fc.running ? (taskName(fc.taskId) ? `专注 · ${taskName(fc.taskId)}` : '专注中') : left < total ? `暂停 · 还剩 ${mmss(left)}` : '选一条待办，开始'}</span>
+    </div>
+    <div class="fc-bar"><i id="fcBar" style="width:${Math.max(0, Math.min(100, 100 - (left / total) * 100))}%"></i></div>
+    ${tasks.length ? `
+    <div class="fc-pick">
+      ${uiSelect({
+        id: 'fcTask',
+        value: selected,
+        cls: 'sm boxed',
+        options: tasks.slice(0, 24).map((t) => ({
+          value: t.id,
+          label: `${String(t.title || '未命名').slice(0, 22)}${t.due === todayISO() ? ' · 今天' : t.est ? ` · ${fmtMins(t.est)}` : ''}`,
+        })),
+      })}
+      ${uiSelect({
+        id: 'fcDur',
+        value: String(fc.minutes),
+        cls: 'sm boxed fc-dur',
+        options: FC_DURS.map((n) => ({ value: String(n), label: `${n} 分钟` })),
+      })}
+    </div>
+    <div class="fc-act">
+      <button class="btn sm" id="fcGo">${fc.running ? '暂停' : left < total ? '继续' : '开始'}</button>
+      <button class="btn ghost sm" id="fcEnd"${fc.running || left < total ? '' : ' hidden'}>结束并记时</button>
+      <span class="fc-hint">结束时会把分钟数写进「实际用时」</span>
+    </div>`
+    : `<p class="fc-empty">今天没有待办可专注。先去 ${'<span class="more" data-act="go-todos">待办</span>'} 加一条。</p>`}
+  </section>`;
+}
+
+function bindFocus(root) {
+  mountSelects(root);
+  const card = root.querySelector('#focusCard');
+  if (!card) return;
+  const taskSel = card.querySelector('#fcTask');
+  if (taskSel) {
+    if (!fc.taskId && taskSel.value) { fc.taskId = taskSel.value; fcPersist(); }
+    taskSel.addEventListener('change', () => {
+      if (fc.running) { toast('先暂停这一轮，再换待办'); taskSel.value = fc.taskId; return; }
+      fc.taskId = taskSel.value;
+      fc.left = fc.minutes * 60000;
+      fcPersist();
+      fcPaint();
+    });
+  }
+  const durSel = card.querySelector('#fcDur');
+  if (durSel) {
+    durSel.addEventListener('change', () => {
+      if (fc.running) { toast('先暂停这一轮，再改时长'); durSel.value = String(fc.minutes); return; }
+      fc.minutes = Number(durSel.value) || 25;
+      fc.left = fc.minutes * 60000;
+      fcPersist();
+      fcPaint();
+    });
+  }
+  card.querySelector('#fcGo')?.addEventListener('click', () => {
+    if (fc.running) { focusPause(); return; }
+    if (!fc.taskId && taskSel?.value) fc.taskId = taskSel.value;
+    focusStart();
+  });
+  card.querySelector('#fcEnd')?.addEventListener('click', () => focusEnd());
+  // 双击表盘 = 放弃这一轮
+  card.querySelector('.fc-time')?.addEventListener('dblclick', () => focusReset());
+  ensureTimer();
+  fcPaint();
+}
+
+
 /* ==================== moment.js ==================== */
 // moment.js — 「此刻」暂存箱（One Moment）
 //
@@ -14738,6 +15099,319 @@ function initMoment(ctx) {
 function toggleMomentPanel() {
   if (!panel) return;
   if (panel.hidden) openMomentPanel(); else closeMomentPanel();
+}
+
+
+/* ==================== bridge.js ==================== */
+// bridge.js — 收藏里的摘录 ⇄ 剪贴板上的贴纸。
+//
+// 两个方向，都只搬文字，不动剪贴板自己的交互：
+//   · 摘录 → 贴纸：挑一块板子，把那句话印成一张纸（带出处小字）
+//   · 贴纸 → 摘录：在贴纸的「更多」里点一下，存成一条「句」
+
+
+const compose = (title, creator, note) => {
+  const head = String(title || '').trim();
+  const by = String(creator || '').trim();
+  const body = String(note || '').trim();
+  return [head, by ? `——${by}` : '', body].filter(Boolean).join('\n\n');
+};
+
+/** 挑一块板子。锚在按钮上，菜单比开第二个抽屉轻。 */
+function pickBoardAt(anchor, onPick) {
+  const boards = boardList();
+  const r = anchor || { left: 40, bottom: 80 };
+  contextMenu({
+    x: Math.round(r.left),
+    y: Math.round((r.bottom || r.top) + 6),
+    items: [
+      { head: '贴到哪块剪贴板' },
+      ...boards.slice(0, 8).map((b) => ({
+        label: String(b.name || '未命名').slice(0, 18),
+        icon: 'board',
+        desc: b.count ? `${b.count} 张纸` : '还空着',
+        onClick: () => onPick(b.id, b.name),
+      })),
+      '-',
+      {
+        label: '新建一块剪贴板',
+        icon: 'plus',
+        desc: '就叫「摘录」',
+        onClick: () => {
+          const b = createBoard('摘录');
+          onPick(b.id, b.name);
+        },
+      },
+    ],
+  });
+}
+
+/** 把一句话贴到某块板子上，返回那块板子的名字。 */
+async function quoteToBoard({ title = '', creator = '', note = '' }, boardId) {
+  const text = compose(title, creator, note);
+  if (!text) return '';
+  const b = await loadBoard(boardId);
+  const stickers = Array.isArray(b.stickers) ? [...b.stickers] : [];
+  const lines = text.split('\n');
+  const maxLen = lines.reduce((m, l) => Math.max(m, l.length), 0);
+  const n = stickers.length;
+  const s = {
+    id: uid(),
+    x: 90 + (n % 5) * 26,
+    y: 90 + (n % 5) * 26,
+    w: Math.round(Math.min(420, Math.max(200, 130 + maxLen * 7.2))),
+    h: Math.round(Math.min(520, Math.max(130, 60 + lines.length * 24))),
+    rot: Math.round((Math.random() * 3 - 1.5) * 10) / 10,
+    z: stickers.reduce((m, x) => Math.max(m, x.z || 1), 0) + 1,
+    paper: 'cream',
+    pin: 'tape',
+    font: 'serif',
+    text,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  stickers.push(s);
+  await saveBoard(boardId, { ...b, stickers });
+  return (boardList().find((x) => x.id === boardId) || {}).name || '';
+}
+
+/** 反过来：一张纸上的字，收成一条摘录。 */
+function stickerToShelf(sticker, boardName = '') {
+  const text = String((sticker && sticker.text) || '').trim();
+  if (!text) { toast('这张纸没有字可以收', 'err'); return null; }
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const title = (lines[0] || '一段摘录').slice(0, 60);
+  const rest = lines.slice(1).join('\n').trim();
+  const rec = put('shelf', makeRecord('shelf', {
+    kind: 'quote',
+    title,
+    creator: boardName ? `来自「${boardName}」` : '',
+    status: 'doing',
+    note: rest || (text.length > title.length ? text : ''),
+    tags: Array.isArray(sticker.tags) ? sticker.tags : [],
+    url: '',
+    rating: 0,
+  }));
+  toast(`已收进收藏${boardName ? ` · ${boardName}` : ''}`);
+  return rec;
+}
+
+
+
+/* ==================== relgraph.js ==================== */
+// relgraph.js — 一条记录的关系图。
+//
+// 只画"这一条的周围"：同一天发生的事、同一标签的笔记、互相引用的两条、
+// 同一地点或同一拨人的待办。不做全局大图，也不假装有 AI 推断——
+// 每条连线都能用一句话说清"为什么连着"。
+
+
+const RG_LABEL = { note: '笔记', todo: '待办', journal: '日记', ledger: '账目', shelf: '收藏' };
+const RG_ROUTE = { note: '#/notes', todo: '#/todos', journal: '#/journal', ledger: '#/ledger', shelf: '#/shelf' };
+const RG_WHY = ['互相引用', '同标签', '同一地点', '同一天'];
+const RG_COLL = { note: 'notes', todo: 'todos', journal: 'journal', ledger: 'ledger', shelf: 'shelf' };
+
+const rgDay = (kind, r) => {
+  if (!r) return '';
+  if (kind === 'journal') return r.date || '';
+  if (kind === 'ledger') return r.date || '';
+  if (kind === 'todo') return r.status === 'done' && r.doneAt ? isoOf(new Date(r.doneAt)) : (r.due || '');
+  if (kind === 'note') return r.at ? String(r.at).slice(0, 10) : isoOf(new Date(r.createdAt || r.updatedAt || 0));
+  return isoOf(new Date(r.createdAt || r.updatedAt || 0));
+};
+
+const rgTags = (r) => (Array.isArray(r && r.tags) ? r.tags : []).map((t) => String(t).toLowerCase());
+const rgText = (r) => String((r && (r.body || r.note || r.title)) || '').trim();
+const rgTitle = (kind, r) => {
+  if (kind === 'journal') return r.date ? `${r.date.slice(5, 7)}/${r.date.slice(8)} 的日记` : '一篇日记';
+  if (kind === 'ledger') return `${r.category || '一笔'} ${r.type === 'income' ? '+' : '-'}${r.amount}`;
+  return String(r.title || r.name || rgText(r).slice(0, 20) || '未命名').slice(0, 26);
+};
+
+/** 算出以某条记录为中心的关系（去重、按亲疏排序）。 */
+function relationsOf(kind, id) {
+  const center = find(RG_COLL[kind] || kind, id);
+  if (!center) return null;
+  const cday = rgDay(kind, center);
+  const ctags = new Set(rgTags(center));
+  const ctitle = String(center.title || '').trim();
+  const ctext = rgText(center);
+  const cplace = String(center.place || '').trim();
+  const cpeople = String(center.people || '').trim();
+
+  const hit = new Map();
+  const add = (k, r, why, extra = '') => {
+    if (!r || !r.id) return;
+    if (k === kind && r.id === id) return;
+    const key = `${k}:${r.id}`;
+    const prev = hit.get(key);
+    const rank = (w) => RG_WHY.indexOf(w);
+    if (prev && rank(prev.why) <= rank(why)) return;
+    hit.set(key, { kind: k, id: r.id, title: rgTitle(k, r), why, note: extra, day: rgDay(k, r) });
+  };
+
+  for (const n of visibleNotes()) {
+    if (kind === 'note' && n.id === id) continue;
+    const title = String(n.title || '').trim();
+    const refOut = ctitle && String(n.body || '').includes(`[[${ctitle}]]`);
+    const refIn = title && ctext.includes(`[[${title}]]`);
+    const tag = rgTags(n).find((t) => ctags.has(t));
+    if (refOut || refIn) add('note', n, '互相引用');
+    else if (tag) add('note', n, '同标签', `#${tag}`);
+    else if (cday && rgDay('note', n) === cday) add('note', n, '同一天');
+  }
+
+  for (const t of list('todos')) {
+    if (kind === 'todo' && t.id === id) continue;
+    if (cplace && t.place && String(t.place).trim() === cplace) { add('todo', t, '同一地点', cplace); continue; }
+    if (cpeople && t.people && String(t.people).trim() === cpeople) { add('todo', t, '同一地点', `与 ${cpeople}`); continue; }
+    if (cday && rgDay('todo', t) === cday) add('todo', t, '同一天');
+  }
+
+  if (cday) {
+    for (const j of list('journal')) {
+      if (kind === 'journal' && j.id === id) continue;
+      if (j.date === cday) add('journal', j, '同一天');
+    }
+    for (const e of list('ledger')) {
+      if (kind === 'ledger' && e.id === id) continue;
+      if (e.date === cday) add('ledger', e, '同一天');
+    }
+  }
+
+  for (const s of list('shelf')) {
+    if (kind === 'shelf' && s.id === id) continue;
+    const tag = rgTags(s).find((t) => ctags.has(t));
+    if (tag) add('shelf', s, '同标签', `#${tag}`);
+    else if (cday && rgDay('shelf', s) === cday) add('shelf', s, '同一天');
+  }
+
+  const items = [...hit.values()].sort((a, b) => RG_WHY.indexOf(a.why) - RG_WHY.indexOf(b.why) || a.kind.localeCompare(b.kind));
+  return {
+    center: { kind, id, title: rgTitle(kind, center), day: cday },
+    items: items.slice(0, 26),
+    all: items.length,
+  };
+}
+
+function rgNodeClick(ctx, kind, id) {
+  if (kind === 'note') {
+    ctx.go('#/notes');
+    setTimeout(() => document.querySelector(`[data-note="${id}"]`)?.click(), 80);
+    return;
+  }
+  if (kind === 'shelf') {
+    ctx.go('#/shelf');
+    setTimeout(() => document.querySelector(`[data-s="${id}"]`)?.click(), 80);
+    return;
+  }
+  ctx.go(RG_ROUTE[kind] || '#/');
+}
+
+function openRelationGraph(ctx, kind, id) {
+  const data = relationsOf(kind, id);
+  if (!data) return;
+  const items = data.items;
+  const W = 660;
+  const H = 400;
+  const cx = W / 2;
+  const cy = H / 2;
+
+  const nodePos = items.map((it, i) => {
+    const a = (i / Math.max(1, items.length)) * Math.PI * 2 - Math.PI / 2;
+    const r = 138 + (i % 2 ? 26 : 0);
+    return { ...it, x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, a };
+  });
+
+  const line = (p) => `<line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" class="rg-line rg-${p.kind}"/>`;
+  const node = (p) => {
+    const anchor = Math.cos(p.a) >= -0.2 ? 'start' : 'end';
+    const dx = anchor === 'start' ? 10 : -10;
+    const label = p.title.length > 8 ? `${p.title.slice(0, 8)}…` : p.title;
+    return `<g class="rg-node rg-${p.kind}" data-rg="${p.kind}:${p.id}" tabindex="0" role="button">
+      <title>${esc(`${RG_LABEL[p.kind]} · ${p.title}\n${p.why}${p.note ? ` · ${p.note}` : ''}`)}</title>
+      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6"/>
+      <text x="${(p.x + dx).toFixed(1)}" y="${(p.y + 3.5).toFixed(1)}" text-anchor="${anchor}">${esc(label)}</text>
+    </g>`;
+  };
+
+  const groups = [...new Set(items.map((i) => i.kind))];
+  const legend = groups.map((k) => `<span class="rg-k rg-${k}"><i></i>${RG_LABEL[k]}</span>`).join('');
+
+  const body = `
+    <div class="rg-wrap">
+      <div class="rg-canvas">
+        ${items.length ? `<svg viewBox="0 0 ${W} ${H}" class="rg-svg" role="img" aria-label="关系图">
+          ${nodePos.map(line).join('')}
+          ${nodePos.map(node).join('')}
+          <circle cx="${cx}" cy="${cy}" r="40" class="rg-hub"/>
+          <text x="${cx}" y="${cy - 2}" text-anchor="middle" class="rg-hub-t">${esc(RG_LABEL[kind])}</text>
+          <text x="${cx}" y="${cy + 14}" text-anchor="middle" class="rg-hub-s">${esc(data.center.day ? data.center.day.slice(5).replace('-', '/') : '')}</text>
+        </svg>` : `<div class="rg-none">旁边还没有能连起来的东西。<br>
+          <span>写下同一天的事、给笔记加个标签，或者用 [[标题]] 互相引用。</span></div>`}
+      </div>
+      <div class="rg-side">
+        <div class="rg-legend">${legend}</div>
+        <p class="rg-center-t">${esc(data.center.title)}</p>
+        <p class="hint">${items.length ? `${items.length} 条相关${data.all > items.length ? `（另有 ${data.all - items.length} 条没画下）` : ''}` : '暂时只有它自己'}</p>
+        <div class="rg-list">
+          ${RG_WHY.map((why) => {
+            const group = items.filter((i) => i.why === why);
+            if (!group.length) return '';
+            return `<div class="rg-group"><b>${why}</b>${group.map((i) => `
+              <button type="button" class="rg-row" data-rg="${i.kind}:${i.id}">
+                <span class="rg-dot rg-${i.kind}"></span>
+                <span class="rg-t">${esc(i.title)}</span>
+                <span class="rg-k2">${RG_LABEL[i.kind]}</span>
+              </button>`).join('')}</div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>`;
+
+  const host = document.createElement('div');
+  host.className = 'rg-modal';
+  host.innerHTML = `
+    <div class="rg-bg" data-rgclose></div>
+    <section class="rg-card" role="dialog" aria-modal="true" aria-label="关系图">
+      <header class="rg-head">
+        <span class="rg-eyebrow">RELATIONS · 关系图</span>
+        <h3>${esc(data.center.title)}</h3>
+        <span class="hint">${RG_LABEL[kind]}${data.center.day ? ` · ${data.center.day}` : ''}</span>
+        <button type="button" class="btn quiet icon" data-rgclose aria-label="关闭">${icon('x', 15)}</button>
+      </header>
+      ${body}
+      <footer class="rg-foot-bar">
+        <span class="hint">连线只表示「它们的确有这一点关系」，不代表因果</span>
+        <span class="rg-rules">同一天 · 同标签 · 同一地点 · 互相引用</span>
+        <button class="btn sm" data-rgclose>知道了</button>
+      </footer>
+    </section>`;
+  document.body.appendChild(host);
+
+  const close = () => {
+    host.remove();
+    document.removeEventListener('keydown', onKey, true);
+  };
+  const onKey = (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  };
+  document.addEventListener('keydown', onKey, true);
+  host.querySelectorAll('[data-rgclose]').forEach((b) => { b.onclick = close; });
+
+  const jump = (el) => {
+    const [k, rid] = String(el.dataset.rg || '').split(':');
+    if (!k || !rid) return;
+    close();
+    setTimeout(() => rgNodeClick(ctx, k, rid), 90);
+  };
+  host.querySelectorAll('[data-rg]').forEach((el) => {
+    el.addEventListener('click', () => jump(el));
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jump(el); } });
+  });
 }
 
 
@@ -22464,6 +23138,7 @@ const linkTouches = (l, id) => l.from === id || targetsOf(l).includes(id);
       { ic: 'spark', t: '连到另一张…', d: '拉一条线过去，建立引用关系', act: () => { setLinkMode(s.id); renderToolbar(); } },
       { ic: 'archive', t: '归档', d: '从板上挪开，随时能放回来', act: () => archiveIds([s.id], true) },
       { ic: 'mark', t: '标签…', d: '挂几个词，搜索能按标签筛', act: () => openTagEditor(s) },
+      { ic: 'shelf', t: '收进收藏', d: '把这张纸上的字存成一条摘录', act: () => stickerToShelf(s, boardById(st.boardId)?.name || '') },
       {
         ic: 'lock',
         t: isTimeLocked(s) ? `时间锁（${lockLabel(s)}）` : '给这张上时间锁',
@@ -27723,7 +28398,8 @@ function renderStats(ctx) {
 
   const html = `
     ${insightHead('Stats · 回头看看', '统计',
-      `<div style="display:flex;align-items:center;gap:4px">
+      `<button class="btn ghost sm" id="wkOpen" style="margin-right:6px">这周 ${icon('chevR', 13)}</button>
+       <div style="display:flex;align-items:center;gap:4px">
         <button class="btn quiet icon" id="yrPrev">${icon('chevL', 15)}</button>
         <span class="mono" style="font-size:12.5px">${statYear}</span>
         <button class="btn quiet icon" id="yrNext">${icon('chevR', 15)}</button>
@@ -27849,6 +28525,7 @@ function renderStats(ctx) {
       root.querySelector('#yrPrev').onclick = () => { statYear -= 1; ctx.rerender(); };
       root.querySelector('#yrNext').onclick = () => { statYear += 1; ctx.rerender(); };
       root.querySelector('#yrOpen').onclick = () => ctx.go('#/year/' + statYear);
+      root.querySelector('#wkOpen')?.addEventListener('click', () => ctx.go('#/week'));
     },
   };
 }
@@ -27942,6 +28619,173 @@ function askYearPass() {
       onClose() { if (!settled) { settled = true; resolve(null); } },
     });
   });
+}
+
+/* ============================== 这周 ============================== */
+
+/** 那一周从周一开始。 */
+function weekStartOf(iso) {
+  const dow = parseISO(iso).getDay();
+  return addDays(iso, dow === 0 ? -6 : 1 - dow);
+}
+
+/** ISO 周号，用来在标题右侧标一句「第 N 周」。 */
+function isoWeekNo(iso) {
+  const d = parseISO(iso);
+  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = (t.getDay() + 6) % 7;          // 周一 = 0
+  t.setDate(t.getDate() - day + 3);          // 那一周的周四
+  const firstThu = new Date(t.getFullYear(), 0, 4);
+  const fday = (firstThu.getDay() + 6) % 7;
+  firstThu.setDate(firstThu.getDate() - fday + 3);
+  return 1 + Math.round((t - firstThu) / (7 * 86400000));
+}
+
+function weekTextOf(rows, label, active, doneAll, spendAll, chars) {
+  const out = [`${label} · 这周`, '',
+    `记录 ${active} 天 · 待办完成 ${doneAll.length} 件 · 支出 ${money(spendAll)} · 日记 ${chars} 字`, ''];
+  for (const r of rows) {
+    const bits = [];
+    if (r.done.length) bits.push(`完成 ${r.done.length} 件：${r.done.slice(0, 4).map((t) => t.title || '未命名').join('、')}`);
+    if (r.spend) bits.push(`支出 ${money(r.spend)}`);
+    if (r.habits) bits.push(`打卡 ${r.habits} 次`);
+    if (r.notes) bits.push(`笔记 ${r.notes} 条`);
+    if (!r.quote && !bits.length) continue;
+    out.push(`## 周${WEEK_CN[r.dow]} ${r.iso.slice(5).replace('-', '/')}`);
+    out.push('');
+    if (r.quote) out.push(`> ${r.quote}${(r.journal && r.journal.body || '').length > 92 ? '…' : ''}`, '');
+    if (bits.length) out.push(bits.join(' · '), '');
+  }
+  out.push('来自 INKSiME');
+  return out.join('\n');
+}
+
+function renderWeek(ctx) {
+  const base = /^\d{4}-\d{2}-\d{2}$/.test(String(ctx.week || '')) ? ctx.week : todayISO();
+  const start = weekStartOf(base);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const end = days[6];
+  const idx = dayIndex();
+
+  const rows = days.map((iso) => {
+    const b = idx.get(iso) || { journal: null, todos: [], ledger: [], habits: [], notes: [] };
+    const body = (b.journal && b.journal.body) || '';
+    const done = b.todos.filter((t) => t.status === 'done' && t.doneAt && isoOf(new Date(t.doneAt)) === iso);
+    const spend = sum(b.ledger.filter((e) => e.type === 'expense'), (e) => e.amount);
+    return {
+      iso,
+      dow: parseISO(iso).getDay(),
+      journal: b.journal,
+      quote: body ? stripMd(body).replace(/\s+/g, ' ').trim().slice(0, 92) : '',
+      more: body.length > 92,
+      done,
+      spend,
+      habits: b.habits.length,
+      notes: b.notes.length,
+      isToday: iso === todayISO(),
+      has: !!(body || done.length || spend || b.habits.length || b.notes.length),
+    };
+  });
+
+  const doneAll = rows.flatMap((r) => r.done);
+  const spendAll = sum(rows, (r) => r.spend);
+  const chars = rows.reduce((n, r) => n + ((r.journal && r.journal.body) || '').length, 0);
+  const active = rows.filter((r) => r.has).length;
+  const y = start.slice(0, 4);
+  const label = `${Number(start.slice(5, 7))}月${Number(start.slice(8))}日 – ${Number(end.slice(5, 7))}月${Number(end.slice(8))}日`;
+  const weekNo = isoWeekNo(start);
+  const thisWeek = start === weekStartOf(todayISO());
+
+  const makeDoc = () => noteHtml({
+    title: `${y} 年第 ${weekNo} 周 · 这周`,
+    body: weekTextOf(rows, `${y} 年 ${label}`, active, doneAll, spendAll, chars),
+    tags: ['这周'],
+    updated: Date.now(),
+  });
+
+  const html = `
+    ${insightHead('Week · 一周一页', '这周',
+      `<button class="btn quiet icon" data-wknav="-7" title="上一周">${icon('chevL', 15)}</button>
+       <button class="btn ghost sm" data-wk="today"${thisWeek ? ' hidden' : ''}>回到这周</button>
+       <button class="btn quiet icon" data-wknav="7" title="下一周">${icon('chevR', 15)}</button>
+       <button class="btn ghost sm" data-wk="html" style="margin-left:6px">导出</button>
+       <button class="btn ghost sm" data-wk="print">打印</button>`)}
+
+    <div class="wk-range">
+      <b>${esc(label)}</b>
+      <span class="hint">${y} 年第 ${weekNo} 周${thisWeek ? ' · 就是这周' : ''}</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>${active}<small>/7</small></b><span>有记录的天</span></div>
+      <div class="stat"><b>${doneAll.length}</b><span>完成的事</span></div>
+      <div class="stat"><b class="mono">${money(spendAll)}</b><span>支出</span></div>
+      <div class="stat"><b>${chars}</b><span>日记字数</span></div>
+    </div>
+
+    <div class="wk-days">
+      ${rows.map((r) => `
+        <article class="wk-day${r.isToday ? ' today' : ''}${r.has ? '' : ' blank'}">
+          <div class="wk-date"><b>周${WEEK_CN[r.dow]}</b><span>${Number(r.iso.slice(8))}</span></div>
+          <div class="wk-main">
+            ${r.quote ? `<p class="wk-q">${esc(r.quote)}${r.more ? '…' : ''}</p>` : '<p class="wk-q wk-none">这一天没有留下字。</p>'}
+            <div class="wk-meta">
+              ${r.done.length ? `<span class="wk-tag">完成 ${r.done.length}</span>` : ''}
+              ${r.done.slice(0, 2).map((t) => `<span class="wk-item">${esc(String(t.title || '').slice(0, 18))}</span>`).join('')}
+              ${r.spend ? `<span class="wk-tag mono">${money(r.spend)}</span>` : ''}
+              ${r.habits ? `<span class="wk-tag">打卡 ${r.habits}</span>` : ''}
+              ${r.notes ? `<span class="wk-tag">笔记 ${r.notes}</span>` : ''}
+            </div>
+          </div>
+        </article>`).join('')}
+    </div>
+
+    <div class="grid cols-2" style="margin-top:18px">
+      <section class="card">
+        <div class="card-head"><h3>这周做完的</h3><span class="more">${doneAll.length}</span></div>
+        ${doneAll.length ? `<div class="list">${doneAll.slice(0, 12).map((t) => `
+          <div class="li">
+            <span class="check on">${icon('check', 10)}</span>
+            <div class="li-main"><span class="li-title">${esc(t.title || '未命名')}</span>
+              <span class="li-sub">${t.doneAt ? `周${WEEK_CN[new Date(t.doneAt).getDay()]}` : ''}${t.actual ? ` · 用了 ${t.actual} 分钟` : ''}</span></div>
+          </div>`).join('')}</div>` : '<div class="empty" style="padding:22px 0"><div class="q">这周还没勾掉什么事。</div></div>'}
+      </section>
+      <section class="card">
+        <div class="card-head"><h3>下周已排上的</h3><span class="more" id="wkNextGo">去待办 ${icon('chevR', 13)}</span></div>
+        ${(() => {
+          const nextStart = addDays(start, 7);
+          const nextEnd = addDays(start, 13);
+          const next = list('todos')
+            .filter((t) => t.status !== 'done' && t.due && t.due >= nextStart && t.due <= nextEnd)
+            .sort((a, b) => (a.due < b.due ? -1 : 1));
+          return next.length
+            ? `<div class="list">${next.slice(0, 8).map((t) => `
+              <div class="li"><div class="li-main"><span class="li-title">${esc(t.title || '未命名')}</span>
+                <span class="li-sub">${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8))} · 周${WEEK_CN[parseISO(t.due).getDay()]}</span></div>
+                ${t.est ? `<span class="est">${t.est}m</span>` : ''}</div>`).join('')}</div>`
+            : '<div class="empty" style="padding:22px 0"><div class="q">下周还是空的。</div></div>';
+        })()}
+      </section>
+    </div>`;
+
+  return {
+    html,
+    bind(root) {
+      root.querySelectorAll('[data-wknav]').forEach((b) => b.onclick = () => {
+        ctx.go(`#/week/${addDays(start, Number(b.dataset.wknav) || 0)}`);
+      });
+      root.querySelector('[data-wk="today"]')?.addEventListener('click', () => ctx.go('#/week'));
+      root.querySelector('[data-wk="print"]')?.addEventListener('click', () => {
+        printDoc(makeDoc());
+        toast('正在准备打印');
+      });
+      root.querySelector('[data-wk="html"]')?.addEventListener('click', () => {
+        downloadHtmlFile(makeDoc(), `${y}-W${weekNo}-这周`);
+        toast('已导出这一周');
+      });
+      root.querySelector('#wkNextGo')?.addEventListener('click', () => ctx.go('#/todos'));
+    },
+  };
 }
 
 function renderYear(ctx) {
@@ -28326,6 +29170,8 @@ function renderToday(ctx) {
       </div>`;
     })()}
 
+    ${focusCard()}
+
     <div class="stats">
       <div class="stat"><b>${countAll()}</b><span>全部记录</span></div>
       <div class="stat"><b>${weekNew}</b><span>近七日新增</span></div>
@@ -28463,6 +29309,8 @@ function renderToday(ctx) {
         toast(`已记一笔 · ${money(e.amount)}`);
         ctx.rerender();
       });
+
+      bindFocus(root);
 
       const rb = root.querySelector('#restBtn');
       if (rb) rb.onclick = () => { toggleRest(); ctx.rerender(); };
@@ -29444,6 +30292,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       <button class="btn quiet icon" id="nPin" title="置顶">${icon('pin', 16)}</button>
       <button class="btn quiet icon" id="nFind" title="在正文里查找 / 替换（⌘F）">${icon('search', 16)}</button>
       <button class="btn quiet icon" id="nHist" title="版本时光机">${icon('history', 16)}</button>
+      <button class="btn quiet icon" id="nGraph" title="关系图">${icon('share', 16)}</button>
       <button class="btn quiet icon" id="nImg" title="插入图片">${icon('image', 16)}</button>
       <button class="btn quiet icon" id="nMdSrc" title="Markdown 源码（⌘/Ctrl+↩ 看效果）">${icon('code', 16)}</button>
       <button class="btn quiet icon" id="nMd" title="导出 / 打印">${icon('download', 16)}</button>
@@ -29861,6 +30710,11 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         paint();
       };
       sheet.querySelector('#nHist').onclick = openHistory;
+      sheet.querySelector('#nGraph').onclick = () => {
+        save();
+        closeSheet(true);
+        setTimeout(() => openRelationGraph(ctx, 'note', current.id), 140);
+      };
 
       /* ---------- 导出 / 打印 ---------- */
       const exportBody = () => {
@@ -30592,7 +31446,8 @@ function openTodoEditor(todo, ctx) {
       ${metaGrid(cur)}
       <label class="field"><span class="lab">备注</span>
         <textarea class="textarea" id="dNote" rows="3">${esc(cur.note || '')}</textarea></label>`,
-    footer: `${todo ? `<button class="btn quiet icon" id="dDel" title="删除">${icon('trash', 16)}</button>` : '<span></span>'}
+    footer: `${todo ? `<button class="btn quiet icon" id="dDel" title="删除">${icon('trash', 16)}</button>
+        <button class="btn quiet icon" id="dGraph" title="关系图">${icon('share', 16)}</button>` : '<span></span>'}
       <button class="btn sm" id="dSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       const readMeta = bindMeta(sheet, cur);
@@ -30659,6 +31514,10 @@ function openTodoEditor(todo, ctx) {
         });
         closeSheet(true); ctx.rerender();
       };
+      sheet.querySelector('#dGraph')?.addEventListener('click', () => {
+        sheet.querySelector('#dSave')?.click();
+        setTimeout(() => openRelationGraph(ctx, 'todo', cur.id), 220);
+      });
       const del = sheet.querySelector('#dDel');
       if (del) del.onclick = async () => {
         if (!await confirmDialog({ title: '删除这项待办？', confirmText: '删除', danger: true })) return;
@@ -31699,6 +32558,7 @@ function openLedgerEditor(e, ctx) {
           <input class="input" id="lePeople" value="${esc(e.people || '')}"></label>
       </div>`,
     footer: `<button class="btn quiet icon" id="leDel" title="删除">${icon('trash', 16)}</button>
+      ${e ? `<button class="btn quiet icon" id="leGraph" title="关系图">${icon('share', 16)}</button>` : ''}
       <button class="btn sm" id="leSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
@@ -31744,6 +32604,10 @@ function openLedgerEditor(e, ctx) {
         });
         closeSheet(true); ctx.rerender();
       };
+      sheet.querySelector('#leGraph')?.addEventListener('click', () => {
+        sheet.querySelector('#leSave')?.click();
+        setTimeout(() => openRelationGraph(ctx, 'ledger', e.id), 220);
+      });
       sheet.querySelector('#leDel').onclick = async () => {
         if (!await confirmDialog({ title: '删除这笔记账？', confirmText: '删除', danger: true })) return;
         remove('ledger', e.id); closeSheet(true); ctx.rerender();
@@ -32292,7 +33156,9 @@ function openShelfEditor(item, ctx) {
         <label class="field"><span class="lab">链接</span>
           <input class="input" id="kUrl" value="${esc(cur.url || '')}" placeholder="https://"></label>
       </div>`,
-    footer: `${item ? `<button class="btn quiet icon" id="kDel" title="删除">${icon('trash', 16)}</button>` : '<span></span>'}
+    footer: `<button class="btn quiet icon" id="kToBoard" title="贴到剪贴板">${icon('board', 16)}</button>
+      ${item ? `<button class="btn quiet icon" id="kDel" title="删除">${icon('trash', 16)}</button>
+        <button class="btn quiet icon" id="kGraph" title="关系图">${icon('share', 16)}</button>` : ''}
       <button class="btn sm" id="kSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
@@ -32310,6 +33176,20 @@ function openShelfEditor(item, ctx) {
         renderCover();
       };
       delCover.onclick = () => { cover = ''; renderCover(); };
+      sheet.querySelector('#kToBoard').onclick = (ev) => {
+        const t = sheet.querySelector('#kTitle').value.trim();
+        const note = sheet.querySelector('#kNote').value.trim();
+        const by = sheet.querySelector('#kCreator').value.trim();
+        if (!t && !note) { toast('先写一句，再贴到剪贴板'); return; }
+        pickBoardAt(ev.currentTarget.getBoundingClientRect(), async (bid, name) => {
+          await quoteToBoard({ title: t || note.slice(0, 24), creator: by, note: t ? note : '' }, bid);
+          toast(`已贴到「${name}」`);
+        });
+      };
+      sheet.querySelector('#kGraph')?.addEventListener('click', () => {
+        sheet.querySelector('#kSave')?.click();
+        setTimeout(() => openRelationGraph(ctx, 'shelf', cur.id), 220);
+      });
 
       const logList = sheet.querySelector('#kLogList');
       const logN = sheet.querySelector('#kLogN');
@@ -33469,6 +34349,7 @@ const VIEWS = {
   '#/calendar': { title: '日历', render: renderCalendar },
   '#/stats': { title: '统计', render: renderStats },
   '#/year': { title: '年度回顾', render: renderYear },
+  '#/week': { title: '这周', render: renderWeek },
   '#/booklet': { title: '装订', render: renderBooklet },
   '#/ledger': { title: '账目', render: renderLedger },
   '#/shelf': { title: '收藏', render: renderShelf },
@@ -34061,6 +34942,8 @@ function currentRoute() {
   if (m) return { key: '#/boards', boardId: decodeURIComponent(m[1]) };
   const y = /^#\/year\/(\d{4})$/.exec(h);
   if (y) return { key: '#/year', boardId: null, year: Number(y[1]) };
+  const w = /^#\/week\/(\d{4}-\d{2}-\d{2})$/.exec(h);
+  if (w) return { key: '#/week', boardId: null, week: w[1] };
   return { key: VIEWS[h] ? h : '#/', boardId: null };
 }
 
@@ -34079,6 +34962,7 @@ function paint({ scroll = false, animate = false } = {}) {
   const h = route.key;
   ctx.boardId = route.boardId;
   ctx.year = route.year || null;
+  ctx.week = route.week || null;
   viewEl.classList.toggle('full', !!route.boardId);
   const v = VIEWS[h];
   let out;
@@ -34160,6 +35044,7 @@ function collect(q) {
     ['记一笔账', 'ledger', () => go('#/ledger')],
     ['写今天的日记', 'journal', () => go('#/journal')],
     ['新建笔记', 'notes', () => go('#/notes')],
+    ['看这一周', 'chart', () => go('#/week')],
   ];
   if (!s) {
     nav.slice(0, 6).forEach(([h, , label]) => out.push({ kind: '前往', title: label, sub: '', run: () => go(h) }));
