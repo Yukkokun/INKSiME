@@ -15,7 +15,8 @@ const GX_ORDER = ['note', 'todo', 'journal', 'ledger', 'shelf'];
 const GX_ROUTE = { note: '#/notes', todo: '#/todos', journal: '#/journal', ledger: '#/ledger', shelf: '#/shelf' };
 const GX_COLL = { note: 'notes', todo: 'todos', journal: 'journal', ledger: 'ledger', shelf: 'shelf' };
 const GX_LS = 'inksime.graph.v1';
-const GX_PERSP = 1100;
+const GX_PERSP = 880;   // 与 .gx-canvas 的 perspective 保持一致
+const GX_SZ = 0.86;     // 球面 z 的压缩比：越接近 1 越像真球
 
 const GX_WHY_ORDER = ['互相引用', '同标签', '同一地点', '同一天'];
 
@@ -25,6 +26,17 @@ const gxDay = (kind, r) => {
   if (kind === 'todo') return r.status === 'done' && r.doneAt ? isoOf(new Date(r.doneAt)) : (r.due || '');
   if (kind === 'note') return r.at ? String(r.at).slice(0, 10) : isoOf(new Date(r.createdAt || r.updatedAt || 0));
   return isoOf(new Date(r.createdAt || r.updatedAt || 0));
+};
+/** 一条记录可能落在不止一天：待办的截止日和完成日都算。 */
+const gxDays = (kind, r) => {
+  const out = [];
+  const push = (d) => { if (d && !out.includes(d)) out.push(d); };
+  if (!r) return out;
+  if (kind === 'journal' || kind === 'ledger') { push(r.date); return out; }
+  if (kind === 'todo') { push(r.due); if (r.doneAt) push(isoOf(new Date(r.doneAt))); return out; }
+  if (kind === 'note') { push(r.at ? String(r.at).slice(0, 10) : isoOf(new Date(r.createdAt || r.updatedAt || 0))); return out; }
+  push(isoOf(new Date(r.createdAt || r.updatedAt || 0)));
+  return out;
 };
 const gxTags = (r) => (Array.isArray(r && r.tags) ? r.tags : []).map((t) => String(t).toLowerCase());
 const gxText = (r) => String((r && (r.body || r.note || r.title)) || '').trim();
@@ -51,9 +63,9 @@ function gxPair(ka, a, kb, b) {
   if (shared.length) add(Math.min(0.9, 0.76 + (shared.length - 1) * 0.05), '同标签');
   if (a.place && b.place && String(a.place).trim() === String(b.place).trim()) add(0.72, '同一地点');
   if (a.people && b.people && String(a.people).trim() === String(b.people).trim()) add(0.7, '同一地点');
-  const da = gxDay(ka, a);
-  const db = gxDay(kb, b);
-  if (da && da === db) add(0.42, '同一天');
+  const da = gxDays(ka, a);
+  const db = gxDays(kb, b);
+  if (da.length && db.length && da.some((d) => db.includes(d))) add(0.42, '同一天');
   return best.s ? best : null;
 }
 
@@ -90,17 +102,17 @@ export function relationsOf(kind, id) {
     const title = String(n.title || '').trim();
     const refOut = ctitle && String(n.body || '').includes(`[[${ctitle}]]`);
     const refIn = title && ctext.includes(`[[${title}]]`);
-    if (refOut || refIn) { add('note', n, '互相引用', 1); continue; }
+    if (refOut || refIn) add('note', n, '互相引用', 1);
     const shared = gxTags(n).filter((t) => ctags.has(t));
-    if (shared.length) { add('note', n, '同标签', Math.min(0.9, 0.78 + (shared.length - 1) * 0.05), `#${shared[0]}`); continue; }
-    if (cday && gxDay('note', n) === cday) add('note', n, '同一天', 0.4);
+    if (shared.length) add('note', n, '同标签', Math.min(0.9, 0.78 + (shared.length - 1) * 0.05), `#${shared[0]}`);
+    if (cday && gxDays('note', n).includes(cday)) add('note', n, '同一天', 0.4);
   }
 
   for (const t of list('todos')) {
     if (kind === 'todo' && t.id === id) continue;
-    if (cplace && String(t.place || '').trim() === cplace) { add('todo', t, '同一地点', 0.72, cplace); continue; }
-    if (cpeople && String(t.people || '').trim() === cpeople) { add('todo', t, '同一地点', 0.7, `与 ${cpeople}`); continue; }
-    if (cday && gxDay('todo', t) === cday) add('todo', t, '同一天', 0.4);
+    if (cplace && String(t.place || '').trim() === cplace) add('todo', t, '同一地点', 0.72, cplace);
+    if (cpeople && String(t.people || '').trim() === cpeople) add('todo', t, '同一地点', 0.7, `与 ${cpeople}`);
+    if (cday && gxDays('todo', t).includes(cday)) add('todo', t, '同一天', 0.4);
   }
 
   if (cday) {
@@ -117,8 +129,8 @@ export function relationsOf(kind, id) {
   for (const s of list('shelf')) {
     if (kind === 'shelf' && s.id === id) continue;
     const shared = gxTags(s).filter((t) => ctags.has(t));
-    if (shared.length) { add('shelf', s, '同标签', Math.min(0.88, 0.76 + (shared.length - 1) * 0.05), `#${shared[0]}`); continue; }
-    if (cday && gxDay('shelf', s) === cday) add('shelf', s, '同一天', 0.4);
+    if (shared.length) add('shelf', s, '同标签', Math.min(0.88, 0.76 + (shared.length - 1) * 0.05), `#${shared[0]}`);
+    if (cday && gxDays('shelf', s).includes(cday)) add('shelf', s, '同一天', 0.4);
   }
 
   const items = [...map.values()].sort((a, b) => b.strength - a.strength
@@ -215,11 +227,13 @@ export function renderGraph(ctx) {
     ${data ? `
     <div class="gx-layout">
       <section class="gx-canvas${gx.view === 'sphere' ? ' is-sphere' : ''}" id="gxCanvas" aria-label="关系图">
+        <div class="gx-floor" id="gxFloor" aria-hidden="true"></div>
         <div class="gx-stage" id="gxStage">
+          <div class="gx-globe" id="gxGlobe" aria-hidden="true"></div>
+          <svg class="gx-grid-lines" id="gxGridSvg" aria-hidden="true"></svg>
           <svg class="gx-lines" id="gxLines" aria-hidden="true"></svg>
           <div class="gx-world" id="gxWorld">
-            <div class="gx-globe" id="gxGlobe" aria-hidden="true"></div>
-            <article class="gx-hub" id="gxHub" title="打开这条记录">
+            <article class="gx-hub" id="gxHub" aria-label="打开这条记录">
               <span class="gx-hub-k">${GX_K[gx.center.kind]}${data.center.day ? ` · ${esc(data.center.day)}` : ''}</span>
               <b class="gx-hub-t">${esc(data.center.title)}</b>
               <span class="gx-hub-n" id="gxHubN">${shown.length} 条相连</span>
@@ -300,6 +314,8 @@ function mountGraph(root, ctx, firstData) {
   const svg = root.querySelector('#gxLines');
   const hub = root.querySelector('#gxHub');
   const globe = root.querySelector('#gxGlobe');
+  const floorEl = root.querySelector('#gxFloor');
+  const gridSvg = root.querySelector('#gxGridSvg');
   const listEl = root.querySelector('#gxList');
   const prevEl = root.querySelector('#gxPrev');
   const countEl = root.querySelector('#gxCount');
@@ -318,7 +334,7 @@ function mountGraph(root, ctx, firstData) {
   const dropEl = root.querySelector('#gxDrop');
 
   const st = {
-    W: 0, H: 0,
+    W: 0, H: 0, R: 0,
     nodes: new Map(),
     edges: new Map(),
     vis: new Map(),
@@ -330,12 +346,19 @@ function mountGraph(root, ctx, firstData) {
     slots: new Map(),
     slots3: new Map(),
     slotSeq: 0,
-    yaw: 0, pitch: 0, vyaw: 0, vpitch: 0,
+    // 相机姿态用一个 3×3 矩阵，不再用 yaw/pitch：可以任意翻滚，也不会在两极卡住
+    rot: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    velX: 0, velY: 0,
     zoom: 1, zoomTo: 1,
+    dist: GX_PERSP,
     mix: gx.view === 'sphere' ? 1 : 0,
     mixTo: gx.view === 'sphere' ? 1 : 0,
     aim: null,
     drag: null,
+    ptrs: new Map(),
+    pinch: null,
+    suppress: false,
+    gridDirty: true,
     flyIn: '',
     raf: 0,
   };
@@ -345,18 +368,73 @@ function mountGraph(root, ctx, firstData) {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const keyOf = (it) => `${it.kind}:${it.id}`;
 
+  /* ---------- 3×3 相机矩阵 ----------
+     绕「屏幕」的横/纵轴左乘小旋转，就等于用手在转一个球：
+     不会有过不去的极点，斜着拖也会自然带出一点翻滚。 */
+  const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const matMul = (A, B) => {
+    const out = new Array(9);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        out[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c];
+      }
+    }
+    return out;
+  };
+  const rotAxis = (ax, ay, az, ang) => {
+    const l = Math.hypot(ax, ay, az) || 1;
+    const x = ax / l, y = ay / l, z = az / l;
+    const c = Math.cos(ang), sn = Math.sin(ang), t = 1 - c;
+    return [
+      t * x * x + c, t * x * y - sn * z, t * x * z + sn * y,
+      t * x * y + sn * z, t * y * y + c, t * y * z - sn * x,
+      t * x * z - sn * y, t * y * z + sn * x, t * z * z + c,
+    ];
+  };
+  const applyM = (M, v) => ({
+    x: M[0] * v.x + M[1] * v.y + M[2] * v.z,
+    y: M[3] * v.x + M[4] * v.y + M[5] * v.z,
+    z: M[6] * v.x + M[7] * v.y + M[8] * v.z,
+  });
+  const spin = (ax, ay, az, ang) => {
+    if (!ang) return;
+    st.rot = matMul(rotAxis(ax, ay, az, ang), st.rot);
+    st.gridDirty = true;
+  };
+  // 转久了会积累浮点误差，偶尔正交化一次，球才不会越转越扁
+  const orthonormalize = (M) => {
+    let a = [M[0], M[3], M[6]];
+    let b = [M[1], M[4], M[7]];
+    const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+    a = norm(a);
+    const d = b[0] * a[0] + b[1] * a[1] + b[2] * a[2];
+    b = norm([b[0] - a[0] * d, b[1] - a[1] * d, b[2] - a[2] * d]);
+    const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    M[0] = a[0]; M[3] = a[1]; M[6] = a[2];
+    M[1] = b[0]; M[4] = b[1]; M[7] = b[2];
+    M[2] = c[0]; M[5] = c[1]; M[8] = c[2];
+    return M;
+  };
+
   const measure = () => {
     st.W = stage.clientWidth;
     st.H = stage.clientHeight;
     svg.setAttribute('viewBox', `0 0 ${st.W} ${st.H}`);
     svg.style.width = `${st.W}px`;
     svg.style.height = `${st.H}px`;
+    st.gridDirty = true;
   };
 
   const baseR = () => {
     const m = Math.min(st.W, st.H);
     // 窄屏按宽度算，留出卡片的半个宽度，别让球滚出画布
-    return st.W < 560 ? Math.max(96, Math.min(st.W * 0.5 - 54, st.H * 0.4)) : m * 0.42;
+    return st.W < 560 ? Math.max(96, Math.min(st.W * 0.5 - 34, st.H * 0.36)) : m * 0.4;
+  };
+  const radius = () => {
+    const cap = st.W < 560
+      ? Math.max(90, Math.min(st.W * 0.5 - 30, st.H * 0.36))
+      : Math.min(st.W * 0.5 - 60, st.H * 0.5 - 40);
+    return Math.max(56, Math.min(baseR() * st.zoom, cap));
   };
 
   /* ---------- 槽位 ---------- */
@@ -393,28 +471,49 @@ function mountGraph(root, ctx, firstData) {
   const slot3 = (key) => {
     let v = st.slots3.get(key);
     if (v) return v;
-    const i = st.slotSeq++;
-    const n = Math.max(8, st.items.length);
-    const y = 1 - ((i % n) + 0.5) / n * 2;
-    const r = Math.sqrt(Math.max(0, 1 - y * y));
-    const phi = i * 2.399963229728653;
-    v = { x: r * Math.cos(phi), y, z: r * Math.sin(phi) };
-    st.slots3.set(key, v);
-    return v;
+    // 黄金角给一批候选，挑「离已有节点最远」的那个：球面才不会挤成一堆。
+    // 候选只要正面那半个球：新卡片总落在看得见的一侧，不用先转半天去找。
+    const GA = 2.399963229728653;
+    const used = [...st.slots3.values()];
+    const f = frontVec();
+    let best = null;
+    let bestD = -1;
+    for (let c = 0; c < 40; c++) {
+      const i = st.slotSeq + c * 7;
+      const y = 1 - ((i % 41) + 0.5) / 41 * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const phi = i * GA;
+      const cand = { x: r * Math.cos(phi), y, z: r * Math.sin(phi) };
+      if (cand.x * f.x + cand.y * f.y + cand.z * f.z < -0.1) continue;
+      let md = 9;
+      for (const u of used) md = Math.min(md, 1 - (u.x * cand.x + u.y * cand.y + u.z * cand.z));
+      if (md > bestD) { bestD = md; best = cand; }
+    }
+    if (!best) {
+      const y = 1 - (st.slotSeq % 41 + 0.5) / 41 * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const phi = st.slotSeq * GA;
+      best = { x: r * Math.cos(phi), y, z: r * Math.sin(phi) };
+    }
+    st.slotSeq += 1;
+    st.slots3.set(key, best);
+    return best;
   };
 
-  const rotate3 = (v) => {
-    const cy = Math.cos(st.yaw);
-    const sy = Math.sin(st.yaw);
-    const x1 = v.x * cy + v.z * sy;
-    const z1 = -v.x * sy + v.z * cy;
-    const cp = Math.cos(st.pitch);
-    const sp = Math.sin(st.pitch);
-    return {
-      x: x1,
-      y: v.y * cp - z1 * sp,
-      z: v.y * sp + z1 * cp,
-    };
+  const rotate3 = (v) => applyM(st.rot, v);
+
+  // 模型空间里「此刻正对着镜头」的那个方向（矩阵第三列）
+  const frontVec = () => ({ x: st.rot[2], y: st.rot[5], z: st.rot[8] });
+
+  /** 只有在卡片躲得比较远时才转球：本来就看得见就别无谓地晃一下。 */
+  const aimAt = (vec) => {
+    if (!vec) return;
+    const w = applyM(st.rot, vec);
+    const ang = Math.acos(clamp(w.z / (Math.hypot(w.x, w.y, w.z) || 1), -1, 1));
+    if (ang < 0.55) return;
+    st.velX = 0;
+    st.velY = 0;
+    st.aim = { vec };
   };
 
   /* ---------- 节点 ---------- */
@@ -509,9 +608,11 @@ function mountGraph(root, ctx, firstData) {
         }
       }
       pairs.sort((x, y) => y.s - x.s);
-      pairs.slice(0, 34).forEach((p, i) => {
+      // id 必须只由两端决定：带序号的话，每重排一次 id 就变，线会整片重播生长动画
+      pairs.slice(0, 34).forEach((p) => {
         const id = p.a < p.b ? `${p.a}|${p.b}` : `${p.b}|${p.a}`;
-        if (!want.has(id)) want.set(`m${i}|${id}`, p);
+        const key = `mesh|${id}`;
+        if (!want.has(key)) want.set(key, p);
       });
     }
     // 去掉旧的多余边
@@ -540,7 +641,6 @@ function mountGraph(root, ctx, firstData) {
     }
     const items = currentItems();
     st.items = items;
-    if (!st.slots.size) assignPlaneSlots(items);
     if (gx.mode === 'mesh' && st.pool) {
       // 骨架不动，只给新出现的（原中心）补一个位置
       items.forEach((it) => {
@@ -626,57 +726,155 @@ function mountGraph(root, ctx, firstData) {
       </button>`).join('') : '<p class="gx-none">没有符合筛选的相连记录。</p>';
   };
 
+  /* ---------- 经纬网 ----------
+     没有这张网，球转起来像一堆卡片在平移；有了它，转动是「看得见」的。
+     只画朝向自己的那半面（z > 0），所以永远不会有线穿过球心。 */
+  const NS = 'http://www.w3.org/2000/svg';
+  const gridG = gridSvg ? document.createElementNS(NS, 'g') : null;
+  const GRID = [];
+  if (gridG) { gridG.setAttribute('class', 'gx-grid'); gridSvg.appendChild(gridG); }
+  const unitOf = (lat, lon) => ({
+    x: Math.cos(lat) * Math.sin(lon),
+    y: Math.sin(lat),
+    z: Math.cos(lat) * Math.cos(lon),
+  });
+  const addGridLine = (pts, cls) => {
+    if (!gridG) return;
+    const el = document.createElementNS(NS, 'path');
+    el.setAttribute('class', cls);
+    gridG.appendChild(el);
+    GRID.push({ el, pts });
+  };
+  [0, 30, 60, 90, 120, 150].forEach((deg) => {
+    const pts = [];
+    for (let k = 0; k <= 40; k++) pts.push(unitOf(-Math.PI / 2 + (Math.PI * k) / 40, (deg * Math.PI) / 180));
+    addGridLine(pts, 'gx-grid-m');
+  });
+  [-60, -30, 0, 30, 60].forEach((deg) => {
+    const pts = [];
+    for (let k = 0; k <= 56; k++) pts.push(unitOf((deg * Math.PI) / 180, -Math.PI + (Math.PI * 2 * k) / 56));
+    addGridLine(pts, deg === 0 ? 'gx-grid-eq' : 'gx-grid-p');
+  });
+
+  const paintGrid = (m) => {
+    if (!gridG) return;
+    gridG.style.display = '';
+    gridG.style.opacity = (m * 0.92).toFixed(3);
+    const R = st.R;
+    if (!R) return;
+    for (const g of GRID) {
+      let d = '';
+      let pen = false;
+      for (const p of g.pts) {
+        const v = applyM(st.rot, p);
+        if (v.z > 0.02) {
+          const q = proj({ x: v.x * R, y: v.y * R }, v.z * R * GX_SZ);
+          d += `${pen ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+          pen = true;
+        } else pen = false;
+      }
+      g.el.setAttribute('d', d);
+    }
+  };
+
+  /* ---------- 对准：把某个点转到正前方 ---------- */
+  const aimStep = () => {
+    if (!st.aim) return;
+    if (st.aim.identity) {
+      // 从矩阵反解「转了多大角度、绕哪根轴」，再往回转一小段：
+      // 直接对矩阵做线性插值在接近 180° 时会塌成一个奇异矩阵。
+      const M = st.rot;
+      const tr = M[0] + M[4] + M[8];
+      const ang = Math.acos(clamp((tr - 1) / 2, -1, 1));
+      if (ang < 0.012) { st.rot = I3.slice(); st.aim = null; return; }
+      let ax = M[7] - M[5];
+      let ay = M[2] - M[6];
+      let az = M[3] - M[1];
+      if (Math.hypot(ax, ay, az) < 1e-4) {
+        // 接近 180°：轴从对称部分取
+        ax = Math.sqrt(Math.max(0, (M[0] + 1) / 2));
+        ay = Math.sqrt(Math.max(0, (M[4] + 1) / 2)) * (M[3] + M[1] < 0 ? -1 : 1);
+        az = Math.sqrt(Math.max(0, (M[8] + 1) / 2)) * (M[6] + M[2] < 0 ? -1 : 1);
+      }
+      spin(ax, ay, az, -ang * 0.18);
+      orthonormalize(st.rot);
+      return;
+    }
+    const w = applyM(st.rot, st.aim.vec);
+    const len = Math.hypot(w.x, w.y, w.z) || 1;
+    const ang = Math.acos(clamp(w.z / len, -1, 1));
+    if (ang < 0.012) { st.aim = null; return; }
+    // 最短弧：轴 = w × (0,0,1)，每一帧转过去一小段
+    let ax = w.y;
+    let ay = -w.x;
+    if (Math.hypot(ax, ay) < 1e-5) { ax = 1; ay = 0; }   // 正好在背面：任取一根轴先错开
+    spin(ax, ay, 0, Math.min(0.34, ang * 0.2));
+  };
+
   /* ---------- 每帧 ---------- */
   const step = () => {
     if (!canvas.isConnected) { st.raf = 0; return; }
     const t = now();
 
-    // 相机
-    if (st.drag) { /* 拖拽中由事件写 yaw */ } else if (st.mix > 0.2) {
-      st.yaw += st.vyaw;
-      st.pitch += st.vpitch;
-      st.vyaw *= 0.94;
-      st.vpitch *= 0.94;
-      if (Math.abs(st.vyaw) < 0.0002) st.vyaw = 0;
-      if (Math.abs(st.vpitch) < 0.0002) st.vpitch = 0;
-      st.pitch = clamp(st.pitch, -1.15, 1.15);
-    }
-    if (st.aim) {
-      let dy = st.aim.yaw - st.yaw;
-      while (dy > Math.PI) dy -= Math.PI * 2;
-      while (dy < -Math.PI) dy += Math.PI * 2;
-      st.yaw += dy * 0.14;
-      st.pitch += (clamp(st.aim.pitch, -1.15, 1.15) - st.pitch) * 0.14;
-      if (Math.abs(dy) < 0.004 && Math.abs(st.aim.pitch - st.pitch) < 0.004) st.aim = null;
-    }
-    st.zoom += (st.zoomTo - st.zoom) * 0.14;
-
     // 场景混合
+    if (st.mix !== st.mixTo) st.gridDirty = true;
     st.mix += (st.mixTo - st.mix) * 0.12;
     if (Math.abs(st.mix - st.mixTo) < 0.004) st.mix = st.mixTo;
     const m = st.mix;
 
-    // 平面视差（球面模式下收起）
-    if (m < 0.5) {
-      st.tilt.x += (st.tilt.tx - st.tilt.x) * 0.12;
-      st.tilt.y += (st.tilt.ty - st.tilt.y) * 0.12;
-    } else {
-      st.tilt.x += (0 - st.tilt.x) * 0.12;
-      st.tilt.y += (0 - st.tilt.y) * 0.12;
+    st.frames = (st.frames || 0) + 1;
+    if (st.frames % 90 === 0) orthonormalize(st.rot);
+
+    // 球面：松手后的惯性滑行；对准某个点时走最短弧
+    if (!st.drag && !st.pinch) {
+      if (st.velX || st.velY) {
+        spin(0, 1, 0, st.velX);
+        spin(1, 0, 0, st.velY);
+        st.velX *= 0.955;
+        st.velY *= 0.955;
+        if (Math.abs(st.velX) < 0.0004) st.velX = 0;
+        if (Math.abs(st.velY) < 0.0004) st.velY = 0;
+      }
+      if (st.aim) aimStep();
     }
+
+    if (Math.abs(st.zoom - st.zoomTo) > 0.0015) {
+      st.zoom += (st.zoomTo - st.zoom) * 0.16;
+      st.gridDirty = true;
+    }
+    if (Math.abs(st.zoom - st.zoomTo) < 0.0015) st.zoom = st.zoomTo;
+    st.R = radius();
+
+    // 平面视差（球面模式下收起）
+    const tx = m < 0.5 ? st.tilt.tx : 0;
+    const ty = m < 0.5 ? st.tilt.ty : 0;
+    st.tilt.x += (tx - st.tilt.x) * 0.12;
+    st.tilt.y += (ty - st.tilt.y) * 0.12;
     stage.style.transform = `rotateX(${st.tilt.x.toFixed(2)}deg) rotateY(${st.tilt.y.toFixed(2)}deg)`;
-    const hz = 120 + m * 40;
-    hub.style.transform = `translate3d(0, 0, ${hz}px) translate(-50%, -50%)`;
+
+    const hz = 90 + m * 80;
+    hub.style.transform = `translate3d(0px, 0px, ${hz}px) translate(-50%, -50%)`;
     hub.style.opacity = '1';
+
     if (globe) {
-      const R = Math.min(baseR() * st.zoom, Math.min(st.W, st.H) * 0.46);
-      globe.style.width = `${R * 2}px`;
-      globe.style.height = `${R * 2}px`;
-      globe.style.opacity = m ? String(0.5 * m) : '0';
-      globe.style.transform = 'translate(-50%, -50%)';
+      globe.style.width = `${st.R * 2}px`;
+      globe.style.height = `${st.R * 2}px`;
+      globe.style.opacity = m ? String(0.95 * m) : '0';
+    }
+    if (floorEl) {
+      floorEl.style.width = `${st.R * 1.72}px`;
+      floorEl.style.height = `${st.R * 0.46}px`;
+      floorEl.style.top = `${st.H / 2 + st.R * 0.9}px`;
+      floorEl.style.opacity = m ? String(0.85 * m) : '0';
+    }
+    if (m > 0.015 && st.gridDirty) { paintGrid(m); st.gridDirty = false; }
+    else if (m <= 0.015 && gridG && gridG.style.display !== 'none') {
+      gridG.style.display = 'none';
+      gridG.style.opacity = '0';
     }
 
     st.vis.clear();
+    const R = st.R;
     for (const [k, n] of st.nodes) {
       if (t < n.t0) {
         // 等待入场：先站在中心，别闪到左上角
@@ -693,24 +891,27 @@ function mountGraph(root, ctx, firstData) {
       n.po = n.fo + (n.to - n.fo) * e;
 
       const v = rotate3(slot3(k));
-      const R = Math.min(baseR() * st.zoom, Math.min(st.W, st.H) * 0.46);
       const grow = 0.24 + 0.76 * n.po;
       const sx = v.x * R * grow;
       const sy = v.y * R * grow;
-      const sz = v.z * R * 0.58 * grow;
-      const back = v.z >= 0 ? 1 : 0.62;
+      const sz = v.z * R * GX_SZ * grow;
+      const back = v.z >= 0 ? 1 : 0.6;
       const so = n.po * back;
 
-      const dimTo = st.hover && st.hover !== k ? 0.42 : (n.item.direct ? 1 : 0.72);
+      const dimTo = st.hover && st.hover !== 'hub' && st.hover !== k ? 0.4 : (n.item.direct ? 1 : 0.72);
       n.dim += (dimTo - n.dim) * 0.18;
 
       const x = n.px + (sx - n.px) * m;
       const y = n.py + (sy - n.py) * m;
       const z = n.pz + (sz - n.pz) * m;
-      const s = n.ps + (1 - n.ps) * m;
+      // 球面上卡片本体会被透视放大/缩小，这里再收一点，免得正面的卡片大得压住中心
+      const s = (n.ps + (1 - n.ps) * m) * (1 - 0.16 * m * n.po);
       const o = (n.po + (so - n.po) * m) * n.dim;
 
-      n.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) translate(-50%,-50%) scale(${s.toFixed(3)})`;
+      // 卡片像贴在球面上：越靠边，越顺着球面歪过去一点点（最多 10°，仍然读得清）
+      const ry = clamp(v.x, -1, 1) * 10 * m;
+      const rx = -clamp(v.y, -1, 1) * 8 * m;
+      n.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) translate(-50%,-50%) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) scale(${s.toFixed(3)})`;
       n.el.style.opacity = o.toFixed(3);
       n.el.classList.toggle('is-sel', st.sel === k);
       n.el.classList.toggle('is-back', m > 0.5 && v.z < 0);
@@ -746,7 +947,7 @@ function mountGraph(root, ctx, firstData) {
       let base = ed.mesh ? 0.06 + ed.s * 0.2 : 0.2 + ed.s * 0.6;
       if (dark) base += ed.mesh ? 0.07 : 0.05;
       let f = 1;
-      if (st.hover) f = (ed.a === st.hover || ed.b === st.hover) ? 2.4 : 0.2;
+      if (st.hover && st.hover !== 'hub') f = (ed.a === st.hover || ed.b === st.hover) ? 2.4 : 0.2;
       if (ed.mesh) f *= 0.9;
       if (b.back) f *= 0.55;
       ed.el.style.opacity = Math.min(0.96, base * f).toFixed(3);
@@ -758,7 +959,7 @@ function mountGraph(root, ctx, firstData) {
   };
 
   const proj = (p, z) => {
-    const k = GX_PERSP / Math.max(1, GX_PERSP - (z || 0));
+    const k = st.dist / Math.max(1, st.dist - (z || 0));
     return { x: st.W / 2 + (p.x || 0) * k, y: st.H / 2 + (p.y || 0) * k };
   };
 
@@ -772,13 +973,9 @@ function mountGraph(root, ctx, firstData) {
       if (gx.hist.length > 20) gx.hist.shift();
     }
     const oldCenter = gx.center;
-    // 球面：先把被点的那张转到正前方
+    // 球面：被点的那张先转到正前方（从哪一面转都是最短弧）
     if (gx.view === 'sphere') {
-      const v = st.slots3.get(targetKey);
-      if (v) {
-        const h = Math.hypot(v.x, v.z);
-        st.aim = { yaw: Math.atan2(-v.x, v.z), pitch: Math.atan2(v.y, h || 1) };
-      }
+      aimAt(st.slots3.get(targetKey));
     }
     gx.center = { kind: item.kind, id: item.id };
     gxSave();
@@ -838,6 +1035,7 @@ function mountGraph(root, ctx, firstData) {
 
   /* ---------- 事件 ---------- */
   world.addEventListener('click', (e) => {
+    if (st.suppress) { st.suppress = false; return; }
     const el = e.target.closest('.gx-node');
     if (el) { select(el.dataset.k); return; }
     if (e.target.closest('#gxHub')) gxOpenRecord(ctx, gx.center.kind, gx.center.id);
@@ -874,6 +1072,7 @@ function mountGraph(root, ctx, firstData) {
     select(row.dataset.k);
     st.hover = row.dataset.k;
   });
+  listEl?.addEventListener('pointerleave', () => { st.hover = ''; });
   listEl?.addEventListener('dblclick', (e) => {
     const row = e.target.closest('[data-k]');
     const n = row && st.nodes.get(row.dataset.k);
@@ -935,14 +1134,13 @@ function mountGraph(root, ctx, firstData) {
       st.mixTo = v === 'sphere' ? 1 : 0;
       canvas.classList.toggle('is-sphere', v === 'sphere');
       if (viewHint) viewHint.textContent = v === 'sphere' ? '球面' : '平面';
-      if (capHint) capHint.textContent = v === 'sphere' ? '拖拽旋转 · 滚轮缩放 · 右键换中心' : '右键或双击任意卡片，把它换到中心';
-      if (v === 'sphere') {
-        st.items.forEach((it) => slot3(keyOf(it)));
-        st.yaw = 0; st.pitch = 0; st.vyaw = 0; st.vpitch = 0; st.zoomTo = 1; st.zoom = 1;
-        st.aim = null;
-      } else {
-        st.aim = null;
-      }
+      if (capHint) capHint.textContent = v === 'sphere' ? '按住拖动 · 滚轮缩放 · 右键换中心' : '右键或双击任意卡片，把它换到中心';
+      st.aim = null;
+      st.velX = 0;
+      st.velY = 0;
+      st.zoomTo = 1;
+      if (v === 'sphere') st.items.forEach((it) => slot3(keyOf(it)));
+      st.gridDirty = true;
     };
   });
 
@@ -955,7 +1153,9 @@ function mountGraph(root, ctx, firstData) {
 
   resetBtn?.addEventListener('click', () => {
     if (gx.view !== 'sphere') { toast('平面模式下不需要复位'); return; }
-    st.aim = { yaw: 0, pitch: 0 };
+    st.aim = { identity: true };
+    st.velX = 0;
+    st.velY = 0;
     st.zoomTo = 1;
     toast('视角复位');
   });
@@ -987,10 +1187,10 @@ function mountGraph(root, ctx, firstData) {
   /* 搜索 */
   let hits = [];
   const search = (q) => {
-    const s = String(q || '').trim().toLowerCase();
-    if (!s) return [];
+    const s2 = String(q || '').trim().toLowerCase();
+    if (!s2) return [];
     const out = [];
-    const hit = (x) => String(x || '').toLowerCase().includes(s);
+    const hit = (x) => String(x || '').toLowerCase().includes(s2);
     for (const n of visibleNotes()) if (hit(n.title) || hit(n.body)) out.push({ kind: 'note', id: n.id, title: gxTitle('note', n), sub: '笔记' });
     for (const t of list('todos')) if (hit(t.title) || hit(t.note)) out.push({ kind: 'todo', id: t.id, title: gxTitle('todo', t), sub: '待办' });
     for (const j of list('journal')) if (hit(j.body)) out.push({ kind: 'journal', id: j.id, title: gxTitle('journal', j), sub: '日记' });
@@ -1042,44 +1242,101 @@ function mountGraph(root, ctx, firstData) {
   };
   document.addEventListener('keydown', onKey, true);
 
-  /* 平面的轻微视差 / 球面的拖拽与缩放 */
-  let dragStart = null;
+  /* ---------- 球面：拖拽 / 惯性 / 双指缩放 ---------- */
   canvas.addEventListener('pointerdown', (e) => {
-    if (gx.view !== 'sphere' || e.button !== 0) return;
-    if (e.target.closest('.gx-node,.gx-hub,button,input')) return;
-    dragStart = { x: e.clientX, y: e.clientY, yaw: st.yaw, pitch: st.pitch, last: now() };
-    st.vyaw = 0; st.vpitch = 0;
-    st.aim = null;
-    canvas.classList.add('is-dragging');
-    canvas.setPointerCapture?.(e.pointerId);
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (gx.view === 'sphere' && dragStart) {
-      const dx = e.clientX - dragStart.x;
-      const dy = e.clientY - dragStart.y;
-      st.yaw = dragStart.yaw + dx * 0.006;
-      st.pitch = clamp(dragStart.pitch + dy * 0.006, -1.15, 1.15);
-      st.vyaw = dx * 0.0012;
-      st.vpitch = dy * 0.0012;
+    if (gx.view !== 'sphere' || st.mix < 0.35) return;
+    if (e.button !== 0) return;      // 右键留给 contextmenu
+    st.suppress = false;
+    st.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (st.ptrs.size >= 2) {
+      const [a, b] = [...st.ptrs.values()];
+      st.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: st.zoomTo };
+      st.drag = null;
+      st.velX = 0; st.velY = 0; st.aim = null;
       return;
+    }
+    // 从卡片上按下也算：先看看是「拖球」还是「点一下」
+    st.drag = {
+      id: e.pointerId, lx: e.clientX, ly: e.clientY, t: now(), moved: 0,
+      node: e.target.closest('.gx-node'),
+      hub: !!e.target.closest('#gxHub'),
+    };
+    st.velX = 0; st.velY = 0; st.aim = null;
+    canvas.classList.add('is-dragging');
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* 某些浏览器不支持就算了 */ }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (st.ptrs.has(e.pointerId)) st.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gx.view === 'sphere') {
+      if (st.pinch && st.ptrs.size >= 2) {
+        const [a, b] = [...st.ptrs.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        st.zoomTo = clamp(st.pinch.z0 * (d / st.pinch.d0), 0.66, 1.32);
+        return;
+      }
+      if (st.drag && st.drag.id === e.pointerId) {
+        const dx = e.clientX - st.drag.lx;
+        const dy = e.clientY - st.drag.ly;
+        if (!dx && !dy) return;
+        st.drag.lx = e.clientX;
+        st.drag.ly = e.clientY;
+        st.drag.moved += Math.hypot(dx, dy);
+        const t2 = now();
+        const dt = clamp(t2 - st.drag.t, 8, 70);
+        st.drag.t = t2;
+        const R = Math.max(70, st.R);
+        // 1:1 贴手：赤道上拖过 R 像素，正好转 90°
+        const ax = dx / R;
+        const ay = -dy / R;
+        spin(0, 1, 0, ax);
+        spin(1, 0, 0, ay);
+        const kk = 16.7 / dt;
+        st.velX = clamp(ax * kk, -0.07, 0.07);
+        st.velY = clamp(ay * kk, -0.07, 0.07);
+        return;
+      }
     }
     const r = canvas.getBoundingClientRect();
     st.tilt.tx = -((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 2.4;
     st.tilt.ty = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 3;
   });
-  const endDrag = () => {
-    if (dragStart) {
-      dragStart = null;
-      canvas.classList.remove('is-dragging');
-    }
+
+  // 拖拽用了 pointer capture，click 会落到 canvas 上；这一下要吞掉，但只吞一次
+  const swallowClick = () => {
+    st.suppress = true;
+    setTimeout(() => { st.suppress = false; }, 0);
   };
-  canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', endDrag);
-  canvas.addEventListener('pointerleave', () => { endDrag(); st.tilt.tx = 0; st.tilt.ty = 0; });
+
+  const endPtr = (e) => {
+    st.ptrs.delete(e.pointerId);
+    if (st.ptrs.size < 2) st.pinch = null;
+    if (!st.drag || st.drag.id !== e.pointerId) return;
+    const stale = now() - st.drag.t > 110;
+    const moved = st.drag.moved;
+    const hitNode = st.drag.node;
+    const hitHub = st.drag.hub;
+    st.drag = null;
+    canvas.classList.remove('is-dragging');
+    orthonormalize(st.rot);
+    if (stale || moved < 4) { st.velX = 0; st.velY = 0; }
+    if (moved > 6) { swallowClick(); return; }
+    if (e.type === 'pointercancel') { st.velX = 0; st.velY = 0; return; }
+    // 拖拽用了 pointer capture，click 会被送到 canvas 上，所以「点一下」在这里自己判
+    if (hitNode) { swallowClick(); select(hitNode.dataset.k); }
+    else if (hitHub) { swallowClick(); gxOpenRecord(ctx, gx.center.kind, gx.center.id); }
+  };
+  canvas.addEventListener('pointerup', endPtr);
+  canvas.addEventListener('pointercancel', endPtr);
+  canvas.addEventListener('lostpointercapture', (e) => {
+    if (st.drag && st.drag.id === e.pointerId) endPtr(e);
+  });
+  canvas.addEventListener('pointerleave', () => { st.tilt.tx = 0; st.tilt.ty = 0; });
+
   canvas.addEventListener('wheel', (e) => {
     if (gx.view !== 'sphere' || st.mix < 0.5) return;
     e.preventDefault();
-    st.zoomTo = clamp(st.zoomTo - e.deltaY * 0.0012, 0.74, 1.25);
+    st.zoomTo = clamp(st.zoomTo * Math.exp(-e.deltaY * 0.0011), 0.66, 1.32);
   }, { passive: false });
 
   if (typeof ResizeObserver !== 'undefined') {

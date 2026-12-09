@@ -6788,7 +6788,7 @@ html[data-theme="dark"] .rich-input mark{color:#1b1813}
 .gx-canvas{
   position:relative;height:min(72vh,700px);min-height:460px;overflow:hidden;
   border:1px solid var(--line);border-radius:4px;background:var(--paper-2);
-  perspective:1100px;perspective-origin:50% 50%;
+  perspective:880px;perspective-origin:50% 50%;
 }
 .gx-canvas::before{
   content:'';position:absolute;inset:0;pointer-events:none;
@@ -6796,6 +6796,7 @@ html[data-theme="dark"] .rich-input mark{color:#1b1813}
   background-size:24px 24px;opacity:.5;
 }
 .gx-stage{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.gx-canvas.is-sphere{touch-action:none;user-select:none}
 .gx-world{position:absolute;inset:0;transform-style:preserve-3d}
 .gx-lines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .gx-lines path{fill:none;stroke:var(--ink);stroke-linecap:round}
@@ -6810,7 +6811,7 @@ html[data-theme="dark"] .rich-input mark{color:#1b1813}
 }
 .gx-hub.swap{opacity:.35}
 .gx-hub:hover{border-color:var(--ink-4)}
-.gx-hub-k{font-family:var(--f-mono);font-size:8px;letter-spacing:.14em;color:var(--ink-4)}
+.gx-hub-k{font-family:var(--f-mono);font-size:8px;letter-spacing:.14em;color:var(--ink-4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gx-hub-t{
   font-family:var(--f-serif);font-size:14.5px;line-height:1.35;font-weight:500;color:var(--ink);
   max-height:3.95em;overflow:hidden;
@@ -6914,11 +6915,11 @@ html[data-theme="dark"] .gx-dot-shelf{background:#7fae8c}
   .gx-pick{width:100%}
   .gx-search{flex:1;min-width:0}
   .gx-search input{width:100%}
-  .gx-hub{width:112px;padding:8px 10px}
-  .gx-hub-t{font-size:12.5px;line-height:1.4;max-height:4.2em}
-  .gx-hub-k{font-size:7.5px}
-  .gx-node{max-width:86px;padding:4px 6px;font-size:9.5px;gap:4px}
-  .gx-node b{max-width:54px}
+  .gx-hub{width:116px;padding:7px 9px}
+  .gx-hub-t{font-size:11.5px;line-height:1.4;max-height:4.2em}
+  .gx-hub-k{font-size:7px;letter-spacing:.1em}
+  .gx-node{max-width:78px;padding:3px 5px;font-size:9px;gap:3px}
+  .gx-node b{max-width:48px}
   .gx-node em{font-size:8px}
   .gx-canvas{height:430px}
   .gx-cap-r{display:none}
@@ -6938,7 +6939,7 @@ html[data-theme="dark"] .gx-dot-shelf{background:#7fae8c}
 .gx-canvas.is-dragging{cursor:grabbing}
 .gx-canvas.is-dragging .gx-node,
 .gx-canvas.is-dragging .gx-hub{pointer-events:none}
-.gx-node.is-back{border-style:dashed}
+.gx-node.is-back{border-style:dashed;filter:blur(.45px)}
 .gx-node.is-back em{opacity:.5}
 .gx-node.is-flying{z-index:20;box-shadow:0 26px 50px -24px rgba(16,13,10,.55)}
 .gx-lines path.is-mesh{stroke-dasharray:none}
@@ -6976,12 +6977,51 @@ html[data-theme="dark"] .gx-bar i{background:color-mix(in srgb,var(--ink) 75%,va
 html[data-theme="dark"] .gx-lg{color:var(--ink-2)}
 html[data-theme="dark"] .gx-lg i{background:color-mix(in srgb,var(--ink) 92%,#fff)}
 
-/* 球面模式的球体轮廓：只给一点暗示，不抢戏 */
+/* 球面模式：一颗真的球（纸做的），球面有向光的一面和背光的一面 */
 .gx-globe{
   position:absolute;left:50%;top:50%;border-radius:50%;
-  border:1px dashed color-mix(in srgb,var(--ink-4) 45%,transparent);
-  background:radial-gradient(circle at 42% 34%,color-mix(in srgb,var(--ink) 4%,transparent),transparent 62%);
-  pointer-events:none;opacity:0;will-change:width,height,opacity;
+  border:0;pointer-events:none;opacity:0;
+  will-change:width,height,opacity;transform:translate(-50%,-50%);
+  background:
+    radial-gradient(circle at 50% 50%, transparent 56%, color-mix(in srgb,var(--ink) 7%,transparent) 94%),
+    radial-gradient(circle at 34% 26%, color-mix(in srgb,var(--paper) 62%,#fff) 0%, transparent 46%),
+    radial-gradient(circle at 70% 78%, color-mix(in srgb,#000 10%,transparent) 0%, transparent 58%),
+    color-mix(in srgb,var(--paper) 82%,transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb,var(--ink-4) 34%,transparent),
+    inset 16px 20px 48px -26px #fff,
+    inset -22px -26px 60px -34px color-mix(in srgb,#000 22%,transparent);
   transition:opacity .18s var(--ease);
 }
-html[data-theme="dark"] .gx-globe{border-color:color-mix(in srgb,var(--ink-4) 70%,transparent)}
+html[data-theme="dark"] .gx-globe{
+  background:
+    radial-gradient(circle at 50% 50%, transparent 58%, rgba(255,255,255,.05) 96%),
+    radial-gradient(circle at 36% 28%, rgba(255,255,255,.08) 0%, transparent 54%),
+    radial-gradient(circle at 68% 80%, rgba(0,0,0,.5) 0%, transparent 64%),
+    color-mix(in srgb,var(--paper) 32%,#000);
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.07),
+    inset -20px -24px 58px -32px rgba(0,0,0,.72);
+}
+
+/* 球落下的那一点影子 */
+.gx-floor{
+  position:absolute;left:50%;border-radius:50%;pointer-events:none;
+  transform:translate(-50%,-50%);opacity:0;filter:blur(11px);
+  background:radial-gradient(ellipse at center, rgba(16,13,10,.22) 0%, transparent 68%);
+  transition:opacity .18s var(--ease);
+}
+html[data-theme="dark"] .gx-floor{
+  background:radial-gradient(ellipse at center, rgba(0,0,0,.55) 0%, transparent 70%);
+}
+
+/* 经纬网：转动的唯一参照物 */
+.gx-grid-lines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.gx-grid-lines path{fill:none;stroke:var(--ink);stroke-width:.7;stroke-linecap:round;stroke-linejoin:round}
+.gx-grid-lines .gx-grid-m{opacity:.2}
+.gx-grid-lines .gx-grid-p{opacity:.15;stroke-dasharray:2 5}
+.gx-grid-lines .gx-grid-eq{opacity:.3;stroke-width:.9}
+html[data-theme="dark"] .gx-grid-lines path{stroke:color-mix(in srgb,var(--ink) 84%,#fff)}
+html[data-theme="dark"] .gx-grid-lines .gx-grid-m{opacity:.22}
+html[data-theme="dark"] .gx-grid-lines .gx-grid-p{opacity:.17}
+html[data-theme="dark"] .gx-grid-lines .gx-grid-eq{opacity:.36}
