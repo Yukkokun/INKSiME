@@ -33,7 +33,7 @@ import { noteHtml, downloadHtmlFile, printDoc } from './exportdoc.js';
 import { setMomentInsertHandler } from './moment.js';
 import { focusCard, bindFocus } from './focus.js';
 import { pickBoardAt, quoteToBoard } from './bridge.js';
-import { openRelationGraph } from './relgraph.js';
+import { renderGraph } from './relgraph.js';
 import { openSheet, closeSheet, toast, confirmDialog, uiSelect, mountSelects, setSelectOptions, finishTodo, contextMenu } from './ui.js';
 import * as SND from './audio.js';
 
@@ -1381,7 +1381,6 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       <button class="btn quiet icon" id="nPin" title="置顶">${icon('pin', 16)}</button>
       <button class="btn quiet icon" id="nFind" title="在正文里查找 / 替换（⌘F）">${icon('search', 16)}</button>
       <button class="btn quiet icon" id="nHist" title="版本时光机">${icon('history', 16)}</button>
-      <button class="btn quiet icon" id="nGraph" title="关系图">${icon('share', 16)}</button>
       <button class="btn quiet icon" id="nImg" title="插入图片">${icon('image', 16)}</button>
       <button class="btn quiet icon" id="nMdSrc" title="Markdown 源码（⌘/Ctrl+↩ 看效果）">${icon('code', 16)}</button>
       <button class="btn quiet icon" id="nMd" title="导出 / 打印">${icon('download', 16)}</button>
@@ -1799,11 +1798,6 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         paint();
       };
       sheet.querySelector('#nHist').onclick = openHistory;
-      sheet.querySelector('#nGraph').onclick = () => {
-        save();
-        closeSheet(true);
-        setTimeout(() => openRelationGraph(ctx, 'note', current.id), 140);
-      };
 
       /* ---------- 导出 / 打印 ---------- */
       const exportBody = () => {
@@ -2535,8 +2529,7 @@ function openTodoEditor(todo, ctx) {
       ${metaGrid(cur)}
       <label class="field"><span class="lab">备注</span>
         <textarea class="textarea" id="dNote" rows="3">${esc(cur.note || '')}</textarea></label>`,
-    footer: `${todo ? `<button class="btn quiet icon" id="dDel" title="删除">${icon('trash', 16)}</button>
-        <button class="btn quiet icon" id="dGraph" title="关系图">${icon('share', 16)}</button>` : '<span></span>'}
+    footer: `${todo ? `<button class="btn quiet icon" id="dDel" title="删除">${icon('trash', 16)}</button>` : '<span></span>'}
       <button class="btn sm" id="dSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       const readMeta = bindMeta(sheet, cur);
@@ -2603,10 +2596,6 @@ function openTodoEditor(todo, ctx) {
         });
         closeSheet(true); ctx.rerender();
       };
-      sheet.querySelector('#dGraph')?.addEventListener('click', () => {
-        sheet.querySelector('#dSave')?.click();
-        setTimeout(() => openRelationGraph(ctx, 'todo', cur.id), 220);
-      });
       const del = sheet.querySelector('#dDel');
       if (del) del.onclick = async () => {
         if (!await confirmDialog({ title: '删除这项待办？', confirmText: '删除', danger: true })) return;
@@ -3647,7 +3636,6 @@ function openLedgerEditor(e, ctx) {
           <input class="input" id="lePeople" value="${esc(e.people || '')}"></label>
       </div>`,
     footer: `<button class="btn quiet icon" id="leDel" title="删除">${icon('trash', 16)}</button>
-      ${e ? `<button class="btn quiet icon" id="leGraph" title="关系图">${icon('share', 16)}</button>` : ''}
       <button class="btn sm" id="leSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
@@ -3693,10 +3681,6 @@ function openLedgerEditor(e, ctx) {
         });
         closeSheet(true); ctx.rerender();
       };
-      sheet.querySelector('#leGraph')?.addEventListener('click', () => {
-        sheet.querySelector('#leSave')?.click();
-        setTimeout(() => openRelationGraph(ctx, 'ledger', e.id), 220);
-      });
       sheet.querySelector('#leDel').onclick = async () => {
         if (!await confirmDialog({ title: '删除这笔记账？', confirmText: '删除', danger: true })) return;
         remove('ledger', e.id); closeSheet(true); ctx.rerender();
@@ -4246,8 +4230,7 @@ function openShelfEditor(item, ctx) {
           <input class="input" id="kUrl" value="${esc(cur.url || '')}" placeholder="https://"></label>
       </div>`,
     footer: `<button class="btn quiet icon" id="kToBoard" title="贴到剪贴板">${icon('board', 16)}</button>
-      ${item ? `<button class="btn quiet icon" id="kDel" title="删除">${icon('trash', 16)}</button>
-        <button class="btn quiet icon" id="kGraph" title="关系图">${icon('share', 16)}</button>` : ''}
+      ${item ? `<button class="btn quiet icon" id="kDel" title="删除">${icon('trash', 16)}</button>` : ''}
       <button class="btn sm" id="kSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
@@ -4275,10 +4258,6 @@ function openShelfEditor(item, ctx) {
           toast(`已贴到「${name}」`);
         });
       };
-      sheet.querySelector('#kGraph')?.addEventListener('click', () => {
-        sheet.querySelector('#kSave')?.click();
-        setTimeout(() => openRelationGraph(ctx, 'shelf', cur.id), 220);
-      });
 
       const logList = sheet.querySelector('#kLogList');
       const logN = sheet.querySelector('#kLogN');
@@ -5439,6 +5418,7 @@ export const VIEWS = {
   '#/stats': { title: '统计', render: renderStats },
   '#/year': { title: '年度回顾', render: renderYear },
   '#/week': { title: '这周', render: renderWeek },
+  '#/graph': { title: '关系图', render: renderGraph },
   '#/booklet': { title: '装订', render: renderBooklet },
   '#/ledger': { title: '账目', render: renderLedger },
   '#/shelf': { title: '收藏', render: renderShelf },

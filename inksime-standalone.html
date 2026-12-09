@@ -6774,87 +6774,172 @@ html[data-theme="dark"] .rich-input mark{color:#1b1813}
 }
 
 /* ==========================================================================
-   2026-12-10 · 关系图
+   2026-12-10 · 关系图（独立模块，放在总览下）
    ========================================================================== */
-.rg-wrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
-.rg-canvas{background:var(--paper-2);border:1px solid var(--line-2);border-radius:3px;padding:6px}
-.rg-svg{width:100%;height:auto;display:block}
-.rg-line{stroke:var(--line);stroke-width:1;opacity:.8}
-.rg-line.rg-note{stroke:color-mix(in srgb,var(--ink) 26%,var(--line))}
-.rg-line.rg-todo{stroke:color-mix(in srgb,var(--accent) 34%,var(--line))}
-.rg-line.rg-shelf{stroke:color-mix(in srgb,#3f6b4a 30%,var(--line))}
-.rg-hub{fill:var(--ink)}
-.rg-hub-t{fill:var(--paper);font-family:var(--f-sans);font-size:10px;letter-spacing:.06em}
-.rg-hub-s{fill:color-mix(in srgb,var(--paper) 70%,var(--ink));font-family:var(--f-mono);font-size:8px}
-.rg-node{cursor:pointer}
-.rg-node circle{fill:var(--ink-3);transition:r .15s var(--ease);r:6.5}
-.rg-node text{fill:var(--ink-2);font-family:var(--f-sans);font-size:10px}
-.rg-node:hover circle,.rg-node:focus-visible circle{r:9;fill:var(--accent)}
-.rg-node:hover text,.rg-node:focus-visible text{fill:var(--ink)}
-.rg-node:focus-visible{outline:none}
-.rg-node.rg-note circle{fill:var(--ink-3)}
-.rg-node.rg-todo circle{fill:color-mix(in srgb,var(--accent) 70%,var(--ink-4))}
-.rg-node.rg-journal circle{fill:color-mix(in srgb,var(--ink) 45%,var(--ink-4))}
-.rg-node.rg-ledger circle{fill:#8a5a2b}
-.rg-node.rg-shelf circle{fill:#3f6b4a}
-.rg-side{min-width:0}
-.rg-legend{display:flex;flex-wrap:wrap;gap:9px;font-size:9.5px;color:var(--ink-4);margin-bottom:8px}
-.rg-k{display:inline-flex;align-items:center;gap:4px}
-.rg-k i{width:7px;height:7px;border-radius:50%;background:var(--ink-3)}
-.rg-k.rg-todo i{background:color-mix(in srgb,var(--accent) 70%,var(--ink-4))}
-.rg-k.rg-ledger i{background:#8a5a2b}
-.rg-k.rg-shelf i{background:#3f6b4a}
-.rg-center-t{font-family:var(--f-serif);font-size:14px;margin:0 0 2px}
-.rg-list{max-height:300px;overflow:auto;margin-top:8px}
-.rg-group{margin-bottom:8px}
-.rg-group > b{display:block;font-size:9px;letter-spacing:.12em;color:var(--ink-4);margin-bottom:3px}
-.rg-row{
-  display:flex;align-items:center;gap:7px;width:100%;padding:4px 5px;
-  border:0;background:none;text-align:left;font:inherit;font-size:11px;color:var(--ink-2);
-  border-radius:3px;cursor:pointer;
+.gx-head{align-items:flex-end;gap:14px;flex-wrap:wrap}
+.gx-pick{display:flex;align-items:center;gap:8px}
+.gx-search{
+  position:relative;display:flex;align-items:center;gap:6px;height:30px;padding:0 11px;
+  border:1px solid var(--line);border-radius:99px;background:var(--paper-2);color:var(--ink-4);
 }
-.rg-row:hover{background:var(--paper-3);color:var(--ink)}
-.rg-dot{width:6px;height:6px;border-radius:50%;background:var(--ink-3);flex:none}
-.rg-dot.rg-todo{background:color-mix(in srgb,var(--accent) 70%,var(--ink-4))}
-.rg-dot.rg-ledger{background:#8a5a2b}
-.rg-dot.rg-shelf{background:#3f6b4a}
-.rg-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rg-k2{font-size:9px;color:var(--ink-4);flex:none}
-.rg-none{
-  padding:60px 20px;text-align:center;font-family:var(--f-serif);font-size:14px;color:var(--ink-3);
-  line-height:1.9;
+.gx-search .ic{width:13px;height:13px;opacity:.8}
+.gx-search input{border:0;background:none;outline:none;font:inherit;font-size:11.5px;color:var(--ink);width:230px}
+.gx-search input::placeholder{color:var(--ink-4)}
+.gx-drop{
+  position:absolute;top:36px;right:0;width:320px;max-height:330px;overflow:auto;z-index:40;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:4px;
+  box-shadow:var(--sh-lg);padding:5px;
 }
-.rg-none span{display:block;font-family:var(--f-sans);font-size:10.5px;color:var(--ink-4)}
-@media (max-width:760px){
-  .rg-wrap{grid-template-columns:1fr}
-  .rg-list{max-height:34vh}
+.gx-drop[hidden]{display:none}
+.gx-drop-row{
+  display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;background:none;
+  font:inherit;font-size:11.5px;color:var(--ink-2);text-align:left;border-radius:3px;cursor:pointer;
+}
+.gx-drop-row:hover{background:var(--paper-3);color:var(--ink)}
+.gx-drop-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-drop-row em{font-style:normal;font-size:9px;color:var(--ink-4)}
+.gx-drop-none{margin:0;padding:10px;font-size:11px;color:var(--ink-4)}
+
+.gx-layout{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:18px;align-items:start}
+.gx-canvas{
+  position:relative;height:min(72vh,700px);min-height:460px;overflow:hidden;
+  border:1px solid var(--line);border-radius:4px;background:var(--paper-2);
+  perspective:1100px;perspective-origin:50% 50%;
+}
+.gx-canvas::before{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background-image:radial-gradient(color-mix(in srgb,var(--line-2) 90%,transparent) 0.8px, transparent 0.8px);
+  background-size:24px 24px;opacity:.5;
+}
+.gx-stage{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.gx-world{position:absolute;inset:0;transform-style:preserve-3d}
+.gx-lines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.gx-lines path{fill:none;stroke:var(--ink);stroke-linecap:round}
+
+.gx-hub{
+  position:absolute;left:0;top:0;width:172px;padding:12px 14px 11px;
+  display:flex;flex-direction:column;gap:3px;
+  background:var(--paper);border:1px solid var(--line);border-radius:4px;
+  box-shadow:0 16px 30px -20px rgba(16,13,10,.38), 0 1px 0 rgba(255,255,255,.4) inset;
+  cursor:pointer;transform-style:preserve-3d;
+  transition:opacity .18s var(--ease),border-color .18s var(--ease);
+}
+.gx-hub.swap{opacity:.35}
+.gx-hub:hover{border-color:var(--ink-4)}
+.gx-hub-k{font-family:var(--f-mono);font-size:8px;letter-spacing:.14em;color:var(--ink-4)}
+.gx-hub-t{
+  font-family:var(--f-serif);font-size:14.5px;line-height:1.35;font-weight:500;color:var(--ink);
+  max-height:3.95em;overflow:hidden;
+}
+.gx-hub-n{font-size:9px;color:var(--ink-4)}
+
+.gx-node{
+  position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;
+  max-width:176px;padding:6px 9px;border:1px solid var(--line);border-radius:3px;
+  background:var(--paper);font:inherit;font-size:11px;line-height:1.3;color:var(--ink-2);
+  text-align:left;cursor:pointer;will-change:transform,opacity;
+  box-shadow:0 10px 20px -18px rgba(16,13,10,.5);
+  transform-style:preserve-3d;
+}
+.gx-node b{font-weight:400;max-width:124px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-node em{font-style:normal;font-family:var(--f-mono);font-size:8.5px;color:var(--ink-4);opacity:.75}
+.gx-node:hover{border-color:var(--ink-4);color:var(--ink);z-index:5}
+.gx-node.is-sel{border-color:var(--accent);color:var(--ink);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent),0 10px 22px -18px rgba(16,13,10,.5)}
+.gx-node:focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+
+.gx-dot{width:6px;height:6px;border-radius:50%;background:var(--ink-3);flex:none}
+.gx-dot-note{background:var(--ink-3)}
+.gx-dot-todo{background:color-mix(in srgb,var(--accent) 78%,var(--ink-4))}
+.gx-dot-journal{background:color-mix(in srgb,var(--ink) 42%,var(--ink-4))}
+.gx-dot-ledger{background:#8a5a2b}
+.gx-dot-shelf{background:#3f6b4a}
+html[data-theme="dark"] .gx-dot-ledger{background:#c08b52}
+html[data-theme="dark"] .gx-dot-shelf{background:#7fae8c}
+
+.gx-cap{
+  position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:12px;
+  padding:9px 13px;font-size:9.5px;color:var(--ink-4);pointer-events:none;
+  background:linear-gradient(to top,var(--paper-2) 40%,transparent);
+}
+.gx-cap-r{opacity:.85}
+.gx-nil{
+  position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;
+  font-family:var(--f-serif);font-size:14px;line-height:1.9;color:var(--ink-3);pointer-events:none;
+}
+.gx-nil span{display:block;font-family:var(--f-sans);font-size:10.5px;color:var(--ink-4);margin-top:2px}
+
+.gx-rail{display:flex;flex-direction:column;gap:11px;min-width:0}
+.gx-block{border:1px solid var(--line);border-radius:4px;background:var(--paper-2);padding:11px 13px 12px}
+.gx-block header{display:flex;align-items:baseline;gap:8px;margin-bottom:9px}
+.gx-block h4{margin:0;font-size:9.5px;font-weight:500;letter-spacing:.14em;color:var(--ink-4)}
+.gx-block header b{margin-left:auto;font-size:15px;color:var(--ink)}
+.gx-mini{margin-left:auto;font-size:9px;color:var(--ink-4)}
+
+.gx-block input[type="range"]{
+  width:100%;height:18px;margin:0;accent-color:var(--accent);cursor:ew-resize;background:none;
+}
+.gx-scale{display:flex;justify-content:space-between;gap:8px;font-size:8.5px;color:var(--ink-4);margin-top:3px}
+.gx-scale span:nth-child(2){opacity:.8;text-align:center;flex:1}
+
+.gx-chips{display:flex;flex-wrap:wrap;gap:5px}
+.gx-chip{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid var(--line);
+  border-radius:99px;background:none;font:inherit;font-size:10px;color:var(--ink-4);
+  cursor:pointer;opacity:.5;transition:opacity .16s var(--ease),background-color .16s var(--ease),color .16s;
+}
+.gx-chip:hover{opacity:.85}
+.gx-chip.on{opacity:1;color:var(--ink-2);background:var(--paper)}
+.gx-chip em{font-style:normal;font-family:var(--f-mono);font-size:8.5px;color:var(--ink-4)}
+.gx-chip .gx-dot{width:5px;height:5px}
+
+.gx-legend{display:flex;flex-direction:column;gap:5px}
+.gx-lg{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--ink-3)}
+.gx-lg i{
+  display:block;width:36px;height:calc(1px + var(--w) * 2px);border-radius:2px;
+  background:var(--ink);opacity:calc(.18 + var(--w) * .68);
 }
 
-/* 关系图：居中一张卡，不用整条抽屉 */
-.rg-modal{position:fixed;inset:0;z-index:168;display:grid;place-items:center;padding:24px}
-.rg-bg{
-  position:absolute;inset:0;
-  background:color-mix(in srgb,var(--paper) 38%,rgba(16,13,10,.34));
-  backdrop-filter:blur(12px) saturate(.95);
-  animation:fade .2s var(--ease);
+.gx-list{max-height:250px;overflow:auto;display:flex;flex-direction:column;gap:1px;margin:-2px -3px 0}
+.gx-row{
+  display:grid;grid-template-columns:8px minmax(0,1fr) 46px 22px;align-items:center;gap:7px;
+  padding:5px 4px;border:0;background:none;font:inherit;font-size:11px;color:var(--ink-2);
+  text-align:left;border-radius:3px;cursor:pointer;
 }
-.rg-card{
-  position:relative;z-index:1;display:flex;flex-direction:column;gap:12px;
-  width:min(1000px,94vw);max-height:90vh;padding:16px 20px 14px;
-  background:var(--paper-2);border:1px solid var(--line);border-radius:5px;
-  box-shadow:0 40px 100px -36px rgba(16,13,10,.55);
-  animation:viewIn .22s var(--ease);
-  overflow:auto;
+.gx-row:hover{background:var(--paper-3);color:var(--ink)}
+.gx-row-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-bar{height:3px;border-radius:2px;background:var(--line-2);overflow:hidden}
+.gx-bar i{display:block;height:100%;background:color-mix(in srgb,var(--ink) 55%,var(--line));border-radius:2px}
+.gx-row-w{text-align:right;font-size:8.5px;color:var(--ink-4)}
+.gx-none{margin:0;padding:8px 2px;font-size:10.5px;color:var(--ink-4)}
+
+.gx-prev[hidden]{display:none}
+.gx-prev-t{font-family:var(--f-serif);font-size:13.5px;line-height:1.5;margin:0 0 3px;color:var(--ink)}
+.gx-prev-w{font-size:10px;color:var(--ink-4);margin:0 0 9px;line-height:1.6}
+.gx-prev-act{display:flex;gap:7px}
+.gx-prev-act .btn{flex:1}
+
+@media (max-width:900px){
+  .gx-layout{grid-template-columns:1fr}
+  .gx-canvas{height:420px;min-height:380px}
+  .gx-search input{width:150px}
+  .gx-list{max-height:220px}
 }
-.rg-head{display:flex;align-items:baseline;gap:10px;padding-bottom:9px;border-bottom:1px solid var(--line-2)}
-.rg-eyebrow{font-family:var(--f-mono);font-size:8px;letter-spacing:.16em;color:var(--ink-4)}
-.rg-head h3{font-family:var(--f-serif);font-size:17px;font-weight:500;margin:0;max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rg-head .hint{font-size:10px;color:var(--ink-4)}
-.rg-head .btn{margin-left:auto;align-self:center}
-.rg-foot-bar{display:flex;align-items:center;gap:12px;padding-top:8px;border-top:1px solid var(--line-2)}
-.rg-foot-bar .hint{font-size:9.5px;color:var(--ink-4)}
-.rg-rules{font-size:9px;letter-spacing:.06em;color:var(--ink-4);margin-left:auto}
-.rg-foot-bar .btn{margin-left:10px}
+
+@media (max-width:640px){
+  .gx-head{align-items:flex-start}
+  .gx-pick{width:100%}
+  .gx-search{flex:1;min-width:0}
+  .gx-search input{width:100%}
+  .gx-hub{width:124px;padding:9px 11px}
+  .gx-hub-t{font-size:12.5px;line-height:1.4;max-height:4.2em}
+  .gx-hub-k{font-size:7.5px}
+  .gx-node{max-width:108px;padding:5px 7px;font-size:10.5px;gap:5px}
+  .gx-node b{max-width:70px}
+  .gx-node em{font-size:8px}
+  .gx-canvas{height:430px}
+  .gx-cap-r{display:none}
+  .gx-drop{width:min(320px,calc(100vw - 40px))}
+}
 
 </style>
 </head>
@@ -15199,55 +15284,65 @@ function stickerToShelf(sticker, boardName = '') {
 
 
 /* ==================== relgraph.js ==================== */
-// relgraph.js — 一条记录的关系图。
+// relgraph.js — 关系图：一张纸的周围。
 //
-// 只画"这一条的周围"：同一天发生的事、同一标签的笔记、互相引用的两条、
-// 同一地点或同一拨人的待办。不做全局大图，也不假装有 AI 推断——
-// 每条连线都能用一句话说清"为什么连着"。
+// 只看"这一条记录的关系"：互相引用、同标签、同一地点、同一天。
+// 每条连线都能用一句话说清为什么在，按亲疏排，超出上限的收起来。
+// 右键（或双击）任意相连的卡片，就把它换到中心——整张图会像卡片在桌面上换位那样重排。
 
 
-const RG_LABEL = { note: '笔记', todo: '待办', journal: '日记', ledger: '账目', shelf: '收藏' };
-const RG_ROUTE = { note: '#/notes', todo: '#/todos', journal: '#/journal', ledger: '#/ledger', shelf: '#/shelf' };
-const RG_WHY = ['互相引用', '同标签', '同一地点', '同一天'];
-const RG_COLL = { note: 'notes', todo: 'todos', journal: 'journal', ledger: 'ledger', shelf: 'shelf' };
+const GX_K = { note: '笔记', todo: '待办', journal: '日记', ledger: '账目', shelf: '收藏' };
+const GX_ORDER = ['note', 'todo', 'journal', 'ledger', 'shelf'];
+const GX_ROUTE = { note: '#/notes', todo: '#/todos', journal: '#/journal', ledger: '#/ledger', shelf: '#/shelf' };
+const GX_COLL = { note: 'notes', todo: 'todos', journal: 'journal', ledger: 'ledger', shelf: 'shelf' };
+const GX_LS = 'inksime.graph.v1';
 
-const rgDay = (kind, r) => {
+/* ---------- 数据：关系的强弱怎么算 ---------- */
+// 1.0 互相引用 / 0.78+ 同标签 / 0.72 同一地点 / 0.42 同一天
+const GX_WHY_ORDER = ['互相引用', '同标签', '同一地点', '同一天'];
+
+const gxDay = (kind, r) => {
   if (!r) return '';
-  if (kind === 'journal') return r.date || '';
-  if (kind === 'ledger') return r.date || '';
+  if (kind === 'journal' || kind === 'ledger') return r.date || '';
   if (kind === 'todo') return r.status === 'done' && r.doneAt ? isoOf(new Date(r.doneAt)) : (r.due || '');
   if (kind === 'note') return r.at ? String(r.at).slice(0, 10) : isoOf(new Date(r.createdAt || r.updatedAt || 0));
   return isoOf(new Date(r.createdAt || r.updatedAt || 0));
 };
-
-const rgTags = (r) => (Array.isArray(r && r.tags) ? r.tags : []).map((t) => String(t).toLowerCase());
-const rgText = (r) => String((r && (r.body || r.note || r.title)) || '').trim();
-const rgTitle = (kind, r) => {
+const gxTags = (r) => (Array.isArray(r && r.tags) ? r.tags : []).map((t) => String(t).toLowerCase());
+const gxText = (r) => String((r && (r.body || r.note || r.title)) || '').trim();
+const gxTitle = (kind, r) => {
+  if (!r) return '';
   if (kind === 'journal') return r.date ? `${r.date.slice(5, 7)}/${r.date.slice(8)} 的日记` : '一篇日记';
   if (kind === 'ledger') return `${r.category || '一笔'} ${r.type === 'income' ? '+' : '-'}${r.amount}`;
-  return String(r.title || r.name || rgText(r).slice(0, 20) || '未命名').slice(0, 26);
+  return String(r.title || r.name || gxText(r).slice(0, 20) || '未命名').slice(0, 40);
 };
 
-/** 算出以某条记录为中心的关系（去重、按亲疏排序）。 */
+/** 以某条记录为中心，算出全部相关项（带强度与理由），已按强弱排序。 */
 function relationsOf(kind, id) {
-  const center = find(RG_COLL[kind] || kind, id);
+  const center = find(GX_COLL[kind] || kind, id);
   if (!center) return null;
-  const cday = rgDay(kind, center);
-  const ctags = new Set(rgTags(center));
+  const cday = gxDay(kind, center);
+  const ctags = new Set(gxTags(center));
   const ctitle = String(center.title || '').trim();
-  const ctext = rgText(center);
+  const ctext = gxText(center);
   const cplace = String(center.place || '').trim();
   const cpeople = String(center.people || '').trim();
 
-  const hit = new Map();
-  const add = (k, r, why, extra = '') => {
+  const map = new Map();
+  const add = (k, r, why, strength, note = '') => {
     if (!r || !r.id) return;
     if (k === kind && r.id === id) return;
     const key = `${k}:${r.id}`;
-    const prev = hit.get(key);
-    const rank = (w) => RG_WHY.indexOf(w);
-    if (prev && rank(prev.why) <= rank(why)) return;
-    hit.set(key, { kind: k, id: r.id, title: rgTitle(k, r), why, note: extra, day: rgDay(k, r) });
+    const prev = map.get(key);
+    if (prev && prev.strength >= strength) {
+      if (!prev.reasons.includes(why)) prev.reasons.push(why);
+      return;
+    }
+    map.set(key, {
+      kind: k, id: r.id, title: gxTitle(k, r), why, strength, note,
+      reasons: prev ? [...new Set([...prev.reasons, why])] : [why],
+      day: gxDay(k, r),
+    });
   };
 
   for (const n of visibleNotes()) {
@@ -15255,163 +15350,631 @@ function relationsOf(kind, id) {
     const title = String(n.title || '').trim();
     const refOut = ctitle && String(n.body || '').includes(`[[${ctitle}]]`);
     const refIn = title && ctext.includes(`[[${title}]]`);
-    const tag = rgTags(n).find((t) => ctags.has(t));
-    if (refOut || refIn) add('note', n, '互相引用');
-    else if (tag) add('note', n, '同标签', `#${tag}`);
-    else if (cday && rgDay('note', n) === cday) add('note', n, '同一天');
+    if (refOut || refIn) { add('note', n, '互相引用', 1); continue; }
+    const shared = gxTags(n).filter((t) => ctags.has(t));
+    if (shared.length) { add('note', n, '同标签', Math.min(0.9, 0.78 + (shared.length - 1) * 0.05), `#${shared[0]}`); continue; }
+    if (cday && gxDay('note', n) === cday) add('note', n, '同一天', 0.4);
   }
 
   for (const t of list('todos')) {
     if (kind === 'todo' && t.id === id) continue;
-    if (cplace && t.place && String(t.place).trim() === cplace) { add('todo', t, '同一地点', cplace); continue; }
-    if (cpeople && t.people && String(t.people).trim() === cpeople) { add('todo', t, '同一地点', `与 ${cpeople}`); continue; }
-    if (cday && rgDay('todo', t) === cday) add('todo', t, '同一天');
+    if (cplace && String(t.place || '').trim() === cplace) { add('todo', t, '同一地点', 0.72, cplace); continue; }
+    if (cpeople && String(t.people || '').trim() === cpeople) { add('todo', t, '同一地点', 0.7, `与 ${cpeople}`); continue; }
+    if (cday && gxDay('todo', t) === cday) add('todo', t, '同一天', 0.4);
   }
 
   if (cday) {
     for (const j of list('journal')) {
       if (kind === 'journal' && j.id === id) continue;
-      if (j.date === cday) add('journal', j, '同一天');
+      if (j.date === cday) add('journal', j, '同一天', 0.44);
     }
     for (const e of list('ledger')) {
       if (kind === 'ledger' && e.id === id) continue;
-      if (e.date === cday) add('ledger', e, '同一天');
+      if (e.date === cday) add('ledger', e, '同一天', 0.42);
     }
   }
 
   for (const s of list('shelf')) {
     if (kind === 'shelf' && s.id === id) continue;
-    const tag = rgTags(s).find((t) => ctags.has(t));
-    if (tag) add('shelf', s, '同标签', `#${tag}`);
-    else if (cday && rgDay('shelf', s) === cday) add('shelf', s, '同一天');
+    const shared = gxTags(s).filter((t) => ctags.has(t));
+    if (shared.length) { add('shelf', s, '同标签', Math.min(0.88, 0.76 + (shared.length - 1) * 0.05), `#${shared[0]}`); continue; }
+    if (cday && gxDay('shelf', s) === cday) add('shelf', s, '同一天', 0.4);
   }
 
-  const items = [...hit.values()].sort((a, b) => RG_WHY.indexOf(a.why) - RG_WHY.indexOf(b.why) || a.kind.localeCompare(b.kind));
-  return {
-    center: { kind, id, title: rgTitle(kind, center), day: cday },
-    items: items.slice(0, 26),
-    all: items.length,
-  };
+  const items = [...map.values()].sort((a, b) => b.strength - a.strength
+    || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)
+    || a.title.localeCompare(b.title));
+
+  return { center: { kind, id, title: gxTitle(kind, center), day: cday, rec: center }, items };
 }
 
-function rgNodeClick(ctx, kind, id) {
+/* ---------- 页面状态 ---------- */
+function gxLoad() {
+  const def = { center: null, limit: 12, kinds: GX_ORDER.slice(), hist: [] };
+  try {
+    const raw = JSON.parse(localStorage.getItem(GX_LS) || 'null');
+    if (!raw || typeof raw !== 'object') return def;
+    return {
+      center: raw.center && raw.center.kind && raw.center.id ? raw.center : null,
+      limit: Math.max(4, Math.min(26, Number(raw.limit) || 12)),
+      kinds: Array.isArray(raw.kinds) && raw.kinds.length ? raw.kinds.filter((k) => GX_K[k]) : GX_ORDER.slice(),
+      hist: [],
+    };
+  } catch { return def; }
+}
+
+const gx = gxLoad();
+
+function gxSave() {
+  try {
+    localStorage.setItem(GX_LS, JSON.stringify({ center: gx.center, limit: gx.limit, kinds: gx.kinds }));
+  } catch { /* ignore */ }
+}
+
+function gxDefaultCenter() {
+  const n = [...visibleNotes()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+  if (n) return { kind: 'note', id: n.id };
+  const t = [...list('todos')].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+  if (t) return { kind: 'todo', id: t.id };
+  const s = [...list('shelf')][0];
+  if (s) return { kind: 'shelf', id: s.id };
+  return null;
+}
+
+function gxOpenRecord(ctx, kind, id) {
   if (kind === 'note') {
     ctx.go('#/notes');
-    setTimeout(() => document.querySelector(`[data-note="${id}"]`)?.click(), 80);
+    setTimeout(() => document.querySelector(`[data-note="${id}"]`)?.click(), 90);
     return;
   }
   if (kind === 'shelf') {
     ctx.go('#/shelf');
-    setTimeout(() => document.querySelector(`[data-s="${id}"]`)?.click(), 80);
+    setTimeout(() => document.querySelector(`[data-s="${id}"]`)?.click(), 90);
     return;
   }
-  ctx.go(RG_ROUTE[kind] || '#/');
+  ctx.go(GX_ROUTE[kind] || '#/');
 }
 
-function openRelationGraph(ctx, kind, id) {
-  const data = relationsOf(kind, id);
-  if (!data) return;
-  const items = data.items;
-  const W = 660;
-  const H = 400;
-  const cx = W / 2;
-  const cy = H / 2;
+/* ---------- 视图 ---------- */
+function renderGraph(ctx) {
+  if (ctx.graphKind && ctx.graphId) {
+    gx.center = { kind: ctx.graphKind, id: ctx.graphId };
+    gx.hist = [];
+    gxSave();
+  }
+  if (!gx.center || !find(GX_COLL[gx.center.kind] || gx.center.kind, gx.center.id)) gx.center = gxDefaultCenter();
 
-  const nodePos = items.map((it, i) => {
-    const a = (i / Math.max(1, items.length)) * Math.PI * 2 - Math.PI / 2;
-    const r = 138 + (i % 2 ? 26 : 0);
-    return { ...it, x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, a };
-  });
+  const data = gx.center ? relationsOf(gx.center.kind, gx.center.id) : null;
+  const kindsOn = new Set(gx.kinds);
+  const usable = data ? data.items.filter((it) => kindsOn.has(it.kind)) : [];
+  const shown = usable.slice(0, gx.limit);
 
-  const line = (p) => `<line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" class="rg-line rg-${p.kind}"/>`;
-  const node = (p) => {
-    const anchor = Math.cos(p.a) >= -0.2 ? 'start' : 'end';
-    const dx = anchor === 'start' ? 10 : -10;
-    const label = p.title.length > 8 ? `${p.title.slice(0, 8)}…` : p.title;
-    return `<g class="rg-node rg-${p.kind}" data-rg="${p.kind}:${p.id}" tabindex="0" role="button">
-      <title>${esc(`${RG_LABEL[p.kind]} · ${p.title}\n${p.why}${p.note ? ` · ${p.note}` : ''}`)}</title>
-      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6"/>
-      <text x="${(p.x + dx).toFixed(1)}" y="${(p.y + 3.5).toFixed(1)}" text-anchor="${anchor}">${esc(label)}</text>
-    </g>`;
-  };
-
-  const groups = [...new Set(items.map((i) => i.kind))];
-  const legend = groups.map((k) => `<span class="rg-k rg-${k}"><i></i>${RG_LABEL[k]}</span>`).join('');
-
-  const body = `
-    <div class="rg-wrap">
-      <div class="rg-canvas">
-        ${items.length ? `<svg viewBox="0 0 ${W} ${H}" class="rg-svg" role="img" aria-label="关系图">
-          ${nodePos.map(line).join('')}
-          ${nodePos.map(node).join('')}
-          <circle cx="${cx}" cy="${cy}" r="40" class="rg-hub"/>
-          <text x="${cx}" y="${cy - 2}" text-anchor="middle" class="rg-hub-t">${esc(RG_LABEL[kind])}</text>
-          <text x="${cx}" y="${cy + 14}" text-anchor="middle" class="rg-hub-s">${esc(data.center.day ? data.center.day.slice(5).replace('-', '/') : '')}</text>
-        </svg>` : `<div class="rg-none">旁边还没有能连起来的东西。<br>
-          <span>写下同一天的事、给笔记加个标签，或者用 [[标题]] 互相引用。</span></div>`}
+  const html = `
+    <div class="page-head gx-head">
+      <div class="ph-main">
+        <div class="eyebrow">Relations · 一张纸的周围</div>
+        <h1 class="page-title">关系图</h1>
       </div>
-      <div class="rg-side">
-        <div class="rg-legend">${legend}</div>
-        <p class="rg-center-t">${esc(data.center.title)}</p>
-        <p class="hint">${items.length ? `${items.length} 条相关${data.all > items.length ? `（另有 ${data.all - items.length} 条没画下）` : ''}` : '暂时只有它自己'}</p>
-        <div class="rg-list">
-          ${RG_WHY.map((why) => {
-            const group = items.filter((i) => i.why === why);
-            if (!group.length) return '';
-            return `<div class="rg-group"><b>${why}</b>${group.map((i) => `
-              <button type="button" class="rg-row" data-rg="${i.kind}:${i.id}">
-                <span class="rg-dot rg-${i.kind}"></span>
-                <span class="rg-t">${esc(i.title)}</span>
-                <span class="rg-k2">${RG_LABEL[i.kind]}</span>
-              </button>`).join('')}</div>`;
-          }).join('')}
+      <div class="ph-act gx-pick">
+        <button class="btn quiet icon" id="gxBack" title="回到上一个中心（Esc）">${icon('undo', 15)}</button>
+        <div class="gx-search">
+          ${icon('search', 14)}
+          <input id="gxQ" placeholder="换一个中心：搜标题或正文…" autocomplete="off" spellcheck="false">
+          <div class="gx-drop" id="gxDrop" hidden></div>
         </div>
       </div>
-    </div>`;
+    </div>
 
-  const host = document.createElement('div');
-  host.className = 'rg-modal';
-  host.innerHTML = `
-    <div class="rg-bg" data-rgclose></div>
-    <section class="rg-card" role="dialog" aria-modal="true" aria-label="关系图">
-      <header class="rg-head">
-        <span class="rg-eyebrow">RELATIONS · 关系图</span>
-        <h3>${esc(data.center.title)}</h3>
-        <span class="hint">${RG_LABEL[kind]}${data.center.day ? ` · ${data.center.day}` : ''}</span>
-        <button type="button" class="btn quiet icon" data-rgclose aria-label="关闭">${icon('x', 15)}</button>
-      </header>
-      ${body}
-      <footer class="rg-foot-bar">
-        <span class="hint">连线只表示「它们的确有这一点关系」，不代表因果</span>
-        <span class="rg-rules">同一天 · 同标签 · 同一地点 · 互相引用</span>
-        <button class="btn sm" data-rgclose>知道了</button>
-      </footer>
-    </section>`;
-  document.body.appendChild(host);
+    ${data ? `
+    <div class="gx-layout">
+      <section class="gx-canvas" id="gxCanvas" aria-label="关系图">
+        <div class="gx-stage" id="gxStage">
+          <svg class="gx-lines" id="gxLines" aria-hidden="true"></svg>
+          <div class="gx-world" id="gxWorld">
+            <article class="gx-hub" id="gxHub" title="打开这条记录">
+              <span class="gx-hub-k">${GX_K[gx.center.kind]}${data.center.day ? ` · ${esc(data.center.day)}` : ''}</span>
+              <b class="gx-hub-t">${esc(data.center.title)}</b>
+              <span class="gx-hub-n" id="gxHubN">${shown.length} 条相连</span>
+            </article>
+          </div>
+        </div>
+        <div class="gx-cap"><span id="gxCount">显示 ${shown.length} / 直接相连 ${usable.length}</span>
+          <span class="gx-cap-r">右键或双击任意卡片，把它换到中心</span></div>
+        ${usable.length ? '' : '<div class="gx-nil">这条记录旁边暂时没有能连起来的东西。<br><span>写下同一天的事、给笔记加个标签，或用 [[标题]] 互相引用。</span></div>'}
+      </section>
 
-  const close = () => {
-    host.remove();
-    document.removeEventListener('keydown', onKey, true);
+      <aside class="gx-rail">
+        <section class="gx-block">
+          <header><h4>连接上限</h4><b id="gxLimN" class="mono">${gx.limit}</b></header>
+          <input type="range" id="gxLimit" min="4" max="26" step="1" value="${gx.limit}" aria-label="连接上限">
+          <div class="gx-scale"><span>4</span><span>按关系强弱，只留前 N 条</span><span>26</span></div>
+        </section>
+
+        <section class="gx-block">
+          <header><h4>只看这些</h4><span class="gx-mini">${usable.length} 条</span></header>
+          <div class="gx-chips">
+            ${GX_ORDER.map((k) => `<button type="button" class="gx-chip${kindsOn.has(k) ? ' on' : ''}" data-gxk="${k}">
+              <i class="gx-dot gx-dot-${k}"></i>${GX_K[k]}<em class="mono">${data.items.filter((i) => i.kind === k).length}</em></button>`).join('')}
+          </div>
+        </section>
+
+        <section class="gx-block">
+          <header><h4>关系强弱</h4><span class="gx-mini">墨越浓越近</span></header>
+          <div class="gx-legend">
+            ${GX_WHY_ORDER.map((why, i) => `<span class="gx-lg"><i style="--w:${1 - i * 0.22}"></i>${why}</span>`).join('')}
+          </div>
+        </section>
+
+        <section class="gx-block gx-list-block">
+          <header><h4>相连的记录</h4><span class="gx-mini">${shown.length} / ${usable.length}</span></header>
+          <div class="gx-list" id="gxList"></div>
+        </section>
+
+        <section class="gx-block gx-prev" id="gxPrev" hidden></section>
+      </aside>
+    </div>`
+    : `<div class="empty"><div class="q">还没有可以当中心的东西。</div>
+        <div class="hint">先写一条笔记、待办或收藏，再回来看。</div></div>`}`;
+
+  return {
+    html,
+    bind(root) {
+      if (!data) return;
+      mountGraph(root, ctx, data);
+    },
   };
-  const onKey = (e) => {
-    if (e.key !== 'Escape') return;
+}
+
+/* ---------- 交互与动画 ---------- */
+function mountGraph(root, ctx, firstData) {
+  const canvas = root.querySelector('#gxCanvas');
+  const stage = root.querySelector('#gxStage');
+  const world = root.querySelector('#gxWorld');
+  const svg = root.querySelector('#gxLines');
+  const hub = root.querySelector('#gxHub');
+  const listEl = root.querySelector('#gxList');
+  const prevEl = root.querySelector('#gxPrev');
+  const countEl = root.querySelector('#gxCount');
+  const hubN = root.querySelector('#gxHubN');
+  const limN = root.querySelector('#gxLimN');
+  const limEl = root.querySelector('#gxLimit');
+  const backBtn = root.querySelector('#gxBack');
+  const qEl = root.querySelector('#gxQ');
+  const dropEl = root.querySelector('#gxDrop');
+
+  const st = {
+    W: 0, H: 0,
+    nodes: new Map(),
+    lines: new Map(),
+    hover: '', sel: '',
+    tilt: { x: 0, y: 0, tx: 0, ty: 0 },
+    data: firstData,
+    raf: 0,
+  };
+
+  const ease = (p) => 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 3);
+  const now = () => performance.now();
+
+  const visibleItems = () => {
+    const kinds = new Set(gx.kinds);
+    return st.data.items.filter((it) => kinds.has(it.kind)).slice(0, gx.limit);
+  };
+
+  const measure = () => {
+    st.W = stage.clientWidth;
+    st.H = stage.clientHeight;
+    svg.setAttribute('viewBox', `0 0 ${st.W} ${st.H}`);
+    svg.style.width = `${st.W}px`;
+    svg.style.height = `${st.H}px`;
+  };
+
+  const hubPos = () => ({ x: st.W / 2, y: st.H / 2, z: st.W < 560 ? 90 : 150 });
+
+  /** 按强弱把节点摆到内 / 外两圈，强的更靠里、更靠前 */
+  const targets = () => {
+    const items = visibleItems();
+    const n = items.length;
+    const { x: cx, y: cy } = hubPos();
+    const narrow = st.W < 560;
+    const innerCount = Math.min(n, Math.max(narrow ? 3 : 4, Math.ceil(n * 0.55)));
+    const rx1 = narrow ? st.W * 0.36 : Math.min(st.W * 0.26, 250);
+    const ry1 = narrow ? st.H * 0.33 : Math.min(st.H * 0.28, 185);
+    const rx2 = narrow ? st.W * 0.43 : Math.min(st.W * 0.4, 410);
+    const ry2 = narrow ? st.H * 0.43 : Math.min(st.H * 0.42, 300);
+    return items.map((it, i) => {
+      const inner = i < innerCount;
+      const idx = inner ? i : i - innerCount;
+      const total = inner ? innerCount : n - innerCount;
+      const a = (idx / Math.max(1, total)) * Math.PI * 2 - Math.PI / 2 + (inner ? 0 : Math.PI / Math.max(1, total));
+      const rx = inner ? rx1 : rx2;
+      const ry = inner ? ry1 : ry2;
+      return {
+        key: `${it.kind}:${it.id}`,
+        item: it,
+        x: cx + Math.cos(a) * rx,
+        y: cy + Math.sin(a) * ry,
+        z: Math.round(-30 + it.strength * 120),
+        s: 0.94 + it.strength * 0.08,
+      };
+    });
+  };
+
+  const ensureNode = (t) => {
+    let n = st.nodes.get(t.key);
+    if (n) return n;
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = `gx-node gx-node-${t.item.kind}`;
+    el.dataset.k = t.key;
+    el.innerHTML = `<i class="gx-dot gx-dot-${t.item.kind}"></i><b>${esc(t.item.title)}</b><em class="mono">${Math.round(t.item.strength * 100)}</em>`;
+    const c = hubPos();
+    n = {
+      el, item: t.item,
+      x: c.x, y: c.y, z: -60, s: 0.84, o: 0, dim: 1,
+      fx: c.x, fy: c.y, fz: -60, fs: 0.84, fo: 0,
+      tx: t.x, ty: t.y, tz: t.z, ts: t.s, to: 1,
+      t0: 0, dur: 0, dead: false,
+    };
+    world.appendChild(el);
+    // 立刻摆到中心（透明的），否则延迟入场的那几帧会停在 (0,0)
+    el.style.transform = `translate3d(${c.x}px, ${c.y}px, -60px) translate(-50%, -50%) scale(.84)`;
+    el.style.opacity = '0';
+    st.nodes.set(t.key, n);
+    return n;
+  };
+
+  const ensureLine = (key, item) => {
+    let l = st.lines.get(key);
+    if (l) return l;
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    el.setAttribute('pathLength', '1');
+    el.setAttribute('stroke-dasharray', '1');
+    el.setAttribute('stroke-dashoffset', '1');
+    el.dataset.k = key;
+    el.style.strokeWidth = `${(0.9 + item.strength * 1.8).toFixed(2)}px`;
+    el.style.opacity = String(0.2 + item.strength * 0.62);
+    svg.appendChild(el);
+    l = { el, item, prog: 0, from: 0, t0: 0, dur: 420, dead: false };
+    st.lines.set(key, l);
+    return l;
+  };
+
+  const animateTo = (n, t, delay = 0, dur = 520) => {
+    n.fx = n.x; n.fy = n.y; n.fz = n.z; n.fs = n.s; n.fo = n.o;
+    n.tx = t.x; n.ty = t.y; n.tz = t.z; n.ts = t.s; n.to = t.o;
+    n.t0 = now() + delay;
+    n.dur = dur;
+    n.dead = !!t.dead;
+  };
+
+  const layout = () => {
+    measure();
+    const list = targets();
+    const live = new Set(list.map((t) => t.key));
+    const fly = st.flyIn;
+    st.flyIn = '';
+    for (const [key, n] of st.nodes) {
+      if (live.has(key)) continue;
+      if (n.dead) continue;
+      const c = hubPos();
+      if (key === fly) {
+        // 被选中的那张纸向前浮起、飞进中心
+        n.el.classList.add('is-flying');
+        animateTo(n, { x: c.x, y: c.y, z: 220, s: 1.12, o: 0, dead: true }, 0, 460);
+        const fl = st.lines.get(key);
+        if (fl) { fl.from = fl.prog; fl.t0 = now(); fl.dur = 240; fl.dead = true; }
+        continue;
+      }
+      animateTo(n, { x: c.x, y: c.y, z: -40, s: 0.8, o: 0, dead: true }, 0, 320);
+      const l = st.lines.get(key);
+      if (l) { l.from = l.prog; l.t0 = now(); l.dur = 220; l.dead = true; }
+    }
+    const staged = [...list].sort((a, b) => a.item.strength - b.item.strength);
+    staged.forEach((t, i) => {
+      const existed = st.nodes.has(t.key);
+      const n = ensureNode(t);
+      animateTo(n, { x: t.x, y: t.y, z: t.z, s: t.s, o: 1 }, existed ? 0 : 40 + i * 26, existed ? 520 : 560);
+      const l = ensureLine(t.key, t.item);
+      if (l.prog === 0) { l.from = 0; l.t0 = now() + (existed ? 0 : 60 + i * 22); l.dur = 420; }
+    });
+    if (!st.raf) st.raf = requestAnimationFrame(step);
+    paintRail();
+    syncHub();
+  };
+
+  const syncHub = () => {
+    const d = st.data.center;
+    hub.classList.add('swap');
+    setTimeout(() => {
+      if (!hub.isConnected) return;
+      hub.querySelector('.gx-hub-k').textContent = `${GX_K[d.kind]}${d.day ? ` · ${d.day}` : ''}`;
+      hub.querySelector('.gx-hub-t').textContent = d.title;
+      hub.classList.remove('swap');
+    }, 230);
+    if (hubN) hubN.textContent = visibleItems().length ? `${visibleItems().length} 条相连` : '只有它自己';
+  };
+
+  const paintRail = () => {
+    const items = visibleItems();
+    const kinds = new Set(gx.kinds);
+    const usable = st.data.items.filter((it) => kinds.has(it.kind));
+    if (countEl) countEl.textContent = `显示 ${items.length} / 直接相连 ${usable.length}`;
+    root.querySelectorAll('[data-gxk]').forEach((b) => b.classList.toggle('on', kinds.has(b.dataset.gxk)));
+    const mini = root.querySelector('.gx-list-block .gx-mini');
+    if (mini) mini.textContent = `${items.length} / ${usable.length}`;
+    if (!listEl) return;
+    listEl.innerHTML = items.length ? items.map((it) => `
+      <button type="button" class="gx-row" data-k="${it.kind}:${it.id}">
+        <i class="gx-dot gx-dot-${it.kind}"></i>
+        <span class="gx-row-t">${esc(it.title)}</span>
+        <span class="gx-bar"><i style="width:${Math.round(it.strength * 100)}%"></i></span>
+        <span class="gx-row-w mono">${Math.round(it.strength * 100)}</span>
+      </button>`).join('') : '<p class="gx-none">没有符合筛选的相连记录。</p>';
+  };
+
+  const step = () => {
+    if (!canvas.isConnected) { st.raf = 0; return; }
+    const t = now();
+    let busy = false;
+
+    st.tilt.x += (st.tilt.tx - st.tilt.x) * 0.12;
+    st.tilt.y += (st.tilt.ty - st.tilt.y) * 0.12;
+    if (Math.abs(st.tilt.x - st.tilt.tx) > 0.01 || Math.abs(st.tilt.y - st.tilt.ty) > 0.01) busy = true;
+    // 整个舞台一起倾斜：卡片和墨线始终在同一个空间里
+    stage.style.transform = `rotateX(${st.tilt.x.toFixed(2)}deg) rotateY(${st.tilt.y.toFixed(2)}deg)`;
+
+    const c = hubPos();
+    hub.style.transform = `translate3d(${c.x}px, ${c.y}px, ${c.z}px) translate(-50%, -50%)`;
+
+    for (const [key, n] of st.nodes) {
+      if (t < n.t0) { busy = true; continue; }
+      const p = n.dur ? Math.min(1, (t - n.t0) / n.dur) : 1;
+      const e = ease(p);
+      n.x = n.fx + (n.tx - n.fx) * e;
+      n.y = n.fy + (n.ty - n.fy) * e;
+      n.z = n.fz + (n.tz - n.fz) * e;
+      n.s = n.fs + (n.ts - n.fs) * e;
+      n.o = n.fo + (n.to - n.fo) * e;
+      if (p < 1) busy = true;
+      const dimTo = st.hover && st.hover !== key ? 0.42 : 1;
+      n.dim += (dimTo - n.dim) * 0.18;
+      const dim = n.dim;
+      n.el.style.transform = `translate3d(${n.x.toFixed(1)}px, ${n.y.toFixed(1)}px, ${n.z.toFixed(1)}px) translate(-50%, -50%) scale(${n.s.toFixed(3)})`;
+      n.el.style.opacity = (n.o * dim).toFixed(3);
+      n.el.classList.toggle('is-sel', st.sel === key);
+      if (p >= 1 && n.dead) {
+        n.el.remove();
+        st.nodes.delete(key);
+      }
+    }
+
+    for (const [key, l] of st.lines) {
+      const n = st.nodes.get(key);
+      if (!n) {
+        if (l.el.isConnected) l.el.remove();
+        st.lines.delete(key);
+        continue;
+      }
+      if (t >= l.t0) {
+        if (l.dead) l.prog = Math.max(0, 1 - Math.min(1, (t - l.t0) / l.dur)) * l.from;
+        else l.prog = Math.min(1, (t - l.t0) / l.dur);
+        if (l.prog < 1 && !l.dead) busy = true;
+        if (l.dead && l.prog <= 0.001) {
+          l.el.remove();
+          st.lines.delete(key);
+          continue;
+        }
+      }
+      const cx = c.x;
+      const cy = c.y;
+      // 透视会把节点投影得比模型坐标更靠外，线端要按同样的比例算，才咬得住卡片中心
+      const kk = 1100 / Math.max(1, 1100 - n.z);
+      const px = cx + (n.x - cx) * kk;
+      const py = cy + (n.y - cy) * kk;
+      const dx = px - cx;
+      const dy = py - cy;
+      const len = Math.hypot(dx, dy) || 1;
+      const bend = ((l.item.id.charCodeAt(0) || 1) % 2 ? 1 : -1) * Math.min(24, len * 0.1);
+      const mx = (cx + px) / 2 - (dy / len) * bend;
+      const my = (cy + py) / 2 + (dx / len) * bend;
+      l.el.setAttribute('d', `M ${cx.toFixed(1)} ${cy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)}`);
+      l.el.setAttribute('stroke-dashoffset', String(Math.max(0, 1 - l.prog)));
+      const dim2To = st.hover && st.hover !== key ? 0.28 : 1;
+      l.dim = l.dim == null ? 1 : l.dim + (dim2To - l.dim) * 0.18;
+      const dim2 = l.dim;
+      l.el.style.opacity = ((0.2 + l.item.strength * 0.62) * dim2).toFixed(3);
+    }
+
+    st.raf = requestAnimationFrame(step);
+  };
+
+  const setCenter = (item, push = true) => {
+    if (!item) return;
+    if (gx.center && gx.center.kind === item.kind && gx.center.id === item.id) return;
+    if (push && gx.center) {
+      gx.hist.push(gx.center);
+      if (gx.hist.length > 20) gx.hist.shift();
+    }
+    gx.center = { kind: item.kind, id: item.id };
+    gxSave();
+    const data = relationsOf(item.kind, item.id);
+    if (!data) { toast('这条记录找不到了', 'err'); return; }
+    st.data = data;
+    st.sel = '';
+    st.flyIn = `${item.kind}:${item.id}`;
+    if (prevEl) prevEl.hidden = true;
+    layout();
+  };
+
+  const select = (key) => {
+    st.sel = key;
+    const item = st.nodes.get(key)?.item;
+    if (!item || !prevEl) return;
+    prevEl.hidden = false;
+    prevEl.innerHTML = `
+      <header><h4>${GX_K[item.kind]}</h4><span class="gx-mini">${esc(item.day || '')}</span></header>
+      <p class="gx-prev-t">${esc(item.title)}</p>
+      <p class="gx-prev-w">${item.reasons.map((r) => esc(r)).join(' · ')}${item.note ? ` · ${esc(item.note)}` : ''}</p>
+      <div class="gx-prev-act">
+        <button class="btn ghost sm" data-gxopen="${item.kind}:${item.id}">打开</button>
+        <button class="btn sm" data-gxhub="${item.kind}:${item.id}">设为中心</button>
+      </div>`;
+    prevEl.querySelector('[data-gxopen]').onclick = () => gxOpenRecord(ctx, item.kind, item.id);
+    prevEl.querySelector('[data-gxhub]').onclick = () => setCenter(item);
+  };
+
+  world.addEventListener('click', (e) => {
+    const el = e.target.closest('.gx-node');
+    if (el) { select(el.dataset.k); return; }
+    if (e.target.closest('#gxHub')) gxOpenRecord(ctx, gx.center.kind, gx.center.id);
+  });
+
+  world.addEventListener('contextmenu', (e) => {
+    const el = e.target.closest('.gx-node');
+    if (!el) return;
     e.preventDefault();
     e.stopPropagation();
-    close();
+    const n = st.nodes.get(el.dataset.k);
+    if (n) setCenter(n.item);
+  });
+
+  world.addEventListener('dblclick', (e) => {
+    const el = e.target.closest('.gx-node');
+    if (!el) return;
+    e.preventDefault();
+    const n = st.nodes.get(el.dataset.k);
+    if (n) setCenter(n.item);
+  });
+
+  world.addEventListener('pointerover', (e) => {
+    const el = e.target.closest('.gx-node');
+    st.hover = el ? el.dataset.k : (e.target.closest('#gxHub') ? 'hub' : '');
+  });
+  world.addEventListener('pointerout', (e) => {
+    if (!e.relatedTarget || !world.contains(e.relatedTarget)) st.hover = '';
+  });
+
+  listEl?.addEventListener('click', (e) => {
+    const row = e.target.closest('[data-k]');
+    if (!row) return;
+    const n = st.nodes.get(row.dataset.k);
+    if (n) { select(row.dataset.k); st.hover = row.dataset.k; }
+  });
+  listEl?.addEventListener('dblclick', (e) => {
+    const row = e.target.closest('[data-k]');
+    const n = row && st.nodes.get(row.dataset.k);
+    if (n) setCenter(n.item);
+  });
+
+  root.querySelectorAll('[data-gxk]').forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.gxk;
+      const set = new Set(gx.kinds);
+      if (set.has(k)) {
+        if (set.size <= 1) { toast('至少留一类'); return; }
+        set.delete(k);
+      } else set.add(k);
+      gx.kinds = GX_ORDER.filter((x) => set.has(x));
+      gxSave();
+      layout();
+    };
+  });
+
+  limEl?.addEventListener('input', () => {
+    gx.limit = Number(limEl.value) || 12;
+    if (limN) limN.textContent = String(gx.limit);
+    gxSave();
+    layout();
+  });
+
+  backBtn?.addEventListener('click', () => {
+    const prev = gx.hist.pop();
+    if (!prev) { toast('没有上一个中心了'); return; }
+    const data = relationsOf(prev.kind, prev.id);
+    if (!data) return;
+    gx.center = prev;
+    gxSave();
+    st.data = data;
+    st.sel = '';
+    if (prevEl) prevEl.hidden = true;
+    syncHub();
+    layout();
+  });
+
+  /* 换中心：搜标题 / 正文 */
+  let hits = [];
+  const search = (q) => {
+    const s = String(q || '').trim().toLowerCase();
+    if (!s) return [];
+    const out = [];
+    const hit = (x) => String(x || '').toLowerCase().includes(s);
+    for (const n of visibleNotes()) if (hit(n.title) || hit(n.body)) out.push({ kind: 'note', id: n.id, title: gxTitle('note', n), sub: '笔记' });
+    for (const t of list('todos')) if (hit(t.title) || hit(t.note)) out.push({ kind: 'todo', id: t.id, title: gxTitle('todo', t), sub: '待办' });
+    for (const j of list('journal')) if (hit(j.body)) out.push({ kind: 'journal', id: j.id, title: gxTitle('journal', j), sub: '日记' });
+    for (const e of list('ledger')) if (hit(e.note) || hit(e.category)) out.push({ kind: 'ledger', id: e.id, title: gxTitle('ledger', e), sub: '账目' });
+    for (const x of list('shelf')) if (hit(x.title) || hit(x.note)) out.push({ kind: 'shelf', id: x.id, title: gxTitle('shelf', x), sub: '收藏' });
+    return out.slice(0, 8);
+  };
+
+  const closeDrop = () => { if (dropEl) { dropEl.hidden = true; dropEl.innerHTML = ''; } };
+  qEl?.addEventListener('input', () => {
+    const res = search(qEl.value);
+    if (!dropEl) return;
+    if (!res.length) { dropEl.hidden = false; dropEl.innerHTML = '<p class="gx-drop-none">没有找到</p>'; return; }
+    dropEl.hidden = false;
+    dropEl.innerHTML = res.map((r, i) => `<button type="button" class="gx-drop-row" data-i="${i}">
+      <i class="gx-dot gx-dot-${r.kind}"></i><span>${esc(r.title)}</span><em>${r.sub}</em></button>`).join('');
+    hits = res;
+    dropEl.querySelectorAll('[data-i]').forEach((b) => {
+      b.onclick = () => {
+        const r = hits[Number(b.dataset.i)];
+        closeDrop();
+        if (qEl) qEl.value = '';
+        if (r) setCenter(r);
+      };
+    });
+  });
+  qEl?.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeDrop(); qEl.blur(); } });
+
+  const onKey = (e) => {
+    if (!canvas.isConnected) { document.removeEventListener('keydown', onKey, true); return; }
+    if (e.key !== 'Escape') return;
+    if (document.querySelector('.sheet,.rg-modal,.ct,.findbar,.mde-staged')) return;
+    if (dropEl && !dropEl.hidden) { closeDrop(); return; }
+    const prev = gx.hist.pop();
+    if (!prev) return;
+    e.preventDefault();
+    const data = relationsOf(prev.kind, prev.id);
+    if (!data) return;
+    gx.center = prev;
+    gxSave();
+    st.data = data;
+    st.sel = '';
+    if (prevEl) prevEl.hidden = true;
+    syncHub();
+    layout();
   };
   document.addEventListener('keydown', onKey, true);
-  host.querySelectorAll('[data-rgclose]').forEach((b) => { b.onclick = close; });
 
-  const jump = (el) => {
-    const [k, rid] = String(el.dataset.rg || '').split(':');
-    if (!k || !rid) return;
-    close();
-    setTimeout(() => rgNodeClick(ctx, k, rid), 90);
-  };
-  host.querySelectorAll('[data-rg]').forEach((el) => {
-    el.addEventListener('click', () => jump(el));
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jump(el); } });
+  canvas.addEventListener('pointermove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    st.tilt.tx = -((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 2.4;
+    st.tilt.ty = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 3;
   });
+  canvas.addEventListener('pointerleave', () => { st.tilt.tx = 0; st.tilt.ty = 0; });
+
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => { if (canvas.isConnected) layout(); }).observe(canvas);
+  }
+
+  measure();
+  layout();
+  st.raf = requestAnimationFrame(step);
+
+  hub.animate?.([
+    { transform: `translate3d(${st.W / 2}px, ${st.H / 2}px, 40px) translate(-50%,-50%) scale(.94)`, opacity: 0.4 },
+    { transform: `translate3d(${st.W / 2}px, ${st.H / 2}px, 150px) translate(-50%,-50%) scale(1)`, opacity: 1 },
+  ], { duration: 560, easing: 'cubic-bezier(.22,1,.36,1)' });
 }
 
 
@@ -30292,7 +30855,6 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       <button class="btn quiet icon" id="nPin" title="置顶">${icon('pin', 16)}</button>
       <button class="btn quiet icon" id="nFind" title="在正文里查找 / 替换（⌘F）">${icon('search', 16)}</button>
       <button class="btn quiet icon" id="nHist" title="版本时光机">${icon('history', 16)}</button>
-      <button class="btn quiet icon" id="nGraph" title="关系图">${icon('share', 16)}</button>
       <button class="btn quiet icon" id="nImg" title="插入图片">${icon('image', 16)}</button>
       <button class="btn quiet icon" id="nMdSrc" title="Markdown 源码（⌘/Ctrl+↩ 看效果）">${icon('code', 16)}</button>
       <button class="btn quiet icon" id="nMd" title="导出 / 打印">${icon('download', 16)}</button>
@@ -30710,11 +31272,6 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         paint();
       };
       sheet.querySelector('#nHist').onclick = openHistory;
-      sheet.querySelector('#nGraph').onclick = () => {
-        save();
-        closeSheet(true);
-        setTimeout(() => openRelationGraph(ctx, 'note', current.id), 140);
-      };
 
       /* ---------- 导出 / 打印 ---------- */
       const exportBody = () => {
@@ -31446,8 +32003,7 @@ function openTodoEditor(todo, ctx) {
       ${metaGrid(cur)}
       <label class="field"><span class="lab">备注</span>
         <textarea class="textarea" id="dNote" rows="3">${esc(cur.note || '')}</textarea></label>`,
-    footer: `${todo ? `<button class="btn quiet icon" id="dDel" title="删除">${icon('trash', 16)}</button>
-        <button class="btn quiet icon" id="dGraph" title="关系图">${icon('share', 16)}</button>` : '<span></span>'}
+    footer: `${todo ? `<button class="btn quiet icon" id="dDel" title="删除">${icon('trash', 16)}</button>` : '<span></span>'}
       <button class="btn sm" id="dSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       const readMeta = bindMeta(sheet, cur);
@@ -31514,10 +32070,6 @@ function openTodoEditor(todo, ctx) {
         });
         closeSheet(true); ctx.rerender();
       };
-      sheet.querySelector('#dGraph')?.addEventListener('click', () => {
-        sheet.querySelector('#dSave')?.click();
-        setTimeout(() => openRelationGraph(ctx, 'todo', cur.id), 220);
-      });
       const del = sheet.querySelector('#dDel');
       if (del) del.onclick = async () => {
         if (!await confirmDialog({ title: '删除这项待办？', confirmText: '删除', danger: true })) return;
@@ -32558,7 +33110,6 @@ function openLedgerEditor(e, ctx) {
           <input class="input" id="lePeople" value="${esc(e.people || '')}"></label>
       </div>`,
     footer: `<button class="btn quiet icon" id="leDel" title="删除">${icon('trash', 16)}</button>
-      ${e ? `<button class="btn quiet icon" id="leGraph" title="关系图">${icon('share', 16)}</button>` : ''}
       <button class="btn sm" id="leSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
@@ -32604,10 +33155,6 @@ function openLedgerEditor(e, ctx) {
         });
         closeSheet(true); ctx.rerender();
       };
-      sheet.querySelector('#leGraph')?.addEventListener('click', () => {
-        sheet.querySelector('#leSave')?.click();
-        setTimeout(() => openRelationGraph(ctx, 'ledger', e.id), 220);
-      });
       sheet.querySelector('#leDel').onclick = async () => {
         if (!await confirmDialog({ title: '删除这笔记账？', confirmText: '删除', danger: true })) return;
         remove('ledger', e.id); closeSheet(true); ctx.rerender();
@@ -33157,8 +33704,7 @@ function openShelfEditor(item, ctx) {
           <input class="input" id="kUrl" value="${esc(cur.url || '')}" placeholder="https://"></label>
       </div>`,
     footer: `<button class="btn quiet icon" id="kToBoard" title="贴到剪贴板">${icon('board', 16)}</button>
-      ${item ? `<button class="btn quiet icon" id="kDel" title="删除">${icon('trash', 16)}</button>
-        <button class="btn quiet icon" id="kGraph" title="关系图">${icon('share', 16)}</button>` : ''}
+      ${item ? `<button class="btn quiet icon" id="kDel" title="删除">${icon('trash', 16)}</button>` : ''}
       <button class="btn sm" id="kSave" style="margin-left:auto">保存</button>`,
     onMount(sheet) {
       mountSelects(sheet);
@@ -33186,10 +33732,6 @@ function openShelfEditor(item, ctx) {
           toast(`已贴到「${name}」`);
         });
       };
-      sheet.querySelector('#kGraph')?.addEventListener('click', () => {
-        sheet.querySelector('#kSave')?.click();
-        setTimeout(() => openRelationGraph(ctx, 'shelf', cur.id), 220);
-      });
 
       const logList = sheet.querySelector('#kLogList');
       const logN = sheet.querySelector('#kLogN');
@@ -34350,6 +34892,7 @@ const VIEWS = {
   '#/stats': { title: '统计', render: renderStats },
   '#/year': { title: '年度回顾', render: renderYear },
   '#/week': { title: '这周', render: renderWeek },
+  '#/graph': { title: '关系图', render: renderGraph },
   '#/booklet': { title: '装订', render: renderBooklet },
   '#/ledger': { title: '账目', render: renderLedger },
   '#/shelf': { title: '收藏', render: renderShelf },
@@ -34759,7 +35302,7 @@ function gateLogin() {
 
 /* ============================== shell ============================== */
 const NAV = [
-  { group: '总览', items: [['#/', 'today', '今日'], ['#/calendar', 'calendar', '日历'], ['#/stats', 'chart', '统计']] },
+  { group: '总览', items: [['#/', 'today', '今日'], ['#/calendar', 'calendar', '日历'], ['#/stats', 'chart', '统计'], ['#/graph', 'share', '关系图']] },
   { group: '记录', items: [['#/notes', 'notes', '笔记'], ['#/todos', 'todos', '待办'], ['#/journal', 'journal', '日记'], ['#/capsules', 'capsule', '时间胶囊']] },
   { group: '追踪', items: [['#/habits', 'habits', '打卡'], ['#/ledger', 'ledger', '账目'], ['#/shelf', 'shelf', '收藏']] },
   { group: '创作', items: [['#/boards', 'board', '剪贴板']] },
@@ -34944,6 +35487,8 @@ function currentRoute() {
   if (y) return { key: '#/year', boardId: null, year: Number(y[1]) };
   const w = /^#\/week\/(\d{4}-\d{2}-\d{2})$/.exec(h);
   if (w) return { key: '#/week', boardId: null, week: w[1] };
+  const g = /^#\/graph\/(note|todo|journal|ledger|shelf)\/(.+)$/.exec(h);
+  if (g) return { key: '#/graph', boardId: null, graphKind: g[1], graphId: decodeURIComponent(g[2]) };
   return { key: VIEWS[h] ? h : '#/', boardId: null };
 }
 
@@ -34963,6 +35508,8 @@ function paint({ scroll = false, animate = false } = {}) {
   ctx.boardId = route.boardId;
   ctx.year = route.year || null;
   ctx.week = route.week || null;
+  ctx.graphKind = route.graphKind || null;
+  ctx.graphId = route.graphId || null;
   viewEl.classList.toggle('full', !!route.boardId);
   const v = VIEWS[h];
   let out;
@@ -35036,7 +35583,7 @@ function collect(q) {
     ['#/', 'today', '今日'], ['#/notes', 'notes', '笔记'], ['#/todos', 'todos', '待办'],
     ['#/journal', 'journal', '日记'], ['#/capsules', 'capsule', '时间胶囊'],
     ['#/habits', 'habits', '打卡'], ['#/ledger', 'ledger', '账目'], ['#/shelf', 'shelf', '收藏'],
-    ['#/calendar', 'calendar', '日历'], ['#/stats', 'chart', '统计'], ['#/boards', 'board', '剪贴板'],
+    ['#/calendar', 'calendar', '日历'], ['#/stats', 'chart', '统计'], ['#/graph', 'share', '关系图'], ['#/boards', 'board', '剪贴板'],
     ['#/settings', 'settings', '设置'],
   ];
   const actions = [
@@ -35045,6 +35592,7 @@ function collect(q) {
     ['写今天的日记', 'journal', () => go('#/journal')],
     ['新建笔记', 'notes', () => go('#/notes')],
     ['看这一周', 'chart', () => go('#/week')],
+    ['打开关系图', 'share', () => go('#/graph')],
   ];
   if (!s) {
     nav.slice(0, 6).forEach(([h, , label]) => out.push({ kind: '前往', title: label, sub: '', run: () => go(h) }));

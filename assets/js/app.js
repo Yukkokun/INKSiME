@@ -411,7 +411,7 @@ function gateLogin() {
 
 /* ============================== shell ============================== */
 const NAV = [
-  { group: '总览', items: [['#/', 'today', '今日'], ['#/calendar', 'calendar', '日历'], ['#/stats', 'chart', '统计']] },
+  { group: '总览', items: [['#/', 'today', '今日'], ['#/calendar', 'calendar', '日历'], ['#/stats', 'chart', '统计'], ['#/graph', 'share', '关系图']] },
   { group: '记录', items: [['#/notes', 'notes', '笔记'], ['#/todos', 'todos', '待办'], ['#/journal', 'journal', '日记'], ['#/capsules', 'capsule', '时间胶囊']] },
   { group: '追踪', items: [['#/habits', 'habits', '打卡'], ['#/ledger', 'ledger', '账目'], ['#/shelf', 'shelf', '收藏']] },
   { group: '创作', items: [['#/boards', 'board', '剪贴板']] },
@@ -596,6 +596,8 @@ function currentRoute() {
   if (y) return { key: '#/year', boardId: null, year: Number(y[1]) };
   const w = /^#\/week\/(\d{4}-\d{2}-\d{2})$/.exec(h);
   if (w) return { key: '#/week', boardId: null, week: w[1] };
+  const g = /^#\/graph\/(note|todo|journal|ledger|shelf)\/(.+)$/.exec(h);
+  if (g) return { key: '#/graph', boardId: null, graphKind: g[1], graphId: decodeURIComponent(g[2]) };
   return { key: VIEWS[h] ? h : '#/', boardId: null };
 }
 
@@ -615,6 +617,8 @@ function paint({ scroll = false, animate = false } = {}) {
   ctx.boardId = route.boardId;
   ctx.year = route.year || null;
   ctx.week = route.week || null;
+  ctx.graphKind = route.graphKind || null;
+  ctx.graphId = route.graphId || null;
   viewEl.classList.toggle('full', !!route.boardId);
   const v = VIEWS[h];
   let out;
@@ -688,7 +692,7 @@ function collect(q) {
     ['#/', 'today', '今日'], ['#/notes', 'notes', '笔记'], ['#/todos', 'todos', '待办'],
     ['#/journal', 'journal', '日记'], ['#/capsules', 'capsule', '时间胶囊'],
     ['#/habits', 'habits', '打卡'], ['#/ledger', 'ledger', '账目'], ['#/shelf', 'shelf', '收藏'],
-    ['#/calendar', 'calendar', '日历'], ['#/stats', 'chart', '统计'], ['#/boards', 'board', '剪贴板'],
+    ['#/calendar', 'calendar', '日历'], ['#/stats', 'chart', '统计'], ['#/graph', 'share', '关系图'], ['#/boards', 'board', '剪贴板'],
     ['#/settings', 'settings', '设置'],
   ];
   const actions = [
@@ -697,6 +701,7 @@ function collect(q) {
     ['写今天的日记', 'journal', () => go('#/journal')],
     ['新建笔记', 'notes', () => go('#/notes')],
     ['看这一周', 'chart', () => go('#/week')],
+    ['打开关系图', 'share', () => go('#/graph')],
   ];
   if (!s) {
     nav.slice(0, 6).forEach(([h, , label]) => out.push({ kind: '前往', title: label, sub: '', run: () => go(h) }));
