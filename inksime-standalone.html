@@ -6230,6 +6230,7 @@ body.reading{overflow:hidden}
   border:0;background:none;font:inherit;font-family:var(--f-mono);font-size:9px;
   letter-spacing:.03em;color:var(--ink-3);padding:3px 7px;border-radius:3px;cursor:pointer;
 }
+.mde-tools button{color:var(--ink-2)}
 .mde-tools button:hover{background:var(--paper-3);color:var(--ink)}
 .mde-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:42vh}
 .mde[data-mode="read"] .mde-body{grid-template-columns:1fr}
@@ -6328,6 +6329,393 @@ body.reading{overflow:hidden}
   cursor:pointer;padding:0 2px;flex:none;
 }
 .mh-x:hover{color:var(--ink)}
+
+/* ==========================================================================
+   2026-12-09 · 编辑器：工具条 / 浮窗全屏 / 查找替换 / 时光机 / 更多 Markdown
+   ========================================================================== */
+
+/* ---------- 工具条重做：分组图标 ---------- */
+.mde-tools{
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px;row-gap:3px;padding:4px 8px;
+  border-bottom:1px solid var(--line-2);background:var(--paper-2);
+}
+.mde-tg{display:flex;align-items:center;gap:1px;padding:0 4px;border-right:1px solid var(--line-2)}
+.mde-tg:last-child{border-right:0;padding-right:0}
+.mde-tools button{
+  display:grid;place-items:center;width:28px;height:26px;padding:0;
+  border:1px solid transparent;border-radius:4px;background:none;color:var(--ink-3);
+  cursor:pointer;font:inherit;transition:background-color .12s,color .12s,border-color .12s;
+}
+.mde-tools button{color:var(--ink-2)}
+.mde-tools button:hover{background:var(--paper-3);color:var(--ink)}
+.mde-tools button.on{background:var(--ink);border-color:var(--ink);color:var(--paper-2)}
+.mde-tools button b{font-family:var(--f-mono);font-size:10px;font-weight:600;letter-spacing:.02em}
+.mde-tools .ic{width:15px;height:15px}
+.mde-sp{flex:1;min-width:6px}
+.mde-view button.on .ic{stroke:currentColor}
+
+/* ---------- 浮窗 / 全屏 ---------- */
+.mde-veil{
+  position:fixed;inset:0;z-index:150;
+  background:color-mix(in srgb,var(--paper) 34%,rgba(16,13,10,.38));
+  backdrop-filter:blur(18px) saturate(.9);
+  will-change:opacity;
+}
+.mde-veil[hidden]{display:none}
+body.mde-staged{overflow:hidden}
+.mde.is-full{
+  position:fixed;inset:0;margin:0;z-index:152;display:flex;flex-direction:column;
+  border:0;border-radius:0;background:var(--paper-2);
+  will-change:transform,opacity;
+}
+.mde.is-float{
+  position:fixed;inset:0;margin:auto;z-index:152;
+  display:flex;flex-direction:column;width:min(1180px,92vw);height:min(84vh,920px);
+  border:1px solid var(--line);border-radius:5px;background:var(--paper-2);
+  box-shadow:0 40px 100px -36px rgba(16,13,10,.55);overflow:hidden;
+  will-change:transform,opacity;
+}
+.mde.is-full .mde-body,.mde.is-float .mde-body{flex:1;min-height:0;max-height:none}
+.mde.is-full .mde-src textarea,.mde.is-float .mde-src textarea{
+  height:100%;min-height:0;max-height:none;
+}
+.mde.is-full .mde-pv,.mde.is-float .mde-pv{max-height:none;flex:1}
+.mde.is-full .mde-src,.mde.is-float .mde-src{overflow:hidden}
+.mde.is-full .mde-bar,.mde.is-float .mde-bar{flex:0 0 auto}
+@media (max-width:820px){
+  .mde.is-float{width:100vw;height:100vh;border-radius:0;border:0}
+}
+
+/* ---------- 笔记内查找替换 ---------- */
+.findbar{
+  position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:170;
+  display:flex;flex-direction:column;gap:5px;padding:7px;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:7px;
+  box-shadow:var(--sh-lg);min-width:min(460px,calc(100vw - 24px));
+  animation:viewIn .16s var(--ease);
+}
+.fb-row{display:flex;align-items:center;gap:4px}
+.fb-q,.fb-r{
+  flex:1;min-width:0;height:27px;border:1px solid var(--line);border-radius:4px;
+  background:var(--paper);padding:0 8px;font:inherit;font-size:12px;color:var(--ink);outline:none;
+}
+.fb-q:focus,.fb-r:focus{border-color:var(--ink-3)}
+.fb-n{font-family:var(--f-mono);font-size:10px;color:var(--ink-4);min-width:40px;text-align:center}
+.fb-n.bad{color:var(--accent)}
+.fb-ic,.fb-tog{
+  display:grid;place-items:center;height:27px;min-width:27px;padding:0 5px;
+  border:1px solid transparent;border-radius:4px;background:none;color:var(--ink-3);
+  font:inherit;font-size:10px;cursor:pointer;
+}
+.fb-ic:hover,.fb-tog:hover{background:var(--paper-3);color:var(--ink)}
+.fb-tog.on{background:var(--paper-3);border-color:var(--line);color:var(--ink)}
+.fb-tog .fb-w{font-family:var(--f-mono);font-size:9.5px;text-decoration:underline;text-underline-offset:2px}
+.fb-sep{width:1px;height:16px;background:var(--line-2);margin:0 1px}
+.fb-btn{
+  height:27px;padding:0 9px;border:1px solid var(--line);border-radius:4px;
+  background:var(--paper);color:var(--ink-2);font:inherit;font-size:10.5px;cursor:pointer;
+}
+.fb-btn:hover{background:var(--paper-3);color:var(--ink);border-color:var(--ink-3)}
+.fb-close{margin-left:2px}
+.fb-rep{padding-top:1px;border-top:1px solid var(--line-2);margin-top:1px}
+::highlight(note-find){background:color-mix(in srgb,var(--accent) 22%,transparent);color:inherit}
+::highlight(note-find-cur){background:color-mix(in srgb,var(--accent) 48%,transparent);color:var(--ink)}
+
+/* ---------- 粘贴选择 ---------- */
+.paste-pop{
+  position:fixed;z-index:180;width:246px;padding:6px;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:6px;
+  box-shadow:var(--sh-lg);animation:viewIn .14s var(--ease);
+}
+.pp-h{
+  display:flex;align-items:center;gap:5px;padding:3px 6px 5px;
+  font-size:9px;letter-spacing:.14em;color:var(--ink-4);border-bottom:1px solid var(--line-2);
+}
+.paste-pop [data-p]{
+  display:grid;grid-template-columns:20px 1fr;grid-template-rows:auto auto;
+  align-items:center;gap:0 6px;width:100%;padding:6px;margin-top:3px;
+  border:1px solid transparent;border-radius:4px;background:none;text-align:left;cursor:pointer;
+  font:inherit;color:var(--ink-2);
+}
+.paste-pop [data-p]:hover{background:var(--paper-3);border-color:var(--line-2)}
+.paste-pop [data-p] .ic{grid-row:1/3;color:var(--ink-3)}
+.paste-pop [data-p] b{font-weight:500;font-size:12px;color:var(--ink)}
+.paste-pop [data-p] em{font-style:normal;font-size:9.5px;color:var(--ink-4)}
+.pp-x{
+  width:100%;margin-top:4px;padding:4px;border:0;border-top:1px solid var(--line-2);
+  background:none;font:inherit;font-size:10px;color:var(--ink-4);cursor:pointer;
+}
+.pp-x:hover{color:var(--ink)}
+
+/* ---------- 图片拖角缩放 ---------- */
+.rich-input{position:relative}
+.imgr{
+  position:absolute;z-index:6;pointer-events:none;
+  border:1.5px solid var(--accent);border-radius:1px;
+}
+.imgr-h{
+  position:absolute;width:10px;height:10px;background:var(--paper-2);
+  border:1.5px solid var(--accent);border-radius:2px;pointer-events:auto;
+}
+.imgr-h.nw{left:-6px;top:-6px;cursor:nwse-resize}
+.imgr-h.ne{right:-6px;top:-6px;cursor:nesw-resize}
+.imgr-h.sw{left:-6px;bottom:-6px;cursor:nesw-resize}
+.imgr-h.se{right:-6px;bottom:-6px;cursor:nwse-resize}
+.imgr-w{
+  position:absolute;left:0;top:-20px;padding:1px 5px;border-radius:2px;
+  background:var(--accent);color:var(--paper-2);font-family:var(--f-mono);font-size:9px;
+  pointer-events:none;
+}
+.rich-input.imgr-busy{cursor:ew-resize}
+.rich-input.imgr-busy img{pointer-events:none}
+
+/* ---------- Markdown 扩展 ---------- */
+.md dl{margin:0 0 1em}
+.md dt{font-weight:600;color:var(--ink);font-family:var(--f-serif)}
+.md dd{margin:.15em 0 .7em 1.5em;color:var(--ink-2)}
+.md-math{font-family:Georgia,"Times New Roman",var(--f-serif);background:var(--paper-3);padding:1px 5px;border-radius:2px;font-style:italic}
+.md-math.block{
+  display:block;padding:14px 16px;margin:0 0 1em;text-align:center;
+  font-size:17px;font-style:normal;background:var(--paper-3);border-radius:var(--radius);
+  overflow-x:auto;
+}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.9em;line-height:1.15;margin:0 2px}
+.frac > span:first-child{border-bottom:1px solid currentColor;padding:0 3px}
+.sqrt{border-top:1px solid currentColor;padding:0 2px}
+.md-fnref{font-size:10px;line-height:1;vertical-align:super}
+.md-fnref a{text-decoration:none;color:var(--accent);padding:0 1px}
+.md-fn{margin-top:2.4em;padding-top:14px;border-top:1px solid var(--line-2);font-size:12px;color:var(--ink-3)}
+.md-fn-h{font-size:9px;letter-spacing:.16em;color:var(--ink-4);margin-bottom:5px}
+.md-fn ol{padding-left:1.4em;margin:0}
+.md-fn li{margin:.15em 0}
+.md-fnback{color:var(--ink-4);text-decoration:none;margin-left:4px}
+.md-toc{
+  border:1px solid var(--line);border-radius:3px;background:var(--paper-3);
+  padding:11px 14px;margin:0 0 1.3em;font-size:12.5px;
+}
+.md-toc-h{font-size:9px;letter-spacing:.16em;color:var(--ink-4);margin-bottom:4px}
+.md-toc-i{display:block;color:var(--ink-2);text-decoration:none;padding:1px 0;border:0}
+.md-toc-i:hover{color:var(--accent)}
+.md-toc-i.lv-2{padding-left:14px}
+.md-toc-i.lv-3{padding-left:28px}
+.md-toc-i.lv-4{padding-left:42px}
+.md-toc-i.lv-5{padding-left:56px}
+.md-toc-i.lv-6{padding-left:70px}
+.md-toc-empty{color:var(--ink-4);font-size:11px}
+.md-callout{
+  border:1px solid var(--line);border-left:3px solid var(--accent);
+  background:var(--paper-3);border-radius:3px;padding:10px 14px;margin:0 0 1em;
+}
+.md-callout-h{font-size:9.5px;letter-spacing:.12em;color:var(--accent);margin-bottom:3px}
+.md-callout.tip{border-left-color:#3f6b4a}
+.md-callout.tip .md-callout-h{color:#3f6b4a}
+.md-callout.warning,.md-callout.caution{border-left-color:#a85a2a}
+.md-callout.warning .md-callout-h,.md-callout.caution .md-callout-h{color:#a85a2a}
+.md-callout > p:last-child,.md-callout > ul:last-child{margin-bottom:0}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{scroll-margin-top:18px}
+.md .tbox.on::after{border-color:var(--paper-2)}
+
+/* 代码着色 */
+.md .tk-c{color:var(--ink-4);font-style:italic}
+.md .tk-s{color:#3f6b4a}
+.md .tk-n{color:#8a5a2b}
+.md .tk-k{color:#2f4f86}
+.md .tk-f{color:#7a4a8a}
+.md .tk-t{color:#2f4f86}
+.md .tk-v{color:#8a5a2b}
+.md .tk-key{color:#a8382a}
+html[data-theme="dark"] .md .tk-s{color:#8fbd9c}
+html[data-theme="dark"] .md .tk-n{color:#d2a06a}
+html[data-theme="dark"] .md .tk-k{color:#93b4e6}
+html[data-theme="dark"] .md .tk-f{color:#c2a1d0}
+html[data-theme="dark"] .md .tk-t{color:#93b4e6}
+html[data-theme="dark"] .md .tk-key{color:#d98a7a}
+
+/* ---------- 写作目标 ---------- */
+.wgoal{display:inline-flex;align-items:center;gap:6px}
+.wgoal-bar{width:64px;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.wgoal-bar i{display:block;height:100%;background:var(--accent);border-radius:2px;transition:width .3s var(--ease)}
+.wgoal-done .wgoal-bar i{background:#3f6b4a}
+#nWords{cursor:pointer}
+#nWords:hover{color:var(--ink-2)}
+
+/* ---------- 时光机 ---------- */
+.rev-wrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;min-height:46vh}
+.rev-list{display:flex;flex-direction:column;gap:2px;max-height:52vh;overflow:auto;padding-right:4px}
+.rev-row{
+  display:flex;flex-direction:column;gap:2px;padding:7px 9px;border-radius:4px;
+  border:1px solid transparent;background:none;text-align:left;cursor:pointer;font:inherit;
+}
+.rev-row:hover{background:var(--paper-3)}
+.rev-row.on{background:var(--paper-3);border-color:var(--line)}
+.rev-row b{font-weight:500;font-size:12px;color:var(--ink)}
+.rev-row small{font-size:10px;color:var(--ink-4)}
+.rev-row em{font-style:normal;font-family:var(--f-mono);font-size:9px;color:var(--ink-4)}
+.rev-pv{
+  border:1px solid var(--line);border-radius:3px;background:var(--paper-2);
+  padding:16px 20px;max-height:52vh;overflow:auto;font-size:13.5px;
+}
+.rev-pv .md{font-size:13.5px}
+.rev-empty{color:var(--ink-4);font-size:11px;padding:10px 0}
+.rev-opts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:10.5px;color:var(--ink-3)}
+.rev-opts label{display:flex;align-items:center;gap:4px}
+.rev-opts input[type="number"]{
+  width:52px;height:23px;border:1px solid var(--line);border-radius:3px;background:var(--paper);
+  font:inherit;font-size:10.5px;padding:0 5px;color:var(--ink);
+}
+.rev-foot{display:flex;align-items:center;gap:8px;margin-top:8px}
+@media (max-width:760px){
+  .rev-wrap{grid-template-columns:1fr}
+  .rev-list{max-height:24vh}
+  .rev-pv{max-height:38vh}
+}
+
+/* ---------- 时光机浮层 ---------- */
+.rev-modal{position:fixed;inset:0;z-index:164;display:grid;place-items:center;padding:20px}
+.rev-bg{
+  position:absolute;inset:0;
+  background:color-mix(in srgb,var(--paper) 40%,rgba(16,13,10,.34));
+  backdrop-filter:blur(10px) saturate(.95);
+  animation:fade .2s var(--ease);
+}
+.rev-card{
+  position:relative;z-index:1;display:flex;flex-direction:column;gap:10px;
+  width:min(1000px,94vw);max-height:88vh;padding:18px 20px 16px;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:5px;
+  box-shadow:0 40px 100px -36px rgba(16,13,10,.55);animation:viewIn .22s var(--ease);
+}
+.rev-head{display:flex;align-items:baseline;gap:9px;padding-bottom:8px;border-bottom:1px solid var(--line-2)}
+.rev-head h3{font-family:var(--f-serif);font-size:17px;font-weight:500;margin:0}
+.rev-head .hint{font-size:10px;color:var(--ink-4)}
+.rev-head .btn{margin-left:auto;align-self:center}
+.rev-foot .btn{margin-left:0}
+
+/* ---------- 写作目标小浮层 ---------- */
+.goal-pop{
+  position:fixed;z-index:172;width:216px;padding:10px;
+  background:var(--paper-2);border:1px solid var(--line);border-radius:6px;
+  box-shadow:var(--sh-lg);animation:viewIn .14s var(--ease);
+}
+.goal-pop label{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-3)}
+.goal-pop input{
+  width:80px;height:26px;border:1px solid var(--line);border-radius:4px;background:var(--paper);
+  font:inherit;font-size:12px;padding:0 7px;color:var(--ink);outline:none;
+}
+.goal-pop input:focus{border-color:var(--ink-3)}
+.gp-foot{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:8px}
+.gp-foot [data-gclear]{
+  border:0;background:none;font:inherit;font-size:10.5px;color:var(--ink-4);cursor:pointer;
+}
+.gp-foot [data-gclear]:hover{color:var(--ink)}
+
+/* 手机底栏：字数 / 目标仍留一个紧凑的位置 */
+@media (max-width:640px){
+  .sheet-foot #nWords{display:inline-flex;max-width:54%;overflow:hidden}
+  .sheet-foot .wgoal{gap:4px}
+  .sheet-foot .wgoal > span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sheet-foot .wgoal-bar{width:36px;flex:none}
+}
+
+/* 暗色下高亮底色仍在，字要压成墨色才看得见 */
+html[data-theme="dark"] .md mark,
+html[data-theme="dark"] .rich-input mark{color:#1b1813}
+
+/* 标题级别按钮：文字 + 小箭头 */
+.mde-head{width:auto !important;padding:0 6px !important;gap:3px;grid-auto-flow:column}
+.mde-head b{font-size:10px;letter-spacing:.02em;min-width:22px;text-align:center}
+.mde-head .ic{width:9px;height:9px;opacity:.6}
+
+/* Markdown 速查 */
+.md-cheat{position:fixed;inset:0;z-index:166;display:grid;place-items:center;padding:20px}
+.mc-bg{position:absolute;inset:0;background:color-mix(in srgb,var(--paper) 40%,rgba(16,13,10,.34));backdrop-filter:blur(8px)}
+.mc-card{
+  position:relative;z-index:1;display:flex;flex-direction:column;gap:10px;
+  width:min(640px,94vw);max-height:86vh;padding:16px 20px;background:var(--paper-2);
+  border:1px solid var(--line);border-radius:5px;box-shadow:0 40px 100px -36px rgba(16,13,10,.5);
+  animation:viewIn .2s var(--ease);
+}
+.mc-head{display:flex;align-items:baseline;gap:9px;padding-bottom:8px;border-bottom:1px solid var(--line-2)}
+.mc-head h3{font-family:var(--f-serif);font-size:17px;font-weight:500;margin:0}
+.mc-head .hint{font-size:10px;color:var(--ink-4)}
+.mc-head .btn{margin-left:auto;align-self:center}
+.mc-list{overflow:auto;display:flex;flex-direction:column;gap:0}
+.mc-row{display:grid;grid-template-columns:82px minmax(0,1fr);gap:10px;padding:7px 2px;border-bottom:1px solid var(--line-2);align-items:baseline}
+.mc-row:last-child{border-bottom:0}
+.mc-row b{font-weight:500;font-size:11px;color:var(--ink-2)}
+.mc-row code{font-family:var(--f-mono);font-size:10.5px;line-height:1.7;color:var(--ink-3);white-space:pre-wrap;word-break:break-word}
+.mc-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-top:6px;border-top:1px solid var(--line-2)}
+.mc-foot .hint{font-size:10px;color:var(--ink-4);margin-right:auto}
+
+/* ==========================================================================
+   2026-12-10 · 浮窗 / 全屏里把塞进「⋯」的工具展开
+   ========================================================================== */
+
+/* 展开出来的那一组：原位时整组不在布局里，展开始终保持一条水平线 */
+.mde-tg.mde-x{gap:0;padding:0;border-right:0;align-items:center}
+.mde-tg.mde-x[hidden]{display:none}
+.mde-tg.mde-x button{flex:0 0 auto;overflow:hidden}
+.mde-tg.mde-x.is-open{padding-right:4px}
+
+/* 「⋯」在工具已经全铺开时退到背景里，但仍然可以点（里面还有速查） */
+.mde-more-tg{transition:opacity .22s var(--ease)}
+.mde-more-tg.is-faded{opacity:.4}
+.mde-more-tg.is-faded:hover{opacity:1}
+
+/* ==========================================================================
+   2026-12-10 · 分段控件重做：一块会滑的墨 + 果冻回弹
+   ========================================================================== */
+
+/* 原来是"哪颗按钮带 .on 就自己涂黑"，圆角对不上外层胶囊，切换也是硬切。
+   现在按钮全部透明，墨色由一块 .fs-thumb 负责，JS 让它滑过去。 */
+.seg{
+  position:relative;display:inline-flex;align-items:center;gap:0;flex:0 0 auto;
+  padding:2px;border:1px solid var(--line);border-radius:999px;
+  background:var(--paper-3);overflow:visible;
+  transition:transform .24s cubic-bezier(.34,1.56,.64,1);
+}
+.seg button{
+  position:relative;z-index:2;height:auto;min-height:24px;padding:2px 11px;
+  border:0;border-radius:999px;background:none;box-shadow:none;
+  font:inherit;font-size:11px;line-height:1.5;color:var(--ink-3);
+  cursor:pointer;transition:color .2s var(--ease);
+}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:none !important;box-shadow:none !important;color:var(--paper)}
+.seg button:focus-visible,.dir-seg button:focus-visible{
+  outline:2px solid var(--accent);outline-offset:-3px;border-radius:999px;
+}
+
+.dir-seg{position:relative;overflow:visible}
+.dir-seg button{
+  position:relative;z-index:2;border-radius:4px;
+  transition:color .2s var(--ease);
+}
+.dir-seg button.on{background:none !important;color:var(--paper)}
+.dir-seg button:focus-visible{border-radius:4px}
+
+/* JS 没跑起来时退回老样子：至少字看得见 */
+.seg:not([data-fluid]) button.on,
+.dir-seg:not([data-fluid]) button.on{background:var(--ink) !important;color:var(--paper)}
+
+/* 滑块本体：位置和宽度由 JS 逐帧写，纵向压扁也由 JS 给 */
+.fs-thumb{
+  position:absolute;left:0;top:0;z-index:1;border-radius:999px;
+  background:var(--ink);pointer-events:none;
+  box-shadow:0 1px 2px rgba(16,13,10,.16), 0 10px 20px -14px rgba(16,13,10,.55);
+  will-change:transform,width;transform-origin:50% 50%;
+}
+.dir-seg .fs-thumb{border-radius:4px;box-shadow:0 1px 2px rgba(16,13,10,.14)}
+
+/* 按下时整条轻轻缩一下，松手时弹回来 —— 和墨块一起构成"水"的手感 */
+.seg.fs-press{transform:scale(.972)}
+.dir-seg.fs-press{transform:scale(.982)}
+
+/* 独立小胶囊（贴纸 popover、正数/倒数）跟着用同一套回弹，但不做滑块 */
+.po-seg,.day-seg{
+  transition:transform .22s cubic-bezier(.34,1.56,.64,1),
+    background-color .18s var(--ease),color .18s var(--ease),border-color .18s var(--ease);
+}
+.po-seg:active,.day-seg:active{transform:scale(.93)}
 
 </style>
 </head>
@@ -6766,6 +7154,15 @@ const P = {
   heading: '<path d="M5 5v14M13 5v14M5 12h8"/><path d="M17.4 9.6h3.2M19 9.6V19"/>',
   alignR: '<path d="M19.6 3.8v16.4"/><rect x="4.4" y="6.2" width="12.2" height="4.4" rx="1"/><rect x="9.2" y="13.4" width="7.4" height="4.4" rx="1"/>',
   code: '<path d="M9 7.6 4.4 12 9 16.4"/><path d="M15 7.6 19.6 12 15 16.4"/>',
+  list: '<path d="M8.6 6.4h11M8.6 12h11M8.6 17.6h11"/><circle cx="4.5" cy="6.4" r=".9"/><circle cx="4.5" cy="12" r=".9"/><circle cx="4.5" cy="17.6" r=".9"/>',
+  listOl: '<path d="M9.2 6.4h10.4M9.2 12h10.4M9.2 17.6h10.4"/><path d="M4.2 4.8h1.2v3.2M3.6 8h2.4"/><path d="M3.6 11.2h2.1l-2.1 2.4h2.2"/><path d="M3.6 15.6h2.2v1.4H3.6M3.6 17h2.2v1.4H3.6"/>',
+  table: '<rect x="3.6" y="4.8" width="16.8" height="14.4" rx="1.2"/><path d="M3.6 9.5h16.8M3.6 14.3h16.8M9.4 4.8v14.4M15 4.8v14.4"/>',
+  hr: '<path d="M4 12h16"/><path d="M7.4 7.6h9.2M7.4 16.4h9.2"/>',
+  expand: '<path d="M9.2 4.6H4.6v4.6"/><path d="M14.8 4.6h4.6v4.6"/><path d="M14.8 19.4h4.6v-4.6"/><path d="M9.2 19.4H4.6v-4.6"/>',
+  collapse: '<path d="M4.6 9.2h4.6V4.6"/><path d="M19.4 9.2h-4.6V4.6"/><path d="M19.4 14.8h-4.6v4.6"/><path d="M4.6 14.8h4.6v4.6"/>',
+  window: '<rect x="3.4" y="5" width="17.2" height="14" rx="1.4"/><path d="M3.4 9.1h17.2"/><circle cx="6.2" cy="7.1" r=".65"/><circle cx="8.4" cy="7.1" r=".65"/>',
+  target: '<circle cx="12" cy="12" r="7.6"/><circle cx="12" cy="12" r="3.4"/><circle cx="12" cy="12" r=".9"/>',
+  replace: '<path d="M4.4 7.6h10.4"/><path d="M12.4 5l2.6 2.6-2.6 2.6"/><path d="M19.6 16.4H9.2"/><path d="M11.6 13.8l-2.6 2.6 2.6 2.6"/>',
 };
 
 function icon(name, size = 18, cls = '') {
@@ -7012,6 +7409,14 @@ function sanitizeTag(raw) {
     const st = cleanRichStyle(attr.style || '', align ? { 'text-align': align } : null);
     return `<div${st ? ` style="${st}"` : ''}>`;
   }
+  if (name === 'ul' || name === 'ol' || name === 'li') {
+    if (closing) return `</${name}>`;
+    if (name === 'ol') {
+      const st = Number(attr.start);
+      return `<ol${Number.isFinite(st) && st > 1 ? ` start="${Math.min(9999, Math.round(st))}"` : ''}>`;
+    }
+    return `<${name}>`;
+  }
   if (name === 'span' || name === 'font') {
     if (closing) return '</span>';
     const base = cleanRichStyle(attr.style || '');
@@ -7042,15 +7447,127 @@ function richTagName(raw) {
 const RICH_STYLE_TAGS = new Set(['SPAN', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
 
 
-/* ==================== markdown.js ==================== */
-// markdown.js — 一个小而稳的 Markdown 渲染器。
-//
-// 除了常用的块级语法（1-6 级标题、setext 标题、列表/任务列表/嵌套列表、引用、
-// 代码块、表格、分隔线、整段引用），还放行一小撮白名单内联 HTML：
-// 右键排版产生的字号 / 颜色 / 底色 / 对齐 / 标题，靠 richtags.js 统一清洗。
-// 别的 HTML 一律当纯文本转义，永远不做完整 HTML 透传。
+/* ==================== codehl.js ==================== */
+// codehl.js — 一个很小的代码着色器：只认十几条规则，不引第三方库。
+// 输出已经转义好的 HTML，着色失败最差也只是回到纯文本。
 
-/* 整段引用：@![显示](kind:id@ms)，独占一段。摘一段原文 + 出处，点出处跳转。 */
+
+const KW = 'const|let|var|function|return|if|else|for|while|do|new|class|extends|import|export|from|async|await|try|catch|finally|throw|typeof|instanceof|in|of|this|switch|case|break|continue|default|delete|void|yield|static|get|set|true|false|null|undefined|interface|type|enum|implements|abstract|public|private|protected|readonly|as|namespace';
+const PY_KW = 'def|class|return|if|elif|else|for|while|in|not|and|or|import|from|as|try|except|finally|with|lambda|yield|pass|break|continue|raise|global|nonlocal|assert|del|True|False|None|async|await|self';
+const SH_KW = 'if|then|else|elif|fi|for|in|do|done|while|case|esac|function|return|local|export|echo|cd|set|unset|source|exit';
+const SQL_KW = 'select|from|where|insert|into|values|update|set|delete|create|table|drop|alter|join|left|right|inner|outer|on|group|by|order|having|limit|offset|and|or|not|null|as|distinct|union|all|case|when|then|else|end';
+
+/** 规则顺序很重要：注释和字符串要在关键字前面被吃掉。 */
+const RULES = {
+  js: [
+    ['c', /\/\/[^\n]*|\/\*[\s\S]*?\*\//],
+    ['s', /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/],
+    ['n', /\b(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?(?:e[+-]?\d+)?)\b/],
+    ['k', new RegExp(`\\b(?:${KW})\\b`)],
+    ['f', /\b[A-Za-z_$][\w$]*(?=\s*\()/],
+  ],
+  json: [
+    ['s', /"(?:[^"\\\n]|\\.)*"(?=\s*:)/, 'key'],
+    ['s', /"(?:[^"\\\n]|\\.)*"/],
+    ['n', /-?\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b/],
+    ['k', /\b(?:true|false|null)\b/],
+  ],
+  css: [
+    ['c', /\/\*[\s\S]*?\*\//],
+    ['s', /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/],
+    ['n', /#[0-9a-fA-F]{3,8}\b|\b-?\d+(?:\.\d+)?(?:px|em|rem|vh|vw|%|s|ms)?\b/],
+    ['k', /@[\w-]+|!important/],
+    ['f', /[.#][\w-]+(?=[^{}]*\{)|\b[a-zA-Z-]+(?=\s*:)/],
+  ],
+  html: [
+    ['c', /<!--[\s\S]*?-->/],
+    ['t', /<\/?[a-zA-Z][\w:-]*|\/?>/],
+    ['s', /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/],
+    ['k', /\b[a-zA-Z-]+(?==)/],
+  ],
+  bash: [
+    ['c', /#[^\n]*/],
+    ['s', /"(?:[^"\\]|\\.)*"|'[^']*'/],
+    ['v', /\$\{?[\w@#?*]+\}?/],
+    ['n', /\b\d+\b/],
+    ['k', new RegExp(`\\b(?:${SH_KW})\\b`)],
+  ],
+  python: [
+    ['c', /#[^\n]*/],
+    ['s', /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/],
+    ['n', /\b\d+(?:\.\d+)?\b/],
+    ['k', new RegExp(`\\b(?:${PY_KW})\\b`)],
+    ['f', /\b[A-Za-z_]\w*(?=\s*\()/],
+  ],
+  sql: [
+    ['c', /--[^\n]*|\/\*[\s\S]*?\*\//],
+    ['s', /'(?:[^'\\]|\\.)*'/],
+    ['n', /\b\d+(?:\.\d+)?\b/],
+    ['k', new RegExp(`\\b(?:${SQL_KW})\\b`, 'i')],
+  ],
+  md: [
+    ['c', /<!--[\s\S]*?-->/],
+    ['k', /^#{1,6}\s.*$/m],
+    ['s', /`[^`\n]+`|"(?:[^"\\]|\\.)*"/],
+    ['f', /\[[^\]]*\]\([^)]*\)/],
+    ['n', /^\s*(?:[-*+]|\d+[.)])\s/m],
+    ['v', /(?:^|\s)(\*{1,2}|_{1,2}|~~)[^\n]*?\1/g],
+  ],
+};
+
+const ALIAS = { javascript: 'js', jsx: 'js', ts: 'js', typescript: 'js', tsx: 'js', mjs: 'js', cjs: 'js', node: 'js', sh: 'bash', shell: 'bash', zsh: 'bash', py: 'python', yml: 'yaml', yaml: 'yaml', xml: 'html', vue: 'html', svg: 'html', markdown: 'md' };
+
+function mergeRules(list) {
+  const parts = list.map(([cls, re]) => re.source);
+  return { re: new RegExp(parts.join('|'), 'gm'), list };
+}
+
+const CACHE = new Map();
+
+function highlightCode(code, lang) {
+  const raw = String(code ?? '');
+  const key = String(lang || '').toLowerCase().trim();
+  const base = ALIAS[key] || key;
+  const rules = RULES[base];
+  if (!rules) return esc(raw);
+
+  let merged = CACHE.get(base);
+  if (!merged) {
+    // 每个分组都包一层，靠 group 序号找回是哪一类
+    const src = rules.map(([, re]) => `(${re.source})`).join('|');
+    merged = { re: new RegExp(src, 'gm'), count: rules.length };
+    CACHE.set(base, merged);
+  }
+
+  let out = '';
+  let last = 0;
+  let m;
+  merged.re.lastIndex = 0;
+  while ((m = merged.re.exec(raw))) {
+    if (m[0] === '') { merged.re.lastIndex++; continue; }
+    if (m.index > last) out += esc(raw.slice(last, m.index));
+    let cls = '';
+    for (let k = 1; k <= merged.count; k++) {
+      if (m[k] !== undefined) { cls = rules[k - 1][0]; break; }
+    }
+    const extra = /^"[\s\S]*"\s*:/.test(m[0]) ? ' key' : '';
+    out += `<span class="tk-${cls}${extra}">${esc(m[0])}</span>`;
+    last = m.index + m[0].length;
+    if (m[0].length === 0) merged.re.lastIndex++;
+  }
+  if (last < raw.length) out += esc(raw.slice(last));
+  return out;
+}
+
+
+/* ==================== markdown.js ==================== */
+// markdown.js — 一份尽量完整的 Markdown 渲染器。
+//
+// 覆盖 CommonMark 常用块/行内语法，外加 GFM 的表格、任务列表、删除线、自动链接，
+// 以及笔记里常用的脚注、定义列表、高亮、上下标、数学公式、提示块、[TOC]。
+// 安全边界：所有文字先转义；唯一放行的是 richtags.js 里的白名单排版标签。
+
+/* ---------- 整段引用 token（应用自己的语法，不是 Markdown） ---------- */
 function blockQuoteHtml(kind, id, display, at) {
   let text = '';
   if (kind === 'note') text = (find('notes', id) || {}).body || '';
@@ -7063,72 +7580,374 @@ function blockQuoteHtml(kind, id, display, at) {
   </div>`;
 }
 
-/* 白名单标签先换成占位符，等 Markdown 规则处理完再放回去，
-   这样 **粗体** 之类的替换不会把标签里的属性改坏。 */
-const STASH_RE = /\u0001(\d+)\u0001/g;
+/* ---------- 小工具 ---------- */
+const URL_OK = /^(https?:\/\/|mailto:|\/|#|\.\/|\.\.\/)/i;
 
-function stashTags(src) {
-  const saved = [];
-  const text = String(src || '').replace(/<\/?[a-zA-Z][a-zA-Z0-9]*(?:"[^"]*"|'[^']*'|[^<>"'])*>/g, (raw) => {
-    const safe = sanitizeTag(raw);
-    if (!safe) return raw;      // 不合法：原样留着，后面 esc 会把它显示成文字
-    saved.push(safe);
-    return `\u0001${saved.length - 1}\u0001`;
-  });
-  return { text, saved };
+function countRun(s, i, ch) {
+  let n = 0;
+  while (s[i + n] === ch) n++;
+  return n;
 }
 
-function inline(src) {
-  const { text, saved } = stashTags(src);
-  let t = esc(text);
-  t = t.replace(/`([^`\n]+)`/g, (_, a) => `<code>${a}</code>`);
-  t = t.replace(/@\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\s@]+)(?:@(\d{10,}))?\)/g,
-    (_, txt, kind, id, at) => `<a class="mention" data-mk="${kind}" data-mid="${id}"${at ? ` data-at="${at}"` : ''}>${txt}</a>`);
-  t = t.replace(/\[\[([^\]\n]{1,80})\]\]/g, (_, ttl) => `<a class="wiki" data-wiki="${ttl}">${ttl}</a>`);
-  t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src2) =>
-    /^(data:image\/|https?:\/\/)/i.test(src2) ? `<img src="${src2}" alt="${alt}" loading="lazy">` : m
-  );
-  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, txt, href) =>
-    /^(https?:\/\/|mailto:|\/|#)/i.test(href) ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${txt}</a>` : m
-  );
-  t = t.replace(/==([^=\n]+)==/g, '<mark>$1</mark>');
-  t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  t = t.replace(/__([^_]+)__/g, '<strong>$1</strong>');
-  t = t.replace(/(^|[^*\w])\*([^*\n]+)\*/g, '$1<em>$2</em>');
-  t = t.replace(/(^|[^_\w])_([^_\n]+)_/g, '$1<em>$2</em>');
-  t = t.replace(/~~([^~]+)~~/g, '<del>$1</del>');
-  t = t.replace(STASH_RE, (_, i) => saved[Number(i)] || '');
-  return t;
+function findRun(s, from, len, ch) {
+  const needle = ch.repeat(len);
+  let i = from;
+  while (i < s.length) {
+    const hit = s.indexOf(needle, i);
+    if (hit < 0) return -1;
+    if (s[hit - 1] !== '\\' && s[hit + len] !== ch) return hit;
+    i = hit + len;
+  }
+  return -1;
 }
 
-/** 给标题/大纲用：去掉标签、引用 token、图片和强调符号，只留可读文字。 */
-function plainInline(src) {
-  return String(src || '')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/@!?\[([^\]\n]{0,160})\]\((?:note|journal|shelf|sticker):[^)]*\)/g, '$1')
-    .replace(/\[\[([^\]]+)\]\]/g, '$1')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+function matchBracket(s, i) {
+  let depth = 0;
+  for (let j = i; j < s.length; j++) {
+    if (s[j] === '\\') { j++; continue; }
+    if (s[j] === '[') depth++;
+    else if (s[j] === ']') { depth--; if (!depth) return j; }
+  }
+  return -1;
+}
+
+function matchParen(s, i) {
+  let depth = 0;
+  for (let j = i; j < s.length; j++) {
+    if (s[j] === '\\') { j++; continue; }
+    if (s[j] === '(') depth++;
+    else if (s[j] === ')') { depth--; if (!depth) return j; }
+  }
+  return -1;
+}
+
+function parseUrlTitle(raw) {
+  let body = String(raw || '').trim();
+  let title = '';
+  const tm = /^(.*?)\s+(?:"([^"]*)"|'([^']*)'|\(([^)]*)\))$/.exec(body);
+  if (tm) { body = tm[1].trim(); title = tm[2] ?? tm[3] ?? tm[4] ?? ''; }
+  body = body.replace(/^<|>$/g, '');
+  return { url: body, title };
+}
+
+function mathHtml(tex, display = false) {
+  let t = esc(String(tex || '').trim());
+  t = t.replace(/\^\{([^}]{1,80})\}/g, '<sup>$1</sup>').replace(/\^([A-Za-z0-9+\-])/g, '<sup>$1</sup>');
+  t = t.replace(/_\{([^}]{1,80})\}/g, '<sub>$1</sub>').replace(/_([A-Za-z0-9+\-])/g, '<sub>$1</sub>');
+  t = t.replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '<span class="frac"><span>$1</span><span>$2</span></span>');
+  t = t.replace(/\\sqrt\{([^}]*)\}/g, '√<span class="sqrt">$1</span>');
+  t = t.replace(/\\times/g, '×').replace(/\\cdot/g, '·').replace(/\\pm/g, '±')
+    .replace(/\\le/g, '≤').replace(/\\ge/g, '≥').replace(/\\neq/g, '≠').replace(/\\infty/g, '∞');
+  return display
+    ? `<div class="md-math block">${t}</div>`
+    : `<span class="md-math">${t}</span>`;
+}
+
+function slugOf(text) {
+  return String(text || '').toLowerCase()
     .replace(/<[^>]+>/g, '')
-    .replace(/[*_~`#>|]/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/[^\w\u4e00-\u9fa5]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || 'h';
 }
 
-function listCells(line) {
-  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((s) => s.trim());
+/* ---------- 行内 ---------- */
+function renderInline(src, ctx, depth = 0) {
+  const s = String(src ?? '');
+  if (!s) return '';
+  if (depth > 8) return esc(s);
+  let out = '';
+  let buf = '';
+  const flush = () => {
+    if (!buf) return;
+    out += esc(buf).replace(/\n/g, '<br>');
+    buf = '';
+  };
+
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+
+    // 反斜杠转义
+    if (ch === '\\' && i + 1 < s.length && /[\\`*_{}\[\]()#+\-.!>|~^$=<]/.test(s[i + 1])) {
+      buf += s[i + 1];
+      i += 2;
+      continue;
+    }
+
+    // 行内代码
+    if (ch === '`') {
+      const n = countRun(s, i, '`');
+      const close = findRun(s, i + n, n, '`');
+      if (close > i) {
+        flush();
+        out += `<code>${esc(s.slice(i + n, close))}</code>`;
+        i = close + n;
+        continue;
+      }
+    }
+
+    // 图片
+    if (ch === '!' && s[i + 1] === '[') {
+      const end = matchBracket(s, i + 1);
+      if (end > 0) {
+        const altRaw = s.slice(i + 2, end);
+        let ref = null;
+        let next = 0;
+        if (s[end + 1] === '(') {
+          const pEnd = matchParen(s, end + 1);
+          if (pEnd > 0) { ref = parseUrlTitle(s.slice(end + 2, pEnd)); next = pEnd + 1; }
+        } else if (s[end + 1] === '[') {
+          const e2 = matchBracket(s, end + 1);
+          if (e2 > 0) {
+            const id = s.slice(end + 2, e2) || altRaw;
+            ref = ctx.refs.get(String(id).trim().toLowerCase()) || null;
+            next = e2 + 1;
+          }
+        }
+        if (ref) {
+          flush();
+          const wm = /^\|(\d{1,4})$/.exec(altRaw.trim());
+          const alt = wm ? '' : altRaw;
+          if (ref.url && (/^data:image\//i.test(ref.url) || /^https?:\/\//i.test(ref.url))) {
+            out += `<img src="${esc(ref.url)}" alt="${esc(alt)}"${ref.title ? ` title="${esc(ref.title)}"` : ''}${wm ? ` width="${Math.min(2000, Number(wm[1]))}"` : ''} loading="lazy">`;
+            i = next;
+            continue;
+          }
+        }
+      }
+    }
+
+    // 脚注 / 链接 / 双链
+    if (ch === '[') {
+      const fn = /^\[\^([^\]\s]{1,40})\]/.exec(s.slice(i));
+      if (fn && ctx.fn.has(fn[1])) {
+        const id = fn[1];
+        let n = ctx.fnNum.get(id);
+        if (!n) {
+          n = ctx.fnNum.size + 1;
+          ctx.fnNum.set(id, n);
+          ctx.fnUsed.push(id);
+        }
+        flush();
+        out += `<sup class="md-fnref" id="fnref-${esc(slugOf(id))}"><a href="#fn-${esc(slugOf(id))}">${n}</a></sup>`;
+        i += fn[0].length;
+        continue;
+      }
+
+      const end = matchBracket(s, i);
+      if (end > 0) {
+        const label = s.slice(i + 1, end);
+        if (s[end + 1] === '(') {
+          const pEnd = matchParen(s, end + 1);
+          if (pEnd > 0) {
+            const { url, title } = parseUrlTitle(s.slice(end + 2, pEnd));
+            if (URL_OK.test(url)) {
+              flush();
+              out += `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"${title ? ` title="${esc(title)}"` : ''}>${renderInline(label, ctx, depth + 1)}</a>`;
+              i = pEnd + 1;
+              continue;
+            }
+          }
+        }
+        let refId = null;
+        let next = end + 1;
+        if (s[end + 1] === '[') {
+          const e2 = matchBracket(s, end + 1);
+          if (e2 > 0) {
+            refId = s.slice(end + 2, e2) || label;
+            next = e2 + 1;
+          }
+        } else {
+          refId = label;
+        }
+        const ref = refId ? ctx.refs.get(refId.toLowerCase()) : null;
+        if (ref) {
+          flush();
+          out += `<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer"${ref.title ? ` title="${esc(ref.title)}"` : ''}>${renderInline(label, ctx, depth + 1)}</a>`;
+          i = next;
+          continue;
+        }
+      }
+
+      const wiki = /^\[\[([^[\]\n]{1,80})\]\]/.exec(s.slice(i));
+      if (wiki) {
+        flush();
+        out += `<a class="wiki" data-wiki="${esc(wiki[1])}">${esc(wiki[1])}</a>`;
+        i += wiki[0].length;
+        continue;
+      }
+    }
+
+    // 引用 token（应用自己的语法）
+    if (ch === '@' && s[i + 1] === '[') {
+      const tok = /^@(!?)\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)\s@]+)(?:@(\d{10,}))?\)/.exec(s.slice(i));
+      if (tok) {
+        flush();
+        if (tok[1]) out += blockQuoteHtml(tok[3], tok[4], tok[2], tok[5]);
+        else out += `<a class="mention" data-mk="${tok[3]}" data-mid="${esc(tok[4])}"${tok[5] ? ` data-at="${tok[5]}"` : ''}>${esc(tok[2])}</a>`;
+        i += tok[0].length;
+        continue;
+      }
+    }
+
+    // 数学
+    if (ch === '$' && s[i + 1] !== '$') {
+      const close = s.indexOf('$', i + 1);
+      if (close > i + 1 && !/\n/.test(s.slice(i + 1, close)) && s[close - 1] !== '\\') {
+        flush();
+        out += mathHtml(s.slice(i + 1, close));
+        i = close + 1;
+        continue;
+      }
+    }
+
+    // 自动链接 / 白名单 HTML
+    if (ch === '<') {
+      const close = s.indexOf('>', i);
+      if (close > i) {
+        const raw = s.slice(i, close + 1);
+        const inner = s.slice(i + 1, close);
+        if (/^(https?:\/\/|mailto:)[^\s<>]+$/i.test(inner)) {
+          flush();
+          out += `<a href="${esc(inner)}" target="_blank" rel="noopener noreferrer">${esc(inner.replace(/^mailto:/, ''))}</a>`;
+          i = close + 1;
+          continue;
+        }
+        if (/^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(inner)) {
+          flush();
+          out += `<a href="mailto:${esc(inner)}">${esc(inner)}</a>`;
+          i = close + 1;
+          continue;
+        }
+        const safe = sanitizeTag(raw);
+        if (safe) {
+          flush();
+          out += safe;
+          i = close + 1;
+          continue;
+        }
+      }
+    }
+
+    // 裸链接（GFM）
+    if ((ch === 'h' || ch === 'H' || ch === 'w' || ch === 'W')
+        && (i === 0 || /\s|[([{>"'，。；：！？]/.test(s[i - 1]))) {
+      const m = /^(?:https?:\/\/|www\.)[^\s<>"'）)，。；：！？\]]+/.exec(s.slice(i));
+      if (m) {
+        const url = m[0].replace(/[.,;:!?]+$/, '');
+        flush();
+        const href = url.startsWith('www.') ? `https://${url}` : url;
+        out += `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`;
+        i += url.length;
+        continue;
+      }
+    }
+
+    // 强调
+    if (ch === '*' || ch === '_') {
+      const dbl = s[i + 1] === ch;
+      const mark = dbl ? ch + ch : ch;
+      const beforeOk = ch !== '_' || i === 0 || !/[\w\u4e00-\u9fa5]/.test(s[i - 1]);
+      const close = beforeOk ? findRun(s, i + mark.length, mark.length, ch) : -1;
+      if (close > i) {
+        const inner = s.slice(i + mark.length, close);
+        const after = s[close + mark.length] || '';
+        if (inner.trim() && (ch !== '_' || !/[\w\u4e00-\u9fa5]/.test(after))) {
+          flush();
+          out += dbl
+            ? `<strong>${renderInline(inner, ctx, depth + 1)}</strong>`
+            : `<em>${renderInline(inner, ctx, depth + 1)}</em>`;
+          i = close + mark.length;
+          continue;
+        }
+      }
+    }
+
+    // 删除线 / 高亮
+    if ((ch === '~' || ch === '=') && s[i + 1] === ch) {
+      const close = findRun(s, i + 2, 2, ch);
+      if (close > i) {
+        const inner = s.slice(i + 2, close);
+        if (inner.trim()) {
+          flush();
+          out += ch === '~' ? `<del>${renderInline(inner, ctx, depth + 1)}</del>` : `<mark>${renderInline(inner, ctx, depth + 1)}</mark>`;
+          i = close + 2;
+          continue;
+        }
+      }
+    }
+
+    // 上标 / 下标
+    if (ch === '^') {
+      const m = /^\^([^\s^]{1,40})\^/.exec(s.slice(i));
+      if (m) { flush(); out += `<sup>${esc(m[1])}</sup>`; i += m[0].length; continue; }
+    }
+    if (ch === '~' && s[i + 1] !== '~') {
+      const m = /^~([^\s~]{1,40})~/.exec(s.slice(i));
+      if (m) { flush(); out += `<sub>${esc(m[1])}</sub>`; i += m[0].length; continue; }
+    }
+
+    buf += ch;
+    i++;
+  }
+  flush();
+  return out;
 }
 
-function listHtml(items) {
-  const build = (start, indent) => {
-    const type = items[start].type;
-    let html = `<${type}>`;
-    let i = start;
+/* ---------- 预扫描：链接定义 / 脚注定义 / 注释 ---------- */
+function preprocessMd(src, ctx) {
+  const lines = String(src).replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*<!--/.test(line)) {
+      while (i < lines.length && !/-->/.test(lines[i])) i++;
+      i++;
+      continue;
+    }
+    const ref = /^\s{0,3}\[([^\]^][^\]]*)\]:\s*(\S+)(?:\s+(?:"([^"]*)"|'([^']*)'|\(([^)]*)\)))?\s*$/.exec(line);
+    if (ref) {
+      ctx.refs.set(ref[1].trim().toLowerCase(), {
+        url: ref[2].replace(/^<|>$/g, ''),
+        title: ref[3] ?? ref[4] ?? ref[5] ?? '',
+      });
+      continue;
+    }
+    const fn = /^\s{0,3}\[\^([^\]\s]{1,40})\]:\s*(.*)$/.exec(line);
+    if (fn) {
+      const body = [fn[2]];
+      while (i + 1 < lines.length) {
+        if (/^\s{2,}\S/.test(lines[i + 1])) { i++; body.push(lines[i].replace(/^\s{2,}/, '')); continue; }
+        if (/^\s*$/.test(lines[i + 1]) && i + 2 < lines.length && /^\s{2,}\S/.test(lines[i + 2])) { i++; body.push(''); continue; }
+        break;
+      }
+      if (!ctx.fn.has(fn[1])) { ctx.fn.set(fn[1], body.join('\n')); ctx.fnOrder.push(fn[1]); }
+      continue;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+/* ---------- 表格 ---------- */
+function splitRow(line) {
+  const s = line.trim().replace(/^\|/, '').replace(/\|$/, '').replace(/\\\|/g, '\u0002');
+  return s.split('|').map((c) => c.replace(/\u0002/g, '|').trim());
+}
+
+/* ---------- 列表 ---------- */
+function buildList(items) {
+  const build = (from, indent) => {
+    const type = items[from].type;
+    let html = `<${type}${type === 'ol' && items[from].num > 1 ? ` start="${items[from].num}"` : ''}>`;
+    let i = from;
     while (i < items.length && items[i].indent >= indent) {
       const it = items[i];
       if (it.indent > indent || it.type !== type) break;
-      const inner = it.task === null ? inline(it.text)
-        : `<span class="tbox${it.task ? ' on' : ''}" aria-hidden="true"></span>${inline(it.text)}`;
+      const inner = it.task === null
+        ? renderInline(it.text, it.ctx)
+        : `<span class="tbox${it.task ? ' on' : ''}" aria-hidden="true"></span>${renderInline(it.text, it.ctx)}`;
       let body = inner;
       i++;
       if (i < items.length && items[i].indent > indent) {
@@ -7143,111 +7962,165 @@ function listHtml(items) {
   return build(0, items[0].indent)[0];
 }
 
-function md(src) {
-  if (!src) return '';
-  const lines = String(src).replace(/\r\n?/g, '\n').split('\n');
+/* ---------- 块 ---------- */
+function blockStart(line) {
+  return /^\s*(?:```|#{1,6}\s|>|[-*+]\s|\d+[.)]\s|<h[1-6]|<div|<blockquote|<ul|<ol|\$\$|\[\^[^\]]+\]:|\[TOC\]|\|)/.test(line);
+}
+
+function renderBlocks(lines, ctx) {
   const out = [];
   let i = 0;
-  const buf = [];
+  let para = [];
 
   const flushP = () => {
-    if (buf.length) { out.push(`<p>${inline(buf.join(' '))}</p>`); buf.length = 0; }
+    if (!para.length) return;
+    out.push(`<p>${renderInline(para.join('\n'), ctx)}</p>`);
+    para = [];
   };
 
   while (i < lines.length) {
     const line = lines[i];
 
+    // 代码围栏
     if (/^\s*```/.test(line)) {
       flushP();
-      const lang = (line.replace(/^\s*```/, '').trim() || '').slice(0, 14);
+      const info = line.replace(/^\s*```/, '').trim().slice(0, 24);
+      const lang = info.split(/\s+/)[0] || '';
       const code = [];
       i++;
       while (i < lines.length && !/^\s*```/.test(lines[i])) { code.push(lines[i]); i++; }
       i++;
-      out.push(`<pre class="md-code"${lang ? ` data-lang="${esc(lang)}"` : ''}><code>${esc(code.join('\n'))}</code></pre>`);
+      out.push(`<pre class="md-code"${lang ? ` data-lang="${esc(lang)}"` : ''}><code>${highlightCode(code.join('\n'), lang)}</code></pre>`);
+      continue;
+    }
+
+    // 4 空格缩进代码
+    if (/^ {4}\S/.test(line)) {
+      flushP();
+      const code = [];
+      while (i < lines.length && (/^ {4}/.test(lines[i]) || /^\s*$/.test(lines[i]))) {
+        code.push(lines[i].replace(/^ {4}/, ''));
+        i++;
+      }
+      while (code.length && !code[code.length - 1].trim()) code.pop();
+      out.push(`<pre class="md-code"><code>${highlightCode(code.join('\n'), '')}</code></pre>`);
       continue;
     }
 
     if (/^\s*$/.test(line)) { flushP(); i++; continue; }
 
-    // 写成 HTML 的标题（右键"标题"会存成这种）
+    // 数学块
+    if (/^\s*\$\$/.test(line)) {
+      flushP();
+      const body = [];
+      if (/^\s*\$\$.+\$\$\s*$/.test(line)) body.push(line.trim().replace(/^\$\$/, '').replace(/\$\$$/, ''));
+      else {
+        i++;
+        while (i < lines.length && !/^\s*\$\$/.test(lines[i])) { body.push(lines[i]); i++; }
+      }
+      i++;
+      out.push(mathHtml(body.join('\n'), true));
+      continue;
+    }
+
+    // [TOC]
+    if (/^\s*\[TOC\]\s*$/i.test(line)) {
+      flushP();
+      const heads = outlineOf(ctx.src);
+      out.push(heads.length
+        ? `<nav class="md-toc"><div class="md-toc-h">目录</div>${heads.map((h, k) => `<a class="md-toc-i lv-${h.level}" href="#mdh-${k}">${esc(h.text)}</a>`).join('')}</nav>`
+        : '<p class="md-toc-empty">（这篇还没有标题）</p>');
+      i++; continue;
+    }
+
+    // HTML 标题（右键排版存的）
     const hTag = /^\s*<h([1-6])(?:\s[^>]*)?>(.*?)<\/h\1>\s*$/i.exec(line);
     if (hTag) {
       flushP();
-      out.push(`<h${hTag[1]}>${inline(hTag[2])}</h${hTag[1]}>`);
+      const n = Number(hTag[1]);
+      out.push(`<h${n} id="mdh-${ctx.headSeq++}">${renderInline(hTag[2], ctx)}</h${n}>`);
       i++; continue;
     }
 
-    // 排版存下来的引用块：<blockquote>…</blockquote>，可能占多行
-    if (/^\s*<blockquote(?:\s[^>]*)?>/i.test(line)) {
+    // HTML 引用块 / 列表 / 对齐 div
+    const blockTag = /^\s*<(blockquote|div|p|ul|ol)(?:\s[^>]*)?>/i.exec(line);
+    if (blockTag) {
       flushP();
-      const open = line.match(/^\s*<blockquote(?:\s[^>]*)?>/i)[0];
-      const inner = [line.slice(open.length)];
-      while (!/<\/blockquote>\s*$/i.test(inner[inner.length - 1]) && i + 1 < lines.length) {
+      const rawTag = blockTag[1].toLowerCase();
+      const tag = rawTag === 'p' ? 'div' : rawTag;
+      const open = blockTag[0];
+      const buf = [line.slice(open.length)];
+      const closeRe = new RegExp(`</${tag}>\\s*$`, 'i');
+      while (!closeRe.test(buf[buf.length - 1]) && i + 1 < lines.length) {
         i++;
-        inner.push(lines[i]);
+        buf.push(lines[i]);
       }
-      const bodyTxt = inner.join('\n').replace(/<\/blockquote>\s*$/i, '');
-      out.push(`<blockquote>${inline(bodyTxt).replace(/\n/g, '<br>')}</blockquote>`);
+      const inner = buf.join('\n').replace(closeRe, '');
+      if (tag === 'ul' || tag === 'ol') {
+        out.push(`<${tag}>${renderInline(inner.replace(/\n+/g, ''), ctx)}</${tag}>`);
+      } else if (tag === 'div') {
+        const am = /text-align: *(left|center|right|justify)/i.exec(open)
+          || /align\s*=\s*["']?(left|center|right|justify)/i.exec(open);
+        const align = am ? am[1].toLowerCase() : '';
+        out.push(`<div class="md-al"${align ? ` style="text-align:${align}"` : ''}>${renderInline(inner.replace(/\n/g, ' '), ctx)}</div>`);
+      } else {
+        out.push(`<blockquote>${renderInline(inner.replace(/\n/g, ' '), ctx)}</blockquote>`);
+      }
       i++; continue;
     }
 
-    // 对齐段落：<div style="text-align:center">…</div>，可能占多行
-    if (/^\s*<div(?:\s[^>]*)?>/i.test(line)) {
-      flushP();
-      const open = line.match(/^\s*<div(\s[^>]*)?>/i)[0];
-      const alignM = /text-align:\s*(left|center|right|justify)/i.exec(open)
-        || /align\s*=\s*["']?(left|center|right|justify)/i.exec(open);
-      const align = alignM ? alignM[1].toLowerCase() : '';
-      const inner = [line.slice(open.length)];
-      while (!/<\/div>\s*$/i.test(inner[inner.length - 1]) && i + 1 < lines.length) {
-        i++;
-        inner.push(lines[i]);
-      }
-      const bodyTxt = inner.join('\n').replace(/<\/div>\s*$/i, '');
-      out.push(`<div class="md-al" style="text-align:${align || 'left'}">${inline(bodyTxt).replace(/\n/g, '<br>')}</div>`);
-      i++; continue;
-    }
-
+    // ATX 标题
     const atx = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
     if (atx) {
       flushP();
       const n = atx[1].length;
-      out.push(`<h${n}>${inline(atx[2])}</h${n}>`);
+      out.push(`<h${n} id="mdh-${ctx.headSeq++}">${renderInline(atx[2], ctx)}</h${n}>`);
       i++; continue;
     }
 
-    // setext：下一行是 === 或 ---
+    // setext
     if (line.trim() && i + 1 < lines.length && /^\s*(=+|-{2,})\s*$/.test(lines[i + 1])
-        && !/^\s*([-*+]|\d+[.)]|\||>|<)/.test(line)) {
+        && !blockStart(line)) {
       flushP();
       const n = /^\s*=/.test(lines[i + 1]) ? 1 : 2;
-      out.push(`<h${n}>${inline(line.trim())}</h${n}>`);
+      out.push(`<h${n} id="mdh-${ctx.headSeq++}">${renderInline(line.trim(), ctx)}</h${n}>`);
       i += 2; continue;
     }
 
+    // 引用 / 提示块
     if (/^\s*>\s?/.test(line)) {
       flushP();
-      const q = [];
-      while (i < lines.length && /^\s*>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
-      out.push(`<blockquote>${md(q.join('\n'))}</blockquote>`);
+      const inner = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+        inner.push(lines[i].replace(/^\s*>\s?/, ''));
+        i++;
+      }
+      const alert = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i.exec((inner[0] || '').trim());
+      if (alert) {
+        const kind = alert[1].toLowerCase();
+        const head = { note: '说明', tip: '提示', important: '重要', warning: '注意', caution: '当心' }[kind];
+        inner[0] = alert[2] || '';
+        out.push(`<div class="md-callout ${kind}"><div class="md-callout-h">${esc(head)}</div>${renderBlocks(inner, ctx)}</div>`);
+      } else {
+        out.push(`<blockquote>${renderBlocks(inner, ctx)}</blockquote>`);
+      }
       continue;
     }
 
-    // 表格：表头 + |---| 分隔行
+    // 表格
     if (/\|/.test(line) && i + 1 < lines.length) {
-      const head = listCells(line);
-      const sep = listCells(lines[i + 1]);
+      const head = splitRow(line);
+      const sep = splitRow(lines[i + 1]);
       if (head.length > 1 && sep.length >= head.length && sep.every((c) => /^:?-{2,}:?$/.test(c))) {
         flushP();
         const full = sep.length === head.length ? sep : head.map((_, k) => sep[k] || '---');
         const align = full.map((c) => (c.startsWith(':') && c.endsWith(':') ? 'center'
           : c.endsWith(':') ? 'right' : c.startsWith(':') ? 'left' : ''));
-        const cell = (tag, txt, k) => `<${tag}${align[k] ? ` style="text-align:${align[k]}"` : ''}>${inline(txt)}</${tag}>`;
+        const cell = (tagName, txt, k) => `<${tagName}${align[k] ? ` style="text-align:${align[k]}"` : ''}>${renderInline(txt, ctx)}</${tagName}>`;
         i += 2;
         const rows = [];
         while (i < lines.length && /\|/.test(lines[i]) && lines[i].trim()) {
-          const cells = listCells(lines[i]);
+          const cells = splitRow(lines[i]);
           rows.push(`<tr>${head.map((_, k) => cell('td', cells[k] || '', k)).join('')}</tr>`);
           i++;
         }
@@ -7256,6 +8129,26 @@ function md(src) {
       }
     }
 
+    // 定义列表
+    if (line.trim() && i + 1 < lines.length && /^\s*:\s+\S/.test(lines[i + 1])) {
+      flushP();
+      const parts = [];
+      while (i < lines.length && lines[i].trim()) {
+        const term = lines[i].trim();
+        i++;
+        const defs = [];
+        while (i < lines.length && /^\s*:\s+/.test(lines[i])) {
+          defs.push(lines[i].replace(/^\s*:\s+/, ''));
+          i++;
+        }
+        if (!defs.length) break;
+        parts.push(`<dt>${renderInline(term, ctx)}</dt>${defs.map((d) => `<dd>${renderInline(d, ctx)}</dd>`).join('')}`);
+      }
+      out.push(`<dl>${parts.join('')}</dl>`);
+      continue;
+    }
+
+    // 列表
     if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
       flushP();
       const items = [];
@@ -7263,39 +8156,84 @@ function md(src) {
         const m = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(lines[i]);
         if (!m) break;
         const task = /^\[([ xX])\]\s+(.*)$/.exec(m[3]);
+        const num = /^\d/.test(m[2]) ? Number(m[2].replace(/[.)]$/, '')) : 0;
         items.push({
           indent: m[1].replace(/\t/g, '    ').length,
           type: /^[-*+]$/.test(m[2]) ? 'ul' : 'ol',
+          num,
           task: task ? task[1].toLowerCase() === 'x' : null,
           text: task ? task[2] : m[3],
+          ctx,
         });
         i++;
       }
-      out.push(listHtml(items));
+      out.push(buildList(items));
       continue;
     }
 
     if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { flushP(); out.push('<hr/>'); i++; continue; }
 
     const bq = /^\s*@!\[([^\]\n]{0,160})\]\((note|journal|shelf|sticker):([^)@\s]+)(?:@(\d{10,}))?\)\s*$/.exec(line);
-    if (bq) {
-      flushP();
-      out.push(blockQuoteHtml(bq[2], bq[3], bq[1], bq[4]));
-      i++; continue;
-    }
+    if (bq) { flushP(); out.push(blockQuoteHtml(bq[2], bq[3], bq[1], bq[4])); i++; continue; }
 
-    buf.push(line.trim());
+    // 段落：一行接一行，直到空行或另一个块的开始
+    para.push(line);
     i++;
+    while (i < lines.length && lines[i].trim()
+      && !blockStart(lines[i])
+      && !/^\s*(?:=+|-{2,})\s*$/.test(lines[i])
+      && !/^\s*:\s+\S/.test(lines[i])) { para.push(lines[i]); i++; }
+    flushP();
   }
   flushP();
   return out.join('\n');
 }
 
+/* ---------- 脚注 ---------- */
+function footnotesHtml(ctx) {
+  if (!ctx.fnUsed.length) return '';
+  const items = ctx.fnUsed.map((id) => {
+    const body = ctx.fn.get(id) || '';
+    return `<li id="fn-${esc(slugOf(id))}">${renderInline(body, ctx)} <a class="md-fnback" href="#fnref-${esc(slugOf(id))}" aria-label="回到正文">↩</a></li>`;
+  }).join('');
+  return `<section class="md-fn"><div class="md-fn-h">脚注</div><ol>${items}</ol></section>`;
+}
+
+/* ---------- 对外 ---------- */
+function md(src) {
+  if (!src) return '';
+  const ctx = {
+    src: String(src).replace(/\r\n?/g, '\n'),
+    refs: new Map(),
+    fn: new Map(),
+    fnOrder: [],
+    fnNum: new Map(),
+    fnUsed: [],
+    headSeq: 0,
+  };
+  const lines = preprocessMd(ctx.src, ctx);
+  return renderBlocks(lines, ctx) + footnotesHtml(ctx);
+}
+
+/** 给标题/大纲用：去掉标签、引用 token、图片和强调符号，只留可读文字。 */
+function plainInline(src) {
+  return String(src || '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/@!?\[([^\]\n]{0,160})\]\((?:note|journal|shelf|sticker):[^)]*\)/g, '$1')
+    .replace(/\[\^[^\]]+\]/g, '')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/[*_~`#>|]/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
  * 大纲：从正文里找出所有标题，返回 [{ level, text, index }]。
- * index 是行号，Markdown 模式下点大纲可以直接把光标送到那一行。
- * 支持 1-6 级 # 标题、setext 标题、以及右键排版存下来的 <h1>-<h6>；
- * 代码块里的 # 不算标题。
+ * 支持 1-6 级 # 标题、setext 标题、右键排版存下来的 <h1>-<h6>；
+ * 代码块 / 脚注 / 链接定义里的内容不算标题。
  */
 function outlineOf(src) {
   const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
@@ -7305,6 +8243,8 @@ function outlineOf(src) {
     const line = lines[i];
     if (/^\s*```/.test(line)) { fence = !fence; continue; }
     if (fence) continue;
+    if (/^\s*<!--/.test(line)) { while (i < lines.length && !/-->/.test(lines[i])) i++; continue; }
+    if (/^\s*(?:\[\^[^\]]+\]:|\[[^\]]+\]:)/.test(line)) continue;
     const hTag = /^\s*<h([1-6])(?:\s[^>]*)?>(.*?)<\/h\1>\s*$/i.exec(line);
     if (hTag) {
       const text = plainInline(hTag[2]);
@@ -7325,6 +8265,175 @@ function outlineOf(src) {
     }
   }
   return out;
+}
+
+
+/* ==================== fluidseg.js ==================== */
+// fluidseg.js — 分段控件：一个会滑的墨块，带果冻般的回弹。
+//
+// 原来的 .seg 是"哪颗按钮带 .on 哪颗自己涂黑"，切一下就是硬切，圆角也和外面那层胶囊对不上。
+// 这里改成：容器里放一块 .fs-thumb，按钮透明，墨块负责移动。
+// 移动用欠阻尼弹簧（会稍微冲过头再收回来），同时横向撑开一点、纵向压一点，像水被推过去。
+// 不管点哪一颗，墨块都是"流"过去的，不是"跳"过去的。
+
+const SPRING_DECAY = 7.2;
+const SPRING_FREQ = 9.6;
+
+let snapShot = null;          // 跨重渲染续上动画：旧控件被换掉前记下墨块位置
+
+const buttonsOf = (el) => [...el.children].filter((n) => n.tagName === 'BUTTON');
+const labelOf = (el) => buttonsOf(el).map((b) => (b.textContent || '').trim()).join('|');
+
+/* 归一化的欠阻尼弹簧：0 → 1，中途最多冲过约 6%，然后收回来 */
+function spring(p) {
+  return 1 - Math.exp(-SPRING_DECAY * p) * Math.cos(SPRING_FREQ * p);
+}
+
+function decorate(el) {
+  if (!el || el.dataset.fluid === '1') return;
+  const btns = buttonsOf(el);
+  if (btns.length < 2) return;              // 只有一颗的"分段"没意义
+  el.dataset.fluid = '1';
+
+  const thumb = document.createElement('i');
+  thumb.className = 'fs-thumb';
+  thumb.setAttribute('aria-hidden', 'true');
+  el.insertBefore(thumb, el.firstChild);
+
+  const st = { x: 0, y: 0, w: 0, h: 0, raf: 0, busy: false };
+  const label = labelOf(el);
+
+  const paint = (x, y, w, h, sy = 1) => {
+    thumb.style.width = `${w}px`;
+    thumb.style.height = `${h}px`;
+    thumb.style.transform = `translate(${x}px, ${y}px) scaleY(${sy})`;
+    st.x = x; st.y = y; st.w = w; st.h = h;
+  };
+
+  const targetOf = () => {
+    const on = btns.find((b) => b.classList.contains('on'));
+    if (!on) return null;
+    const w = on.offsetWidth;
+    if (!w) return null;
+    return { x: on.offsetLeft, y: on.offsetTop, w, h: on.offsetHeight };
+  };
+
+  const snap = () => {
+    const t = targetOf();
+    if (!t) { thumb.style.opacity = '0'; st.w = 0; st.busy = false; return; }
+    thumb.style.opacity = '1';
+    paint(t.x, t.y, t.w, t.h, 1);
+    st.busy = false;
+  };
+
+  const flow = (quick, from) => {
+    const t = targetOf();
+    if (!t) return;
+    thumb.style.opacity = '1';
+    const start = from && from.w ? from : { x: st.x, w: st.w };
+    if (!start.w) { snap(); return; }
+    if (from) paint(start.x, start.y ?? st.y, start.w, start.h ?? st.h, 1);   // 先占住原位，别闪一帧空白
+    cancelAnimationFrame(st.raf);
+    const dist = Math.abs(t.x - start.x) + Math.abs(t.w - start.w);
+    const dur = quick ? 420 : 560;
+    const swell = Math.min(15, 4 + dist * 0.14);   // 走得越远，横着撑得越多
+    const t0 = performance.now();
+    st.busy = true;
+
+    const step = (now) => {
+      const raw = Math.min(1, (now - t0) / dur);
+      const p = spring(raw);
+      const x = start.x + (t.x - start.x) * p;
+      const base = start.w + (t.w - start.w) * p;
+      const bulge = swell * Math.sin(Math.PI * raw) * (1 - raw * 0.5);
+      const sy = 1 - 0.075 * Math.sin(Math.PI * Math.min(1, raw * 1.15));
+      paint(x, t.y, Math.max(1, base + bulge), t.h, sy);
+      if (raw < 1) { st.raf = requestAnimationFrame(step); return; }
+      paint(t.x, t.y, t.w, t.h, 1);
+      st.busy = false;
+    };
+    st.raf = requestAnimationFrame(step);
+  };
+
+  /* 点击：先记下墨块现在的样子（万一点完整页重渲染，新控件能接着滑），
+     再让按钮自己的处理跑，最后把墨块送过去。 */
+  el.addEventListener('click', (e) => {
+    if (!e.target.closest('button')) return;
+    const idx = btns.indexOf(e.target.closest('button'));
+    snapShot = { label, at: Date.now(), x: st.x, y: st.y, w: st.w, h: st.h, idx };
+    requestAnimationFrame(() => { if (el.isConnected) flow(true); });
+  }, true);
+
+  el.addEventListener('pointerdown', () => el.classList.add('fs-press'), true);
+  const release = () => el.classList.remove('fs-press');
+  el.addEventListener('pointerup', release, true);
+  el.addEventListener('pointercancel', release, true);
+  el.addEventListener('pointerleave', release, true);
+
+  /* 首次布局 / 字体换行 / 折叠展开后重新出现：直接摆正，不播动画 */
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => {
+      if (!el.isConnected) { ro.disconnect(); return; }
+      if (st.busy) return;
+      const t = targetOf();
+      if (!t) { thumb.style.opacity = '0'; st.w = 0; return; }
+      if (Math.abs(t.x - st.x) > 0.5 || Math.abs(t.w - st.w) > 0.5) snap();
+    });
+    ro.observe(el);
+  }
+
+  // 重渲染续动画：新控件和刚点过的那组标签一致，就从旧位置滑过去
+  const reuse = snapShot && snapShot.label === label && Date.now() - snapShot.at < 900;
+  const t = targetOf();
+  if (reuse && t) {
+    thumb.style.opacity = '1';
+    st.x = snapShot.x; st.y = snapShot.y; st.w = snapShot.w; st.h = snapShot.h;
+    flow(false, { x: snapShot.x, w: snapShot.w });
+    snapShot = null;
+  } else {
+    snap();
+  }
+}
+
+function scan(root) {
+  if (!root || root.nodeType !== 1) return;
+  if (root.matches && root.matches('.seg,.dir-seg')) decorate(root);
+  if (root.querySelectorAll) root.querySelectorAll('.seg,.dir-seg').forEach(decorate);
+}
+
+let started = false;
+
+function initFluidSegs() {
+  if (started) return;
+  started = true;
+  scan(document.body);
+
+  // 页面是整块重渲染的：新出现的分段控件顺手装饰一下
+  const mo = new MutationObserver((list) => {
+    for (const rec of list) {
+      for (const n of rec.addedNodes) if (n.nodeType === 1) scan(n);
+    }
+  });
+  mo.observe(document.body, { childList: true, subtree: true });
+
+  // 换窗口宽度、改阅读字号之后，墨块要重新对准
+  let raf = 0;
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      snapShot = null;
+      document.querySelectorAll('.seg[data-fluid="1"],.dir-seg[data-fluid="1"]').forEach((el) => {
+        const thumb = el.querySelector('.fs-thumb');
+        if (thumb) thumb.style.transition = 'none';
+        const on = [...el.children].find((n) => n.tagName === 'BUTTON' && n.classList.contains('on'));
+        if (thumb && on && on.offsetWidth) {
+          thumb.style.width = `${on.offsetWidth}px`;
+          thumb.style.height = `${on.offsetHeight}px`;
+          thumb.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+        }
+      });
+    });
+  });
 }
 
 
@@ -12194,6 +13303,9 @@ function fillRich(root, text) {
       img.src = m[6];
       img.alt = '';
       img.className = 'rich-img';
+      const alt = /^!\[([^\]]*)\]/.exec(m[0]);
+      const wm = /^\|(\d{1,4})$/.exec((alt?.[1] || '').trim());
+      if (wm) { img.dataset.w = wm[1]; img.style.width = `${Math.min(2000, Number(wm[1]))}px`; }
       cur().appendChild(img);
     } else if (m[3]) {                       // 引用 token
       if (m[1]) {
@@ -12255,7 +13367,10 @@ function richToText(root) {
       if (el.tagName === 'BR') { s += '\n'; continue; }
       if (el.tagName === 'IMG') {
         const src = el.getAttribute('src') || '';
-        if (src) s += `\n\n![](${src})\n\n`;
+        if (src) {
+          const w = Math.round(Number(el.dataset.w) || parseFloat(el.style.width) || 0);
+          s += `\n\n![${w > 0 ? `|${w}` : ''}](${src})\n\n`;
+        }
         continue;
       }
       const tag = el.tagName;
@@ -12267,16 +13382,16 @@ function richToText(root) {
         continue;
       }
       if (tag === 'UL' || tag === 'OL') {
+        const lower = tag.toLowerCase();
+        const start = tag === 'OL' ? Number(el.getAttribute('start')) || 1 : 0;
         nl();
-        let idx = 1;
+        s += `<${lower}${start > 1 ? ` start="${Math.min(9999, start)}"` : ''}>`;
         for (const li of el.children) {
           if (li.tagName !== 'LI') continue;
           const task = li.classList.contains('task') ? (li.querySelector('.tbox.on') ? '[x] ' : '[ ] ') : '';
-          const inner = ser(li).replace(/\s+/g, ' ').trim();
-          s += `${tag === 'OL' ? `${idx}.` : '-'} ${task}${inner}\n`;
-          idx++;
+          s += `<li>${task}${ser(li).replace(/\n+$/, '').replace(/\n/g, '<br>')}</li>`;
         }
-        s += '\n';
+        s += `</${lower}>\n`;
         continue;
       }
       if (tag === 'BLOCKQUOTE') {
@@ -12816,7 +13931,40 @@ function openMentionTarget(kind, id, ctx, fromNote = null, hitText = '') {
 }
 
 /** 在 contenteditable 里接住 @ 与 /：@ 只选同类，/ 先选类型。 */
-function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = {}) {
+function insertTextAt(el, text) {
+  el.focus();
+  const sel = window.getSelection();
+  if (savedRange && el.contains(savedRange.startContainer)) {
+    sel.removeAllRanges();
+    sel.addRange(savedRange);
+  }
+  document.execCommand('insertText', false, text);
+  savedRange = null;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function insertRichHtml(el, html) {
+  if (!el || !html) return;
+  el.focus();
+  const sel = window.getSelection();
+  if (savedRange && el.contains(savedRange.startContainer)) {
+    sel.removeAllRanges();
+    sel.addRange(savedRange);
+  }
+  const cur = sel.rangeCount ? sel.getRangeAt(0) : null;
+  if (cur && el.contains(cur.startContainer)) {
+    cur.deleteContents();
+    const frag = cur.createContextualFragment(html);
+    cur.insertNode(frag);
+    cur.collapse(false);
+  } else {
+    el.insertAdjacentHTML('beforeend', html);
+  }
+  savedRange = null;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note', paste = true } = {}) {
   if (!el) return;
   const onSel = () => {
     if (!el.isConnected) { document.removeEventListener('selectionchange', onSel); return; }
@@ -12837,6 +13985,26 @@ function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = 
           onChange?.();
         },
       });
+    } else if (e.key === '[') {
+      // 自动补全双链：已经打了一个 [ 时再打一个，就把前一个吞掉换成 [[标题]]
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const r = sel.getRangeAt(0);
+      if (!r.collapsed || r.startContainer.nodeType !== 3) return;
+      const before = String(r.startContainer.nodeValue || '').slice(0, r.startOffset);
+      if (!before.endsWith('[')) return;
+      e.preventDefault();
+      const nr = r.cloneRange();
+      nr.setStart(r.startContainer, r.startOffset - 1);
+      nr.deleteContents();
+      saveRange(el);
+      openRefPicker('note', {
+        exclude: excludeNote,
+        onPick: (it) => {
+          insertTextAt(el, `[[${it.display}]]`);
+          onChange?.();
+        },
+      });
     } else if (e.key === '/') {
       e.preventDefault();
       saveRange(el);
@@ -12851,6 +14019,7 @@ function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = 
       });
     }
   });
+  if (!paste) return;
   el.addEventListener('paste', (e) => {
     const text = e.clipboardData?.getData('text/plain');
     if (text == null) return;
@@ -12858,6 +14027,379 @@ function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = 
     saveRange(el);
     el.focus();
     document.execCommand('insertText', false, text);
+    onChange?.();
+  });
+}
+
+
+/* ==================== paste.js ==================== */
+// paste.js — 粘贴时给两个选择：只留文字，或者保留（并清洗）格式。
+// 从网页 / Word 粘进来的 HTML 先过一遍白名单，再决定是塞回富文本还是转成 Markdown。
+
+
+const BLOCK = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'BLOCKQUOTE', 'UL', 'OL', 'LI', 'TABLE', 'THEAD', 'TBODY', 'TR', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HR', 'FIGURE', 'FIGCAPTION']);
+
+function attr(el, name) {
+  return el.getAttribute ? (el.getAttribute(name) || '') : '';
+}
+
+function cleanUrl(u) {
+  const s = String(u || '').trim();
+  if (/^(https?:\/\/|mailto:)/i.test(s)) return s;
+  if (/^data:image\//i.test(s)) return s;
+  if (/^\/(?!\/)/.test(s) || /^#/.test(s)) return s;
+  return '';
+}
+
+function styleOf(el) {
+  return el.style || {};
+}
+
+/** Word 常用 <span style="font-weight:700"> 而不是 <b>，这里补回来。 */
+function inlineWrap(el, html) {
+  if (!html) return '';
+  let out = html;
+  const st = styleOf(el);
+  const weight = String(st.fontWeight || '').toLowerCase();
+  if (weight === 'bold' || Number(weight) >= 600) out = `<b>${out}</b>`;
+  if (String(st.fontStyle || '').toLowerCase() === 'italic') out = `<i>${out}</i>`;
+  if (/underline/.test(String(st.textDecoration || st.textDecorationLine || ''))) out = `<u>${out}</u>`;
+  return out;
+}
+
+function isBold(el) {
+  const st = styleOf(el);
+  const weight = String(st.fontWeight || '').toLowerCase();
+  return weight === 'bold' || Number(weight) >= 600;
+}
+
+/* ---------- HTML -> 混合富文本 ---------- */
+
+function hybridWalk(node, ctx) {
+  let out = '';
+  for (const child of node.childNodes) {
+    if (child.nodeType === 3) {
+      out += esc(child.nodeValue.replace(/\u00a0/g, ' '));
+      continue;
+    }
+    if (child.nodeType !== 1) continue;
+    const el = child;
+    const tag = el.tagName;
+    if (tag === 'BR') { out += '<br>'; continue; }
+    if (tag === 'IMG') {
+      const src = cleanUrl(attr(el, 'src'));
+      if (src) {
+        const w = Math.round(Number(attr(el, 'width')) || 0);
+        out += `<img class="rich-img" src="${esc(src)}" alt=""${w > 0 ? ` data-w="${Math.min(2000, w)}" style="width:${Math.min(2000, w)}px"` : ''}>`;
+      }
+      continue;
+    }
+    const inner = hybridWalk(el, ctx);
+    if (/^H[1-6]$/.test(tag)) {
+      out += `\n<h${tag[1]}>${inner}</h${tag[1]}>\n`;
+      continue;
+    }
+    if (tag === 'BLOCKQUOTE') { out += `\n<blockquote>${inner}</blockquote>\n`; continue; }
+    if (tag === 'UL' || tag === 'OL') {
+      const start = tag === 'OL' ? Number(attr(el, 'start')) || 1 : 0;
+      let list = `<${tag.toLowerCase()}${start > 1 ? ` start="${start}"` : ''}>`;
+      for (const li of el.children) {
+        if (li.tagName !== 'LI') continue;
+        list += `<li>${hybridWalk(li, ctx)}</li>`;
+      }
+      out += `\n${list}</${tag.toLowerCase()}>\n`;
+      continue;
+    }
+    if (tag === 'TABLE') {
+      out += `\n\n${tableToMd(el)}\n\n`;
+      continue;
+    }
+    if (tag === 'PRE') {
+      const code = el.textContent.replace(/\n+$/, '');
+      out += `\n<pre>${esc(code)}</pre>\n`;
+      continue;
+    }
+    if (tag === 'HR') { out += '\n---\n'; continue; }
+    if (/^(B|STRONG)$/.test(tag)) { out += `<b>${inner}</b>`; continue; }
+    if (/^(I|EM)$/.test(tag)) { out += `<i>${inner}</i>`; continue; }
+    if (tag === 'U') { out += `<u>${inner}</u>`; continue; }
+    if (/^(S|DEL|STRIKE)$/.test(tag)) { out += `<s>${inner}</s>`; continue; }
+    if (tag === 'MARK') { out += `<mark>${inner}</mark>`; continue; }
+    if (tag === 'CODE') { out += `<code>${inner}</code>`; continue; }
+    if (tag === 'SUP') { out += `<sup>${inner}</sup>`; continue; }
+    if (tag === 'SUB') { out += `<sub>${inner}</sub>`; continue; }
+    if (tag === 'A') {
+      const href = cleanUrl(attr(el, 'href'));
+      out += href ? `<a href="${esc(href)}">${inner}</a>` : inner;
+      continue;
+    }
+    if (tag === 'FONT') {
+      const st = cleanRichStyle('', {
+        color: attr(el, 'color') || '',
+        'font-size': attr(el, 'size') ? '' : '',
+      });
+      out += st ? `<span style="${st}">${inner}</span>` : inner;
+      continue;
+    }
+    if (tag === 'SPAN') {
+      const st = cleanRichStyle(attr(el, 'style') || '');
+      const wrapped = inlineWrap(el, inner);
+      out += st && !isBold(el) ? `<span style="${st}">${wrapped}</span>` : wrapped;
+      continue;
+    }
+    if (BLOCK.has(tag)) {
+      out += `${/^(P|DIV|LI|SECTION|ARTICLE|HEADER|FOOTER|FIGURE|FIGCAPTION)$/.test(tag) ? '<br>' : ''}${inner}`;
+      continue;
+    }
+    out += inner;
+  }
+  return out;
+}
+
+function tableToMd(table) {
+  const rows = [...table.querySelectorAll('tr')];
+  if (!rows.length) return '';
+  const cells = (tr) => [...tr.children].filter((c) => /^(TD|TH)$/.test(c.tagName))
+    .map((c) => c.textContent.replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim());
+  const head = cells(rows[0]);
+  const width = Math.max(head.length, ...rows.map((r) => cells(r).length));
+  const pad = (arr) => arr.concat(Array(Math.max(0, width - arr.length)).fill(''));
+  const line = (arr) => `| ${pad(arr).join(' | ')} |`;
+  const body = rows.slice(1).map((r) => line(cells(r))).join('\n');
+  return `${line(head)}\n| ${Array(width).fill('---').join(' | ')} |${body ? `\n${body}` : ''}`;
+}
+
+/* ---------- HTML -> Markdown ---------- */
+
+function mdEscape(s) {
+  return String(s || '').replace(/[\\`*_[\]<>]/g, (c) => `\\${c}`);
+}
+
+function mdWalk(node, ctx) {
+  let out = '';
+  for (const child of node.childNodes) {
+    if (child.nodeType === 3) {
+      const t = child.nodeValue.replace(/\u00a0/g, ' ').replace(/[ \t\r\n]+/g, ' ');
+      if (t.trim() || out.endsWith(' ')) out += mdEscape(t);
+      else if (t && !out.endsWith(' ')) out += ' ';
+      continue;
+    }
+    if (child.nodeType !== 1) continue;
+    const el = child;
+    const tag = el.tagName;
+    if (tag === 'BR') { out += '  \n'; continue; }
+    if (tag === 'IMG') {
+      const src = cleanUrl(attr(el, 'src'));
+      if (src) out += `![${mdEscape(attr(el, 'alt'))}](${src})`;
+      continue;
+    }
+    if (/^H[1-6]$/.test(tag)) {
+      out += `\n\n${'#'.repeat(Number(tag[1]))} ${mdWalk(el, ctx).trim()}\n\n`;
+      continue;
+    }
+    if (tag === 'BLOCKQUOTE') {
+      const inner = mdWalk(el, ctx).trim().split('\n').map((l) => `> ${l}`).join('\n');
+      out += `\n\n${inner}\n\n`;
+      continue;
+    }
+    if (tag === 'UL' || tag === 'OL') {
+      const ordered = tag === 'OL';
+      let n = ordered ? Number(attr(el, 'start')) || 1 : 1;
+      let block = '';
+      for (const li of el.children) {
+        if (li.tagName !== 'LI') continue;
+        const body = mdWalk(li, ctx).trim().replace(/\n{2,}/g, '\n');
+        block += `${ordered ? `${n}.` : '-'} ${body.replace(/\n/g, '\n   ')}\n`;
+        n++;
+      }
+      out += `\n\n${block}\n`;
+      continue;
+    }
+    if (tag === 'TABLE') { out += `\n\n${tableToMd(el)}\n\n`; continue; }
+    if (tag === 'PRE') { out += `\n\n\`\`\`\n${el.textContent.replace(/\n+$/, '')}\n\`\`\`\n\n`; continue; }
+    if (tag === 'HR') { out += '\n\n---\n\n'; continue; }
+    if (tag === 'CODE') { out += `\`${el.textContent.replace(/`/g, '\\`')}\``; continue; }
+    if (/^(B|STRONG)$/.test(tag)) { out += `**${mdWalk(el, ctx)}**`; continue; }
+    if (/^(I|EM)$/.test(tag)) { out += `*${mdWalk(el, ctx)}*`; continue; }
+    if (tag === 'U') { out += `<u>${mdWalk(el, ctx)}</u>`; continue; }
+    if (/^(S|DEL|STRIKE)$/.test(tag)) { out += `~~${mdWalk(el, ctx)}~~`; continue; }
+    if (tag === 'MARK') { out += `==${mdWalk(el, ctx)}==`; continue; }
+    if (tag === 'SUP') { out += `^${mdWalk(el, ctx)}^`; continue; }
+    if (tag === 'SUB') { out += `~${mdWalk(el, ctx)}~`; continue; }
+    if (tag === 'A') {
+      const href = cleanUrl(attr(el, 'href'));
+      const text = mdWalk(el, ctx).trim();
+      out += href ? `[${text || href}](${href})` : text;
+      continue;
+    }
+    if (tag === 'SPAN') {
+      const st = styleOf(el);
+      const weight = String(st.fontWeight || '').toLowerCase();
+      let inner = mdWalk(el, ctx);
+      if (weight === 'bold' || Number(weight) >= 600) inner = `**${inner}**`;
+      if (String(st.fontStyle || '').toLowerCase() === 'italic') inner = `*${inner}*`;
+      if (/underline/.test(String(st.textDecoration || ''))) inner = `<u>${inner}</u>`;
+      out += inner;
+      continue;
+    }
+    if (/^(P|DIV|SECTION|ARTICLE|HEADER|FOOTER|FIGURE|FIGCAPTION|LI)$/.test(tag)) {
+      out += `\n${mdWalk(el, ctx).trim()}\n`;
+      continue;
+    }
+    out += mdWalk(el, ctx);
+  }
+  return out;
+}
+
+function htmlToMarkdown(html) {
+  const host = document.createElement('div');
+  host.innerHTML = String(html || '');
+  host.querySelectorAll('style,script,meta,link,title,o\\:p').forEach((n) => n.remove());
+  const body = host.querySelector('body') || host;
+  return mdWalk(body, {})
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function htmlToHybrid(html) {
+  const host = document.createElement('div');
+  host.innerHTML = String(html || '');
+  host.querySelectorAll('style,script,meta,link,title,o\\:p').forEach((n) => n.remove());
+  const body = host.querySelector('body') || host;
+  let out = hybridWalk(body, {});
+  out = out.replace(/(<br>\s*){3,}/g, '<br><br>').replace(/^(<br>\s*)+|<br>\s*$/g, '');
+  // 再过一遍白名单：粘贴来源不可信
+  const tpl = document.createElement('template');
+  tpl.innerHTML = out;
+  const clean = (node) => {
+    [...node.childNodes].forEach((n) => {
+      if (n.nodeType !== 1) return;
+      if (n.tagName === 'IMG') {
+        if (!cleanUrl(n.getAttribute('src'))) n.remove();
+        return;
+      }
+      const tag = n.tagName === 'P' ? 'DIV' : n.tagName;
+      if (tag === 'HR') return;
+      const open = `<${tag.toLowerCase()}${n.getAttribute('style') ? ` style="${n.getAttribute('style')}"` : ''}>`;
+      const safeOpen = sanitizeTag(open);
+      if (!safeOpen) {
+        // 不认识的标签：拆掉标签留文字
+        const frag = document.createDocumentFragment();
+        while (n.firstChild) frag.appendChild(n.firstChild);
+        n.replaceWith(frag);
+        clean(node);
+        return;
+      }
+      clean(n);
+    });
+  };
+  clean(tpl.content);
+  return tpl.innerHTML;
+}
+
+/* ---------- 小选择框 ---------- */
+
+let ppPop = null;
+
+function closePpPop() {
+  if (ppPop) { ppPop.remove(); ppPop = null; }
+}
+
+function askPasteMode(x, y, { markdown = false } = {}) {
+  closePpPop();
+  return new Promise((resolve) => {
+    ppPop = document.createElement('div');
+    ppPop.className = 'paste-pop';
+    ppPop.innerHTML = `
+      <div class="pp-h">${icon('paste', 12)}<span>粘贴</span></div>
+      <button type="button" data-p="text">${icon('notes', 13)}<b>只留文字</b><em>丢掉字体和标题</em></button>
+      <button type="button" data-p="format">${icon('mark', 13)}<b>${markdown ? '转成 Markdown' : '保留格式'}</b><em>${markdown ? '标题、列表、粗体变成 md 语法' : '标题、粗体、列表、引用'}</em></button>
+      <button type="button" class="pp-x" aria-label="取消">取消</button>`;
+    document.body.appendChild(ppPop);
+    const w = ppPop.offsetWidth || 240;
+    const h = ppPop.offsetHeight || 160;
+    ppPop.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, x))}px`;
+    ppPop.style.top = `${Math.max(8, Math.min(window.innerHeight - h - 8, y))}px`;
+    const done = (v) => {
+      document.removeEventListener('keydown', onKey, true);
+      closePpPop();
+      resolve(v);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(''); } };
+    document.addEventListener('keydown', onKey, true);
+    ppPop.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => done(b.dataset.p); });
+    ppPop.querySelector('.pp-x').onclick = () => done('');
+  });
+}
+
+function caretPoint() {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return { x: window.innerWidth / 2, y: 120 };
+  const r = sel.getRangeAt(0).cloneRange();
+  r.collapse(false);
+  const rect = r.getBoundingClientRect();
+  if (!rect || (!rect.width && !rect.height)) return { x: window.innerWidth / 2, y: 120 };
+  return { x: rect.left, y: rect.bottom + 8 };
+}
+
+/* ---------- 绑定 ---------- */
+
+function attachRichPaste(el, { onChange } = {}) {
+  el.addEventListener('paste', async (e) => {
+    const cd = e.clipboardData;
+    if (!cd) return;
+    const html = cd.getData('text/html');
+    const text = cd.getData('text/plain');
+    if (!html || !text) {
+      if (text != null) {
+        e.preventDefault();
+        el.focus();
+        document.execCommand('insertText', false, text);
+        onChange?.();
+      }
+      return;
+    }
+    e.preventDefault();
+    const rich = /<(h[1-6]|p|div|ul|ol|li|table|blockquote|b|strong|i|em|pre)\b/i.test(html);
+    if (!rich) {
+      el.focus();
+      document.execCommand('insertText', false, text);
+      onChange?.();
+      return;
+    }
+    const p = caretPoint();
+    const mode = await askPasteMode(p.x, p.y);
+    if (!mode) return;
+    el.focus();
+    if (mode === 'text') {
+      document.execCommand('insertText', false, text);
+    } else {
+      const clean = htmlToHybrid(html);
+      if (clean) insertRichHtml(el, clean);
+      else document.execCommand('insertText', false, text);
+    }
+    onChange?.();
+  });
+}
+
+function attachMdPaste(ta, { onChange } = {}) {
+  ta.addEventListener('paste', async (e) => {
+    const cd = e.clipboardData;
+    if (!cd) return;
+    const html = cd.getData('text/html');
+    const text = cd.getData('text/plain');
+    if (!html || !text) return;
+    const rich = /<(h[1-6]|p|div|ul|ol|li|table|blockquote|b|strong|i|em|pre)\b/i.test(html);
+    if (!rich) return;
+    e.preventDefault();
+    const p = caretPoint();
+    const mode = await askPasteMode(p.x, p.y, { markdown: true });
+    if (!mode) return;
+    const insert = mode === 'format' ? htmlToMarkdown(html) : text;
+    const s = ta.selectionStart;
+    const t = ta.selectionEnd;
+    ta.setRangeText(insert, s, t, 'end');
     onChange?.();
   });
 }
@@ -13199,6 +14741,629 @@ function toggleMomentPanel() {
 }
 
 
+/* ==================== revs.js ==================== */
+// revs.js — 版本时光机：笔记的历史快照。
+// 快照存在 note.revs 里，随笔记一起走（本地/云同步都带着），有上限。
+
+
+const REV_DEFAULTS = { enabled: true, minutes: 5, chars: 300, limit: 20 };
+
+function revOpts() {
+  const raw = (S.vault.settings || {}).rev || {};
+  const num = (v, d, min, max) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : d;
+  };
+  return {
+    enabled: raw.enabled !== false,
+    minutes: num(raw.minutes, REV_DEFAULTS.minutes, 1, 240),
+    chars: num(raw.chars, REV_DEFAULTS.chars, 20, 10000),
+    limit: num(raw.limit, REV_DEFAULTS.limit, 3, 200),
+  };
+}
+
+function setRevOpts(patch) {
+  saveSettings({ rev: { ...revOpts(), ...patch } });
+}
+
+function wordsOf(text) {
+  return String(text || '').replace(/\s+/g, '').length;
+}
+
+function noteRevs(note) {
+  return [...((note && note.revs) || [])].sort((a, b) => b.at - a.at);
+}
+
+/**
+ * 生成一份快照（不落盘）。内容与最新一份完全一样时返回 null。
+ * 返回新的 revs 数组。
+ */
+function pushRev(note, why, { force = false } = {}) {
+  const body = String((note && note.body) || '');
+  const title = String((note && note.title) || '');
+  const prev = (note && note.revs) || [];
+  const head = prev[0];
+  if (!force && head && head.body === body && (head.title || '') === title) return null;
+  if (!body.trim() && !title.trim()) return null;
+  const rev = {
+    id: uid(),
+    at: Date.now(),
+    why: why || '自动',
+    title,
+    body,
+    words: wordsOf(body),
+  };
+  const limit = Math.max(1, revOpts().limit);
+  return [rev, ...prev].slice(0, limit);
+}
+
+/** 存一份快照并返回更新后的笔记（内容没变就不写）。 */
+function saveRev(note, why, opts) {
+  const revs = pushRev(note, why, opts);
+  if (!revs) return note;
+  return put('notes', { ...note, revs });
+}
+
+/** 与当前正文相比，多了/少了多少字（粗略，够用）。 */
+function revDelta(note, rev) {
+  return wordsOf(rev.body) - wordsOf((note && note.body) || '');
+}
+
+function clearRevs(note) {
+  return put('notes', { ...note, revs: [] });
+}
+
+
+/* ==================== findbar.js ==================== */
+// findbar.js — 笔记内查找 / 替换（富文本与 Markdown 两种编辑面）。
+// 支持区分大小写、全词、正则；替换支持 $1 这类分组引用。
+
+
+const FIND_CLOSERS = new Set();
+
+/** 关掉页面上所有的查找条（换笔记、进全屏前用）。 */
+function closeFindBars() {
+  [...FIND_CLOSERS].forEach((fn) => fn());
+}
+
+const HILITE = 'note-find';
+const HILITE_CUR = 'note-find-cur';
+
+function clearHighlights() {
+  try {
+    if (window.CSS && CSS.highlights) { CSS.highlights.delete(HILITE); CSS.highlights.delete(HILITE_CUR); }
+  } catch { /* ignore */ }
+}
+
+function textNodes(root) {
+  const nodes = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = walker.nextNode())) {
+    if (!n.nodeValue) continue;
+    const p = n.parentElement;
+    if (p && p.closest('.mention, .mention-bq, .mde, .md-hint, .note-toc, .findbar')) continue;
+    nodes.push(n);
+  }
+  return nodes;
+}
+
+function buildRe(q, opts) {
+  if (!q) return null;
+  const flags = opts.caseSensitive ? 'g' : 'gi';
+  const src = opts.regex ? q : q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const finalSrc = opts.wholeWord ? `\\b(?:${src})\\b` : src;
+  try { return new RegExp(finalSrc, flags); } catch { return null; }
+}
+
+function openFindBar({ mode = 'rich', el, pane, onChange } = {}) {
+  const already = document.querySelector('.findbar');
+  if (already) { already.querySelector('.fb-q')?.focus(); already.querySelector('.fb-q')?.select(); return null; }
+
+  const bar = document.createElement('div');
+  bar.className = 'findbar';
+  bar.innerHTML = `
+    <div class="fb-row">
+      <input class="fb-q" placeholder="在正文里找…" aria-label="查找" spellcheck="false">
+      <span class="fb-n">0/0</span>
+      <button type="button" class="fb-ic" data-fb="prev" title="上一个 ⇧↵">${icon('arrowUp', 13)}</button>
+      <button type="button" class="fb-ic" data-fb="next" title="下一个 ↵">${icon('arrowDown', 13)}</button>
+      <span class="fb-sep"></span>
+      <button type="button" class="fb-tog" data-fb="case" title="区分大小写">Aa</button>
+      <button type="button" class="fb-tog" data-fb="word" title="全词匹配"><span class="fb-w">ab</span></button>
+      <button type="button" class="fb-tog" data-fb="regex" title="正则表达式">.*</button>
+      <button type="button" class="fb-ic fb-close" data-fb="close" title="关闭 esc">${icon('x', 13)}</button>
+    </div>
+    <div class="fb-row fb-rep">
+      <input class="fb-r" placeholder="替换为…" aria-label="替换" spellcheck="false">
+      <button type="button" class="fb-btn" data-fb="rep1">替换</button>
+      <button type="button" class="fb-btn" data-fb="repAll">全部替换</button>
+    </div>`;
+  document.body.appendChild(bar);
+
+  const qEl = bar.querySelector('.fb-q');
+  const rEl = bar.querySelector('.fb-r');
+  const nEl = bar.querySelector('.fb-n');
+  const opts = { caseSensitive: false, wholeWord: false, regex: false };
+  let matches = [];
+  let cur = 0;
+  let invalid = false;
+
+  const hls = () => !!(window.CSS && CSS.highlights && typeof Highlight === 'function');
+
+  const paintRich = () => {
+    clearHighlights();
+    if (!matches.length || !hls() || mode !== 'rich') return;
+    const ranges = matches.slice(0, 800).map((m) => {
+      const r = document.createRange();
+      try { r.setStart(m.node, m.start); r.setEnd(m.node, m.end); } catch { return null; }
+      return r;
+    }).filter(Boolean);
+    if (ranges.length) CSS.highlights.set(HILITE, new Highlight(...ranges));
+    const m = matches[cur];
+    if (m) {
+      const r = document.createRange();
+      try { r.setStart(m.node, m.start); r.setEnd(m.node, m.end); CSS.highlights.set(HILITE_CUR, new Highlight(r)); } catch { /* ignore */ }
+    }
+  };
+
+  const paintMd = () => {
+    clearHighlights();
+    if (!matches.length) return;
+    const m = matches[cur];
+    if (m) { pane?.selectRange?.(m.start, m.end); }
+    if (!hls() || !pane?.previewEl) return;
+    const q = qEl.value;
+    if (opts.regex) return;
+    const nodes = textNodes(pane.previewEl);
+    const ranges = [];
+    const needle = opts.caseSensitive ? q : q.toLowerCase();
+    nodes.forEach((n) => {
+      const hay = opts.caseSensitive ? n.nodeValue : n.nodeValue.toLowerCase();
+      let at = hay.indexOf(needle);
+      while (at >= 0 && ranges.length < 600) {
+        const r = document.createRange();
+        r.setStart(n, at);
+        r.setEnd(n, at + needle.length);
+        ranges.push(r);
+        at = hay.indexOf(needle, at + needle.length);
+      }
+    });
+    if (ranges.length) CSS.highlights.set(HILITE, new Highlight(...ranges));
+  };
+
+  const paintCount = () => {
+    nEl.textContent = invalid ? '!' : `${matches.length ? cur + 1 : 0}/${matches.length}`;
+    nEl.classList.toggle('bad', invalid);
+  };
+
+  const searchRich = () => {
+    matches = [];
+    const re = buildRe(qEl.value, opts);
+    invalid = !!qEl.value && !re;
+    if (re) {
+      textNodes(el).forEach((node) => {
+        const s = node.nodeValue;
+        re.lastIndex = 0;
+        let m;
+        while ((m = re.exec(s))) {
+          if (!m[0]) { re.lastIndex++; continue; }
+          matches.push({ node, start: m.index, end: m.index + m[0].length });
+          if (matches.length > 1500) break;
+        }
+      });
+    }
+    cur = Math.min(cur, Math.max(0, matches.length - 1));
+    paintRich();
+    paintCount();
+  };
+
+  const searchMd = () => {
+    matches = [];
+    const re = buildRe(qEl.value, opts);
+    invalid = !!qEl.value && !re;
+    if (re) {
+      const s = pane ? pane.text() : '';
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(s))) {
+        if (!m[0]) { re.lastIndex++; continue; }
+        matches.push({ start: m.index, end: m.index + m[0].length });
+        if (matches.length > 1500) break;
+      }
+    }
+    cur = Math.min(cur, Math.max(0, matches.length - 1));
+    paintMd();
+    paintCount();
+  };
+
+  const search = () => (mode === 'rich' ? searchRich() : searchMd());
+
+  const step = (d) => {
+    if (!matches.length) return;
+    cur = (cur + d + matches.length) % matches.length;
+    if (mode === 'rich') {
+      paintRich();
+      const m = matches[cur];
+      const box = m.node.parentElement;
+      box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      box?.classList.add('toc-hit');
+      setTimeout(() => box?.classList.remove('toc-hit'), 1200);
+    } else {
+      paintMd();
+    }
+    paintCount();
+  };
+
+  const replaceCurrent = () => {
+    if (!matches.length) { toast('没有可替换的命中'); return; }
+    const m = matches[cur];
+    const rep = rEl.value;
+    if (mode === 'rich') {
+      const node = m.node;
+      const s = node.nodeValue;
+      let next;
+      if (opts.regex) {
+        const re = buildRe(qEl.value, { ...opts });
+        if (!re) return;
+        re.lastIndex = 0;
+        const one = new RegExp(re.source, re.flags.replace('g', ''));
+        next = s.slice(0, m.start) + s.slice(m.start, m.end).replace(one, rep) + s.slice(m.end);
+      } else {
+        next = s.slice(0, m.start) + rep + s.slice(m.end);
+      }
+      node.nodeValue = next;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    } else {
+      const s = pane.text();
+      const re = buildRe(qEl.value, { ...opts });
+      const one = re ? new RegExp(re.source, re.flags.replace('g', '')) : null;
+      const mid = one ? s.slice(m.start, m.end).replace(one, rep) : rep;
+      pane.setText(s.slice(0, m.start) + mid + s.slice(m.end));
+    }
+    onChange?.();
+    search();
+    paintCount();
+  };
+
+  const replaceAll = () => {
+    if (!qEl.value) return;
+    const re = buildRe(qEl.value, opts);
+    if (!re) return;
+    let n = 0;
+    if (mode === 'rich') {
+      textNodes(el).forEach((node) => {
+        const s = node.nodeValue;
+        re.lastIndex = 0;
+        if (!re.test(s)) return;
+        re.lastIndex = 0;
+        const next = s.replace(re, (...args) => { n++; return rEl.value.replace(/\$(\d)/g, (_, k) => args[Number(k)] || ''); });
+        if (next !== s) node.nodeValue = next;
+      });
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    } else {
+      const s = pane.text();
+      pane.setText(s.replace(re, (...args) => { n++; return rEl.value.replace(/\$(\d)/g, (_, k) => args[Number(k)] || ''); }));
+    }
+    onChange?.();
+    search();
+    toast(`替换了 ${n} 处`);
+  };
+
+  const refresh = debounce(() => { cur = 0; search(); }, 120);
+
+  qEl.addEventListener('input', refresh);
+  rEl.addEventListener('input', () => { /* 只影响替换按钮 */ });
+  qEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); if (e.shiftKey) step(-1); else step(1); }
+  });
+  bar.querySelectorAll('[data-fb]').forEach((b) => {
+    const k = b.dataset.fb;
+    b.onclick = () => {
+      if (k === 'next') step(1);
+      else if (k === 'prev') step(-1);
+      else if (k === 'close') close();
+      else if (k === 'rep1') replaceCurrent();
+      else if (k === 'repAll') replaceAll();
+      else if (k === 'case' || k === 'word' || k === 'regex') {
+        const map = { case: 'caseSensitive', word: 'wholeWord', regex: 'regex' };
+        opts[map[k]] = !opts[map[k]];
+        b.classList.toggle('on', opts[map[k]]);
+        search();
+      }
+    };
+  });
+
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); qEl.focus(); qEl.select(); }
+  };
+  document.addEventListener('keydown', onKey, true);
+
+  function close() {
+    document.removeEventListener('keydown', onKey, true);
+    clearHighlights();
+    bar.remove();
+    FIND_CLOSERS.delete(close);
+  }
+
+  FIND_CLOSERS.add(close);
+  setTimeout(() => qEl.focus(), 30);
+  return { el: bar, close, search };
+}
+
+
+/* ==================== exportdoc.js ==================== */
+// exportdoc.js — 把一篇笔记导出成自包含 HTML，或者直接打印 / 存 PDF。
+// 不联网、不引外部字体；图片是 data URL，跟着文件走。
+
+
+const PAPER_CSS = `
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:#f7f4ed;color:#2a2620;
+  font-family:"Noto Serif SC","Songti SC","STSong","SimSun",Georgia,serif;
+  font-size:16px;line-height:1.9;-webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:720px;margin:0 auto;padding:64px 28px 96px}
+.kicker{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;letter-spacing:.18em;color:#8a8175}
+h1.title{font-size:34px;line-height:1.3;font-weight:500;letter-spacing:-.02em;margin:10px 0 0}
+.meta{margin-top:12px;padding-bottom:22px;border-bottom:1px solid #ddd5c7;font-size:11.5px;color:#7d7466}
+.meta span+span{margin-left:14px}
+.md{margin-top:28px}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{font-family:inherit;font-weight:500;line-height:1.4;margin:1.5em 0 .5em;color:#1b1813}
+.md h1{font-size:26px}.md h2{font-size:21px}.md h3{font-size:18px}.md h4{font-size:16px}.md h5{font-size:15px}.md h6{font-size:14px}
+.md p{margin:0 0 .95em}
+.md a{color:#a8382a;text-decoration:none;border-bottom:1px solid rgba(168,56,42,.28)}
+.md ul,.md ol{padding-left:1.35em;margin:0 0 .95em}
+.md li{margin:.2em 0}
+.md li.task{list-style:none;margin-left:-1.15em}
+.md .tbox{display:inline-block;width:11px;height:11px;border:1px solid #9a9184;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.md .tbox.on{background:#a8382a;border-color:#a8382a}
+.md blockquote{border-left:2px solid #a8382a;margin:0 0 1em;padding:2px 0 2px 14px;color:#6f675a}
+.md code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:#efe9dd;padding:1px 5px;border-radius:2px}
+.md pre{background:#efe9dd;padding:14px 16px;border-radius:3px;overflow-x:auto;margin:0 0 1em}
+.md pre code{background:none;padding:0;font-size:12.5px;line-height:1.7}
+.md table{border-collapse:collapse;width:100%;font-size:14px;margin:0 0 1em}
+.md th,.md td{border:1px solid #ddd5c7;padding:6px 10px;text-align:left;vertical-align:top}
+.md th{background:#efe9dd;font-weight:500}
+.md hr{border:0;height:1px;background:#ddd5c7;margin:1.6em 0}
+.md mark{background:#ffe9a8;color:inherit;padding:0 1px}
+.md del{color:#7d7466}
+.md img{max-width:100%;border-radius:2px;display:block;margin:10px 0}
+.md .mention{color:#a8382a;border-bottom:1px dashed rgba(168,56,42,.4)}
+.md .md-bq{border-left:2px solid #a8382a;padding-left:14px;margin:0 0 1em}
+.md .md-bq blockquote{border:0;padding:0;margin:0;font-size:15px}
+.md .md-bq cite{display:block;font-style:normal;font-size:12px;color:#7d7466;margin-top:6px}
+.md .md-fn{margin-top:40px;padding-top:16px;border-top:1px solid #ddd5c7;font-size:13px;color:#5f574b}
+.md .md-fn-h{font-size:10px;letter-spacing:.16em;color:#8a8175;margin-bottom:6px}
+.md .md-fn ol{padding-left:1.4em}
+.md .md-fnback{color:#8a8175;text-decoration:none}
+.md .md-toc{border:1px solid #ddd5c7;border-radius:3px;background:#f0ebdf;padding:12px 16px;margin:0 0 1.4em;font-size:13px}
+.md .md-toc-h{font-size:10px;letter-spacing:.16em;color:#8a8175;margin-bottom:4px}
+.md .md-toc-i{display:block;color:#2a2620;border:0;padding:1px 0}
+.md .md-toc-i.lv-2{padding-left:14px}.md .md-toc-i.lv-3{padding-left:28px}.md .md-toc-i.lv-4{padding-left:42px}
+.md .md-callout{border:1px solid #ddd5c7;border-left:3px solid #a8382a;background:#f0ebdf;padding:10px 14px;border-radius:2px;margin:0 0 1em}
+.md .md-callout-h{font-size:10px;letter-spacing:.14em;color:#a8382a;margin-bottom:2px}
+.md dl{margin:0 0 1em}
+.md dt{font-weight:600;color:#1b1813}
+.md dd{margin:.2em 0 .8em 1.4em}
+.md .md-math{font-family:ui-serif,Georgia,serif;background:#f0ebdf;padding:1px 5px;border-radius:2px}
+.md .md-math.block{display:block;padding:14px 16px;margin:0 0 1em;text-align:center;font-size:17px}
+.md .frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.9em;line-height:1.1}
+.md .frac span:first-child{border-bottom:1px solid currentColor;padding:0 2px}
+.md .sqrt{border-top:1px solid currentColor;padding:0 2px}
+.md .tk-c{color:#8a8175;font-style:italic}
+.md .tk-s{color:#3f6b4a}
+.md .tk-n{color:#8a5a2b}
+.md .tk-k{color:#2f4f86}
+.md .tk-f{color:#7a4a8a}
+.md .tk-t{color:#2f4f86}
+.md .tk-v{color:#8a5a2b}
+.md .tk-key{color:#a8382a}
+.foot{margin-top:56px;padding-top:14px;border-top:1px solid #ddd5c7;font-size:10px;letter-spacing:.14em;color:#8a8175;font-family:ui-monospace,Menlo,monospace}
+@media print{
+  body{background:#fff}
+  .wrap{max-width:none;padding:0}
+  .md a{color:inherit;border-bottom:0}
+  .md pre,.md code,.md .md-toc,.md .md-callout,.md th{background:#f4f1ea !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  h1.title{font-size:26px}
+  .md h1,.md h2,.md h3{break-after:avoid}
+  .md pre,.md table,.md blockquote,.md img{break-inside:avoid}
+  @page{margin:20mm 18mm}
+}
+`;
+
+function chips(tags) {
+  return (tags || []).filter(Boolean).map((t) => `<span>#${esc(t)}</span>`).join('');
+}
+
+function noteHtml({ title = '', body = '', tags = [], updated = Date.now(), created = 0 } = {}) {
+  const when = fmtDateCN(isoOf(new Date(updated || Date.now())));
+  const createdTxt = created ? fmtDateCN(isoOf(new Date(created))) : '';
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title || '一则笔记')}</title>
+<style>${PAPER_CSS}</style></head><body>
+<div class="wrap">
+  <div class="kicker">INKSiME · NOTE</div>
+  <h1 class="title">${esc(title || '无标题')}</h1>
+  <div class="meta"><span>${esc(when)}</span>${createdTxt && createdTxt !== when ? `<span>始于 ${esc(createdTxt)}</span>` : ''}${chips(tags)}</div>
+  <article class="md">${md(body)}</article>
+  <div class="foot">INKSiME · ${esc(when)}</div>
+</div>
+</body></html>`;
+}
+
+function downloadHtmlFile(html, name = 'note') {
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${String(name).replace(/[\\/:*?"<>|]/g, '_') || 'note'}.html`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+/** 用隐藏 iframe 打印：不会把整个应用一起打进纸里。 */
+function printDoc(html) {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  doc.open();
+  doc.write(html);
+  doc.close();
+  const go = () => {
+    try {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    } catch { /* ignore */ }
+    setTimeout(() => frame.remove(), 60000);
+  };
+  if (frame.contentWindow.document.readyState === 'complete') setTimeout(go, 120);
+  else frame.onload = () => setTimeout(go, 120);
+}
+
+
+/* ==================== imgresize.js ==================== */
+// imgresize.js — 点一下正文里的图片，四角出现把手，拖动改宽度。
+// 宽度写进 token 的 alt 位：![|320](data:...)；md 与富文本都认。
+
+function attachImageResize(root, { onChange } = {}) {
+  if (!root) return () => {};
+  let frame = null;
+  let img = null;
+  let drag = null;
+
+  const rectOf = (el) => {
+    const rr = root.getBoundingClientRect();
+    const ir = el.getBoundingClientRect();
+    return {
+      left: ir.left - rr.left,
+      top: ir.top - rr.top,
+      width: ir.width,
+      height: ir.height,
+    };
+  };
+
+  const place = () => {
+    if (!frame || !img || !img.isConnected) return;
+    const r = rectOf(img);
+    frame.style.left = `${r.left}px`;
+    frame.style.top = `${r.top}px`;
+    frame.style.width = `${r.width}px`;
+    frame.style.height = `${r.height}px`;
+    frame.querySelector('.imgr-w').textContent = `${Math.round(r.width)}px`;
+  };
+
+  const close = () => {
+    if (drag) { drag = null; }
+    if (frame) { frame.remove(); frame = null; }
+    img = null;
+  };
+
+  const open = (target) => {
+    close();
+    img = target;
+    frame = document.createElement('div');
+    frame.className = 'imgr';
+    frame.innerHTML = `
+      <span class="imgr-w">${Math.round(target.getBoundingClientRect().width)}px</span>
+      <i class="imgr-h nw" data-dir="nw"></i><i class="imgr-h ne" data-dir="ne"></i>
+      <i class="imgr-h sw" data-dir="sw"></i><i class="imgr-h se" data-dir="se"></i>`;
+    root.appendChild(frame);
+    place();
+
+    frame.querySelectorAll('.imgr-h').forEach((h) => {
+      h.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!img) return;
+        const dir = h.dataset.dir;
+        drag = {
+          dir,
+          startX: e.clientX,
+          startW: img.getBoundingClientRect().width,
+          max: Math.max(120, root.clientWidth - 2),
+        };
+        h.setPointerCapture?.(e.pointerId);
+        root.classList.add('imgr-busy');
+      });
+    });
+  };
+
+  const onClick = (e) => {
+    const target = e.target.closest ? e.target.closest('img.rich-img, img') : null;
+    if (!target || !root.contains(target)) { close(); return; }
+    if (target.closest('.mde')) { close(); return; }
+    e.preventDefault();
+    open(target);
+  };
+
+  const onDown = (e) => {
+    if (e.button !== 0) return;
+    if (frame && frame.contains(e.target)) return;
+    if (e.target && e.target.tagName === 'IMG') return;
+    close();
+  };
+
+  const onMove = (e) => {
+    if (!drag || !img) return;
+    const dx = e.clientX - drag.startX;
+    const grow = drag.dir.includes('w') ? -dx : dx;
+    const w = Math.max(48, Math.min(drag.max, Math.round(drag.startW + grow)));
+    img.style.width = `${w}px`;
+    img.dataset.w = String(w);
+    place();
+  };
+
+  const onUp = () => {
+    if (!drag) return;
+    drag = null;
+    root.classList.remove('imgr-busy');
+    if (img) root.dispatchEvent(new Event('input', { bubbles: true }));
+    onChange?.();
+  };
+
+  const onScroll = () => { if (frame) place(); };
+  const onKey = (e) => {
+    if (e.key === 'Escape' && frame) { e.stopPropagation(); close(); }
+  };
+
+  root.addEventListener('click', onClick);
+  root.addEventListener('pointerdown', onDown);
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+  document.addEventListener('scroll', onScroll, true);
+  document.addEventListener('keydown', onKey, true);
+
+  // 双击图片恢复自然宽度（去掉存下来的宽度）
+  root.addEventListener('dblclick', (e) => {
+    const t = e.target.closest ? e.target.closest('img') : null;
+    if (!t || !root.contains(t)) return;
+    delete t.dataset.w;
+    t.style.width = '';
+    place();
+    root.dispatchEvent(new Event('input', { bubbles: true }));
+    onChange?.();
+  });
+
+  return () => {
+    close();
+    root.removeEventListener('click', onClick);
+    root.removeEventListener('pointerdown', onDown);
+    root.removeEventListener('dblclick', null);
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', onUp);
+    document.removeEventListener('scroll', onScroll, true);
+    document.removeEventListener('keydown', onKey, true);
+    root.classList.remove('imgr-busy');
+  };
+}
+
+
 /* ==================== mdedit.js ==================== */
 // mdedit.js — 笔记 / 日记的两套编辑方式。
 //
@@ -13451,6 +15616,40 @@ function attachRichFormat(el, { onChange } = {}) {
   return () => el.removeEventListener('contextmenu', onCtx);
 }
 
+/* 给"不会 Markdown"的人一张速查表：左边写法，右边说人话。 */
+function openMdHelp() {
+  const rows = [
+    ['标题', '# 一级\n## 二级\n### 三级（一直到 ######）'],
+    ['粗体 / 斜体', '**粗**　*斜*　~~删除~~　==高亮=='],
+    ['代码', '`行内`　```js 代码块 ```'],
+    ['链接 / 图片', '[文字](https://…)　![](图片地址)'],
+    ['列表', '- 无序　1. 有序　- [ ] 待办'],
+    ['引用 / 提示', '> 引用　> [!NOTE] 提示块'],
+    ['表格', '| 列 | 列 |\n| --- | --- |\n| 值 | 值 |'],
+    ['分隔线', '---'],
+    ['脚注', '正文[^1]　[^1]: 注释写在文末'],
+    ['目录 / 数学', '[TOC]　$E=mc^2$　$$ 块级公式 $$'],
+  ];
+  const host = document.createElement('div');
+  host.className = 'md-cheat';
+  host.innerHTML = `
+    <div class="mc-bg" data-mcclose></div>
+    <section class="mc-card" role="dialog" aria-label="Markdown 速查">
+      <header class="mc-head"><h3>Markdown 速查</h3><span class="hint">工具栏上都有对应的按钮，不用记</span>
+        <button class="btn quiet icon" type="button" data-mcclose aria-label="关闭">${icon('x', 15)}</button></header>
+      <div class="mc-list">
+        ${rows.map(([name, sample]) => `<div class="mc-row"><b>${esc(name)}</b><code>${esc(sample)}</code></div>`).join('')}
+      </div>
+      <footer class="mc-foot"><span class="hint">写完点「退出编辑」，右边就能看到效果</span>
+        <button class="btn sm" type="button" data-mcclose>知道了</button></footer>
+    </section>`;
+  document.body.appendChild(host);
+  const close = () => { host.remove(); document.removeEventListener('keydown', onKey, true); };
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  host.querySelectorAll('[data-mcclose]').forEach((b) => { b.onclick = close; });
+}
+
 /* ============================== Markdown 面板 ============================== */
 
 let mdeSeq = 0;
@@ -13467,7 +15666,7 @@ function mdeOffsetOf(text, line) {
  *   mountMdPane(host, { text, onChange, ctx, onWiki })
  * 返回 { text(), setText(), focus(), gotoLine(), gotoHeading(), setMode(), render(), destroy() }
  */
-function mountMdPane(host, { text = '', onChange, ctx = null, onWiki = null } = {}) {
+function mountMdPane(host, { text = '', onChange, ctx = null, onWiki = null, pickImage = null } = {}) {
   if (!host) return null;
   const uid = `mde${++mdeSeq}`;
   const startRead = host.dataset.mdeMode === 'read';
@@ -13479,13 +15678,45 @@ function mountMdPane(host, { text = '', onChange, ctx = null, onWiki = null } = 
         <button type="button" class="mde-btn" data-mde="toggle">${startRead ? '继续编辑' : '退出编辑'}</button>
       </div>
       <div class="mde-tools">
-        <button type="button" data-ins="h2" title="二级标题">H2</button>
-        <button type="button" data-ins="ul" title="无序列表">列表</button>
-        <button type="button" data-ins="task" title="任务清单">待办</button>
-        <button type="button" data-ins="quote" title="引用">引用</button>
-        <button type="button" data-ins="code" title="代码块">代码</button>
-        <button type="button" data-ins="table" title="表格">表格</button>
-        <button type="button" data-ins="hr" title="分隔线">—</button>
+        <div class="mde-tg">
+          <button type="button" class="mde-head" data-mde="head" title="标题级别：H1–H6 / 正文"><b>正文</b>${icon('chevD', 9)}</button>
+        </div>
+        <div class="mde-tg">
+          <button type="button" data-inline="bold" title="粗体（⌘B）">${icon('bold', 15)}</button>
+          <button type="button" data-inline="italic" title="斜体（⌘I）">${icon('italic', 15)}</button>
+          <button type="button" data-inline="strike" title="删除线">${icon('strike', 15)}</button>
+        </div>
+        <div class="mde-tg">
+          <button type="button" data-ins="ul" title="无序列表">${icon('list', 15)}</button>
+          <button type="button" data-ins="ol" title="有序列表">${icon('listOl', 15)}</button>
+          <button type="button" data-ins="task" title="任务清单">${icon('todos', 15)}</button>
+        </div>
+        <div class="mde-tg">
+          <button type="button" data-ins="quote" title="引用">${icon('quote', 15)}</button>
+          <button type="button" data-ins="fence" title="代码块">${icon('code', 15)}</button>
+          <button type="button" data-ins="table" title="表格">${icon('table', 15)}</button>
+          <button type="button" data-ins="hr" title="分隔线">${icon('hr', 15)}</button>
+        </div>
+        <div class="mde-tg mde-more-tg">
+          <button type="button" data-mde="more" title="更多：链接、图片、高亮、数学、脚注、目录、提示块">${icon('more', 15)}</button>
+        </div>
+        <div class="mde-tg mde-x" data-mx hidden>
+          <button type="button" data-xact="link" title="链接（⌘K）">${icon('ref', 15)}</button>
+          <button type="button" data-xact="image" title="图片">${icon('image', 15)}</button>
+          <button type="button" data-inline="mark" title="高亮">${icon('mark', 15)}</button>
+          <button type="button" data-inline="codein" title="行内代码">${icon('code', 15)}</button>
+          <button type="button" data-ins="math" title="数学块">${icon('fontSize', 15)}</button>
+          <button type="button" data-xact="foot" title="脚注">${icon('notes', 15)}</button>
+          <button type="button" data-ins="toc" title="目录">${icon('list', 15)}</button>
+          <button type="button" data-ins="callout" title="提示块">${icon('quote', 15)}</button>
+          <button type="button" data-xact="help" title="Markdown 速查">${icon('book', 15)}</button>
+        </div>
+        <div class="mde-sp"></div>
+        <div class="mde-tg mde-view">
+          <button type="button" data-stage="float" title="浮窗编辑（背景模糊）">${icon('window', 15)}</button>
+          <button type="button" data-stage="full" title="占满整个窗口">${icon('expand', 15)}</button>
+          <button type="button" data-stage="inline" title="还原到笔记里">${icon('collapse', 15)}</button>
+        </div>
       </div>
       <div class="mde-body">
         <div class="mde-src"><textarea spellcheck="false" aria-label="Markdown 源码"></textarea></div>
@@ -13506,6 +15737,233 @@ function mountMdPane(host, { text = '', onChange, ctx = null, onWiki = null } = 
   let current = String(text || '');
   let timer = 0;
   let savedSel = 0;
+  let stage = 'inline';
+
+  /* 浮窗 / 全屏：把面板整个挪到 body 下，背景用一层模糊的纱。
+     还原时放回 host，输入内容和光标都不动。 */
+  const veil = document.createElement('div');
+  veil.className = 'mde-veil';
+  veil.hidden = true;
+  document.body.appendChild(veil);
+  const stageBtns = [...root.querySelectorAll('[data-stage]')];
+  const syncStageBtns = () => {
+    stageBtns.forEach((b) => {
+      // 还原在已经在原位时没有意义；浮窗/全屏在舞台上仍留着，方便直接互相切换
+      b.classList.toggle('on', b.dataset.stage === stage);
+      b.hidden = stage === 'inline' && b.dataset.stage === 'inline';
+    });
+  };
+  const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let closing = false;
+
+  /* ---------- 工具的“展开” ----------
+     原位编辑时宽度不够，链接/图片/高亮/脚注这些只能塞进「⋯」；
+     到了浮窗或全屏，位置够了就让它们自己长出来。长出来的过程跟着窗口的变形走：
+     从「⋯」右侧依次滑出、同时变宽变亮，收起时倒着缩回去。 */
+  const xWrap = root.querySelector('[data-mx]');
+  const xBtns = xWrap ? [...xWrap.querySelectorAll('button')] : [];
+  const moreBtn = root.querySelector('[data-mde="more"]');
+  const moreTg = root.querySelector('.mde-more-tg');
+  let xOpen = false;
+  const roomForX = () => !!xWrap && root.clientWidth >= 700;
+
+  const dimMore = (on) => {
+    if (!moreBtn) return;
+    moreBtn.title = on ? '这些工具已经展开了' : '更多：链接、图片、高亮、数学、脚注、目录、提示块';
+  };
+
+  const paintX = (open, startDelay = 0) => {
+    if (!xWrap || open === xOpen) return;
+    xOpen = open;
+    xBtns.forEach((b) => b.getAnimations().forEach((a) => a.cancel()));
+    dimMore(open);
+    if (reduceMotion) {
+      xWrap.hidden = !open;
+      xWrap.classList.toggle('is-open', open);
+      return;
+    }
+    if (open) {                                   // 长出来
+      xWrap.hidden = false;
+      xWrap.classList.add('is-open');
+      if (moreTg) moreTg.classList.add('is-faded');
+      xBtns.forEach((b, i) => {
+        b.animate([
+          { width: '0px', opacity: 0, transform: 'translateX(-9px) scale(.84)' },
+          { width: '0px', opacity: .35, transform: 'translateX(-5px) scale(.9)', offset: .45 },
+          { width: '28px', opacity: 1, transform: 'none' },
+        ], {
+          duration: 300,
+          delay: startDelay + i * 24,
+          easing: 'cubic-bezier(.16,.72,.2,1)',
+          fill: 'backwards',
+        });
+      });
+      return;
+    }
+    const last = xBtns.length ? (xBtns.length - 1) * 11 : 0;   // 收回去
+    xBtns.forEach((b, i) => {
+      b.animate([
+        { width: '28px', opacity: 1, transform: 'none' },
+        { width: '0px', opacity: 0, transform: 'translateX(-7px) scale(.88)' },
+      ], {
+        duration: 170,
+        delay: i * 11,
+        easing: 'cubic-bezier(.45,0,.25,1)',
+        fill: 'forwards',
+      });
+    });
+    setTimeout(() => {
+      if (xOpen) return;
+      xWrap.hidden = true;
+      xWrap.classList.remove('is-open');
+      if (moreTg) moreTg.classList.remove('is-faded');
+    }, last + 190);
+  };
+
+  const syncX = (next, startDelay = 0) => {
+    paintX(next !== 'inline' && roomForX(), startDelay);
+  };
+
+  const onResize = () => {
+    if (stage === 'inline') return;
+    paintX(roomForX(), 0);
+  };
+  window.addEventListener('resize', onResize);
+
+  const applyStage = (next) => {
+    if (next === 'inline') {
+      root.classList.remove('is-float', 'is-full');
+      if (host.isConnected) host.appendChild(root);
+      document.body.classList.remove('mde-staged');
+    } else {
+      if (stage === 'inline') document.body.appendChild(root);
+      root.classList.toggle('is-float', next === 'float');
+      root.classList.toggle('is-full', next === 'full');
+      document.body.classList.add('mde-staged');
+    }
+    stage = next;
+    syncStageBtns();
+    syncX(next, 90);
+  };
+
+  const veilTo = (on) => {
+    if (on) {
+      veil.hidden = false;
+      veil.getAnimations().forEach((a) => a.cancel());
+      if (!reduceMotion) {
+        veil.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 340, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'both',
+        });
+      }
+    } else {
+      const done = () => { veil.hidden = true; veil.getAnimations().forEach((a) => a.cancel()); };
+      if (reduceMotion) { done(); return; }
+      const a = veil.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 280, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards',
+      });
+      a.finished.then(done).catch(done);
+    }
+  };
+
+  // 从旧的位置/大小长到新位置：用 FLIP（先量、再改、再反向补间）
+  const morphIn = (from, radius) => {
+    if (reduceMotion) return;
+    const to = root.getBoundingClientRect();
+    if (!to.width || !from.width) return;
+    const fc = { x: from.left + from.width / 2, y: from.top + from.height / 2 };
+    const tc = { x: to.left + to.width / 2, y: to.top + to.height / 2 };
+    const s = Math.max(0.28, Math.min(1, Math.sqrt((from.width / to.width) * (from.height / to.height))));
+    root.getAnimations().forEach((a) => a.cancel());
+    root.animate([
+      {
+        transform: `translate(${fc.x - tc.x}px,${fc.y - tc.y}px) scale(${s})`,
+        opacity: 0.35, borderRadius: '10px',
+        boxShadow: '0 8px 26px -14px rgba(16,13,10,.22)',
+      },
+      {
+        transform: 'translate(0,0) scale(1.003)', opacity: 1, offset: 0.82,
+        borderRadius: `${radius}px`,
+        boxShadow: radius ? '0 40px 100px -36px rgba(16,13,10,.55)' : 'none',
+      },
+      { transform: 'none', opacity: 1, borderRadius: `${radius}px` },
+    ], { duration: 420, easing: 'cubic-bezier(.22,.55,.28,1)' });
+  };
+
+  const morphOut = (finish) => {
+    if (reduceMotion) { finish(); return; }
+    const from = root.getBoundingClientRect();
+    const hr = host.isConnected ? host.getBoundingClientRect() : null;
+    const tw = Math.max(220, (hr && hr.width) || from.width * 0.5);
+    const th = Math.max(150, Math.min(from.height * 0.55, 320));
+    const fc = { x: from.left + from.width / 2, y: from.top + from.height / 2 };
+    const tc = hr ? { x: hr.left + tw / 2, y: hr.top + th / 2 } : { x: fc.x, y: fc.y + 60 };
+    const s = Math.max(0.2, Math.min(1, Math.sqrt((tw / from.width) * (th / from.height))));
+    const a = root.animate([
+      {
+        transform: 'none', opacity: 1, borderRadius: '5px',
+        boxShadow: '0 40px 100px -36px rgba(16,13,10,.55)',
+      },
+      {
+        transform: `translate(${tc.x - fc.x}px,${tc.y - fc.y}px) scale(${s})`,
+        opacity: 0.3, borderRadius: '12px',
+        boxShadow: '0 10px 28px -16px rgba(16,13,10,.25)',
+      },
+    ], { duration: 300, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
+    a.finished.then(finish).catch(finish);
+  };
+
+  const setStage = (next) => {
+    if (next === stage) return;
+    if (closing) return;
+    if (next === 'inline') {
+      closing = true;
+      paintX(false, 0);
+      veilTo(false);
+      morphOut(() => {
+        applyStage('inline');
+        root.getAnimations().forEach((a) => a.cancel());
+        // 落回页面时轻轻亮起来，别从透明直接跳成不透明
+        if (!reduceMotion) {
+          root.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+        }
+        closing = false;
+        if (mode === 'split') ta.focus({ preventScroll: true });
+      });
+      return;
+    }
+    const opening = stage === 'inline';
+    const from = root.getBoundingClientRect();
+    applyStage(next);
+    if (opening) veilTo(true);
+    else veil.hidden = false;
+    if (mode === 'read') setMode('split');
+    ta.focus({ preventScroll: true });
+    const n = ta.value.length;
+    ta.setSelectionRange(Math.min(savedSel || n, n), Math.min(savedSel || n, n));
+    morphIn(from, next === 'full' ? 0 : 5);
+  };
+  syncStageBtns();
+  veil.onclick = () => setStage('inline');
+  const stageKey = (e) => {
+    if (stage === 'inline') return;
+    // 上面还有别的浮层（查找条 / 速查 / 粘贴选择 / 右键菜单 / 时光机 / 写作目标）就先让它关
+    if (document.querySelector('.findbar,.mc-card,.paste-pop,.ct,.rev-modal,.goal-pop')) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setStage('inline');
+    }
+  };
+  document.addEventListener('keydown', stageKey, true);
+  root.addEventListener('mde-dispose', () => {
+    document.removeEventListener('keydown', stageKey, true);
+    window.removeEventListener('resize', onResize);
+    root.getAnimations().forEach((a) => a.cancel());
+    xBtns.forEach((b) => b.getAnimations().forEach((a) => a.cancel()));
+    veil.getAnimations().forEach((a) => a.cancel());
+    veil.remove();
+    document.body.classList.remove('mde-staged');
+  });
 
   ta.value = current;
   if (ctx) bindMentionClicks(pv, ctx, null);   // 委派在容器上，只绑一次
@@ -13523,7 +15981,11 @@ function mountMdPane(host, { text = '', onChange, ctx = null, onWiki = null } = 
   const render = () => {
     const heads = outlineOf(current);
     pv.innerHTML = md(current) || '<p class="mde-empty">左边写点什么，右边就会成稿。</p>';
-    [...pv.querySelectorAll('h1,h2,h3,h4,h5,h6')].forEach((h, i) => { h.id = `${uid}-h${i}`; });
+    // 给这一栏里的锚点（标题 / 脚注 / [TOC]）加上本面板的前缀，避免和预览、阅读模式撞 id
+    pv.querySelectorAll('[id^="mdh-"],[id^="fn-"],[id^="fnref-"]').forEach((el) => { el.id = `${uid}-${el.id}`; });
+    pv.querySelectorAll('a[href^="#mdh-"],a[href^="#fn-"],a[href^="#fnref-"]').forEach((a) => {
+      a.setAttribute('href', `#${uid}-${a.getAttribute('href').slice(1)}`);
+    });
     bindWiki();
     const n = current.replace(/\s+/g, '').length;
     count.textContent = `${n} 字 · ${heads.length} 个标题${n ? ` · 约 ${Math.max(1, Math.round(n / 300))} 分钟` : ''}`;
@@ -13547,35 +16009,190 @@ function mountMdPane(host, { text = '', onChange, ctx = null, onWiki = null } = 
     } else {
       ta.focus({ preventScroll: true });
       ta.setSelectionRange(savedSel, savedSel);
+      syncHead();
     }
   };
 
   const MDE_SNIPPETS = {
-    h2: '## 小标题\n\n',
     ul: '- 第一项\n- 第二项\n',
+    ol: '1. 第一项\n2. 第二项\n',
     task: '- [ ] 待办\n- [ ] 再一件\n',
     quote: '> 引用一段话\n',
-    code: '```\n在这里写代码\n```\n',
+    fence: '```js\n在这里写代码\n```\n',
+    code: '```js\n在这里写代码\n```\n',
     table: '| 列一 | 列二 |\n| --- | --- |\n| 内容 | 内容 |\n',
     hr: '---\n',
+    math: '$$\n\\frac{a}{b}\n$$\n',
+    toc: '[TOC]\n',
+    callout: '> [!NOTE] 提示\n> 在这里写内容\n',
   };
+
+  const ensureEdit = () => { if (mode === 'read') setMode('split'); };
+
+  const replaceRange = (startPos, endPos, text, selectFrom, selectTo) => {
+    ta.value = `${ta.value.slice(0, startPos)}${text}${ta.value.slice(endPos)}`;
+    ta.focus({ preventScroll: true });
+    const a = selectFrom ?? startPos + text.length;
+    const b = selectTo ?? a;
+    ta.setSelectionRange(a, b);
+    onInput();
+  };
+
   const insertSnippet = (kind) => {
-    if (mode === 'read') setMode('split');
+    ensureEdit();
     const snip = MDE_SNIPPETS[kind];
     if (!snip) return;
     const pos = ta.selectionStart;
     const head = ta.value.slice(0, pos);
-    const tail = ta.value.slice(pos);
     const pad = head && !head.endsWith('\n') ? '\n' : '';
-    ta.value = `${head}${pad}${snip}${tail}`;
-    const at = head.length + pad.length + snip.length;
+    replaceRange(pos, ta.selectionEnd, `${pad}${snip}`);
+  };
+
+  const wrapInline = (before, after, placeholder) => {
+    ensureEdit();
+    const s = ta.selectionStart;
+    const e = ta.selectionEnd;
+    const text = ta.value.slice(s, e) || placeholder;
+    replaceRange(s, e, `${before}${text}${after}`, s + before.length, s + before.length + text.length);
+  };
+
+  const lineInfo = () => {
+    const pos = ta.selectionStart;
+    const start = ta.value.lastIndexOf('\n', Math.max(0, pos - 1)) + 1;
+    let end = ta.value.indexOf('\n', pos);
+    if (end < 0) end = ta.value.length;
+    const line = ta.value.slice(start, end);
+    const m = /^\s{0,3}(#{1,6})\s+/.exec(line);
+    return { start, end, line, level: m ? m[1].length : 0, marker: m ? m[0].length : 0 };
+  };
+
+  const headBtn = root.querySelector('[data-mde="head"]');
+  const syncHead = () => {
+    const info = lineInfo();
+    const label = info.level ? `H${info.level}` : '正文';
+    if (headBtn && headBtn.querySelector('b').textContent !== label) headBtn.querySelector('b').textContent = label;
+  };
+
+  const setHeading = (level) => {
+    ensureEdit();
+    const info = lineInfo();
+    const body = info.line.replace(/^\s{0,3}#{1,6}\s+/, '');
+    const prefix = level ? `${'#'.repeat(level)} ` : '';
+    const caret = ta.selectionStart - info.start - info.marker;
+    const next = `${prefix}${body}`;
+    ta.value = `${ta.value.slice(0, info.start)}${next}${ta.value.slice(info.end)}`;
+    const at = info.start + prefix.length + Math.max(0, caret);
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(at, at);
+    syncHead();
+    onInput();
+  };
+
+  const insertLink = () => {
+    ensureEdit();
+    const s = ta.selectionStart;
+    const e = ta.selectionEnd;
+    const label = ta.value.slice(s, e) || '链接文字';
+    const text = `[${label}](https://)`;
+    replaceRange(s, e, text, s + label.length + 3, s + label.length + 3 + 8);
+  };
+
+  const insertImage = async () => {
+    ensureEdit();
+    if (!pickImage) { toast('这里不能选图片，写 ![]() 也可以'); return; }
+    let data = '';
+    try { data = await pickImage(); } catch { data = ''; }
+    if (!data) return;
+    const s = ta.selectionStart;
+    const pad = ta.value.slice(0, s) && !ta.value.slice(0, s).endsWith('\n') ? '\n\n' : '';
+    replaceRange(s, ta.selectionEnd, `${pad}![](${data})\n`);
+    toast('图片已插入');
+  };
+
+  const insertFootnote = () => {
+    ensureEdit();
+    const used = [...ta.value.matchAll(/\[\^([^\]\s]{1,20})\]/g)].map((m) => m[1]);
+    let n = 1;
+    while (used.includes(String(n))) n++;
+    const s = ta.selectionStart;
+    const ref = `[^${n}]`;
+    const def = `\n\n[^${n}]: 脚注内容`;
+    replaceRange(s, ta.selectionEnd, ref);
+    ta.value += def;
+    const at = s + ref.length;
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(at, at);
     onInput();
   };
-  host.querySelectorAll('[data-ins]').forEach((b) => {
+
+  const openHeadingMenu = (btn) => {
+    const r = btn.getBoundingClientRect();
+    const names = ['一', '二', '三', '四', '五', '六'];
+    contextMenu({
+      x: r.left,
+      y: r.bottom + 4,
+      items: [
+        { head: '标题级别' },
+        ...names.map((name, i) => ({
+          label: `${name}级标题`,
+          desc: `H${i + 1} · ${'#'.repeat(i + 1)} 开头`,
+          onClick: () => setHeading(i + 1),
+        })),
+        '-',
+        { label: '正文（去掉标题）', desc: '清掉行首的 #', onClick: () => setHeading(0) },
+      ],
+    });
+  };
+
+  const openMoreMenu = (btn) => {
+    const r = btn.getBoundingClientRect();
+    contextMenu({
+      x: Math.max(8, r.left - 80),
+      y: r.bottom + 4,
+      items: [
+        { head: '插入' },
+        { label: '链接', icon: 'ref', key: '⌘K', onClick: insertLink },
+        { label: '图片', icon: 'image', desc: '从本地选一张，压到 1100px', onClick: insertImage },
+        { label: '高亮', icon: 'mark', desc: '==这样==', onClick: () => wrapInline('==', '==', '高亮') },
+        { label: '行内代码', icon: 'code', desc: '`这样`', onClick: () => wrapInline('`', '`', '代码') },
+        '-',
+        { label: '数学块', icon: 'fontSize', desc: '$$ … $$', onClick: () => insertSnippet('math') },
+        { label: '脚注', icon: 'notes', desc: '正文标号 + 文末注释', onClick: insertFootnote },
+        { label: '目录', icon: 'list', desc: '[TOC] 按标题自动生成', onClick: () => insertSnippet('toc') },
+        { label: '提示块', icon: 'quote', desc: '> [!NOTE] 这样的提示', onClick: () => insertSnippet('callout') },
+        '-',
+        { label: 'Markdown 速查', icon: 'book', desc: '忘了语法时看一眼', onClick: openMdHelp },
+      ],
+    });
+  };
+
+  root.querySelectorAll('[data-ins]').forEach((b) => {
     b.onclick = () => { insertSnippet(b.dataset.ins); };
   });
+  const INLINE_MAP = {
+    bold: ['**', '**', '加粗'],
+    italic: ['*', '*', '斜体'],
+    strike: ['~~', '~~', '删除'],
+    mark: ['==', '==', '高亮'],
+    codein: ['`', '`', '代码'],
+  };
+  root.querySelectorAll('[data-inline]').forEach((b) => {
+    b.onclick = () => { const [a, z, ph] = INLINE_MAP[b.dataset.inline] || ['', '', '']; wrapInline(a, z, ph); };
+  });
+  const XACT = {
+    link: insertLink,
+    image: insertImage,
+    foot: insertFootnote,
+    help: openMdHelp,
+  };
+  root.querySelectorAll('[data-xact]').forEach((b) => {
+    b.onclick = () => { XACT[b.dataset.xact]?.(); };
+  });
+  headBtn.onclick = () => openHeadingMenu(headBtn);
+  root.querySelector('[data-mde="more"]').onclick = (e) => openMoreMenu(e.currentTarget);
+  stageBtns.forEach((b) => { b.onclick = () => setStage(b.dataset.stage); });
+
+  syncHead();
 
   const onInput = () => {
     current = ta.value;
@@ -13589,8 +16206,30 @@ function mountMdPane(host, { text = '', onChange, ctx = null, onWiki = null } = 
   };
 
   ta.addEventListener('input', onInput);
+  ta.addEventListener('input', syncHead);
+  ta.addEventListener('keyup', syncHead);
+  ta.addEventListener('click', syncHead);
+  attachMdPaste(ta, { onChange: onInput });
   ta.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
+    if (e.key === '[') {
+      const pos = ta.selectionStart;
+      if (pos > 0 && ta.value[pos - 1] === '[') {
+        e.preventDefault();
+        openRefPicker('note', {
+          onPick: (it) => {
+            const v = ta.value;
+            const at = ta.selectionStart;
+            ta.value = `${v.slice(0, at - 1)}[[${it.display}]]${v.slice(at)}`;
+            const caret = at - 1 + 2 + it.display.length + 2;
+            ta.focus({ preventScroll: true });
+            ta.setSelectionRange(caret, caret);
+            onInput();
+          },
+        });
+      }
+      return;
+    }
     if (e.key === 'Tab') {
       e.preventDefault();
       const s = ta.selectionStart;
@@ -13601,6 +16240,7 @@ function mountMdPane(host, { text = '', onChange, ctx = null, onWiki = null } = 
     if (!(e.metaKey || e.ctrlKey)) return;
     const k = e.key.toLowerCase();
     if (k === 'enter') { e.preventDefault(); setMode(mode === 'read' ? 'split' : 'read'); return; }
+    if (k === 'k') { e.preventDefault(); insertLink(); return; }
     if (k === 'b' || k === 'i') {
       e.preventDefault();
       const mark = k === 'b' ? '**' : '*';
@@ -13616,12 +16256,16 @@ function mountMdPane(host, { text = '', onChange, ctx = null, onWiki = null } = 
 
   const api = {
     el: root,
+    previewEl: pv,
     text: () => ta.value,
-    setText: (v) => { current = String(v || ''); ta.value = current; render(); },
+    stage: () => stage,
+    setStage,
+    setText: (v) => { current = String(v || ''); ta.value = current; syncHead(); render(); },
     focus: () => {
       if (mode !== 'split') return;
       ta.focus({ preventScroll: true });
       ta.setSelectionRange(savedSel, savedSel);
+      syncHead();
       ta.scrollTop = 0;
       pv.scrollTop = 0;
     },
@@ -13636,14 +16280,38 @@ function mountMdPane(host, { text = '', onChange, ctx = null, onWiki = null } = 
       const lh = 1.85 * 12.5;
       ta.scrollTop = Math.max(0, off > 0 ? (ta.value.slice(0, off).split('\n').length - 3) * lh : 0);
     },
+    selectRange: (a, b) => {
+      if (mode === 'read') setMode('split');
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(a, b);
+      const before = ta.value.slice(0, a).split('\n').length - 1;
+      ta.scrollTop = Math.max(0, (before - 3) * (1.85 * 12.5));
+    },
     gotoHeading: (want) => {
       const heads = outlineOf(ta.value);
       const hit = heads.find((h) => h.text === want);
       if (hit) api.gotoLine(hit.index);
       else toast('这一行标题刚被改掉了');
     },
+    dispose: () => {
+      document.removeEventListener('keydown', stageKey, true);
+      window.removeEventListener('resize', onResize);
+      root.getAnimations().forEach((a) => a.cancel());
+      xBtns.forEach((b) => b.getAnimations().forEach((a) => a.cancel()));
+      veil.getAnimations().forEach((a) => a.cancel());
+      if (stage !== 'inline') {
+        root.classList.remove('is-float', 'is-full');
+        if (host.isConnected) host.appendChild(root);
+        veil.hidden = true;
+        document.body.classList.remove('mde-staged');
+        stage = 'inline';
+      }
+      veil.remove();
+    },
     destroy: () => {
       if (timer) clearTimeout(timer);
+      document.removeEventListener('keydown', stageKey, true);
+      veil.remove();
       host.innerHTML = '';
     },
   };
@@ -26715,6 +29383,14 @@ function flyFromCard(from) {
 }
 
 function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
+  // 上一个编辑器可能正浮在窗口上：换笔记前先把舞台收掉，别把旧窗留在页面上
+  document.querySelectorAll('.mde.is-float,.mde.is-full').forEach((el) => {
+    el.dispatchEvent(new Event('mde-dispose'));
+    el.remove();
+  });
+  document.querySelectorAll('.mde-veil').forEach((v) => v.remove());
+  closeFindBars();
+  document.body.classList.remove('mde-staged');
   // 封存到期、还没拆过：先拆封
   if (note && note.sealedUntil && sealMs(note.sealedUntil) <= Date.now() && !note.unsealedAt && !isNewFromCapture) {
     unsealThenOpen(note, ctx);
@@ -26726,6 +29402,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
   let previewOn = false;
   let mdOn = false;       // 是否处在 Markdown 源码模式
   let mdPane = null;
+  let editorCleanup = () => {};   // onMount 里装配；onClose 时统一收尾
 
   const body = `
     ${opts.fromNote ? `<button class="note-return" id="nReturn">${icon('chevL', 13)} 回到《${esc(opts.fromNote.title || '上一则笔记')}》</button>` : ''}
@@ -26762,12 +29439,14 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
 
   const footer = `
     <span class="hint" id="nStatus">${note ? '已保存' : '尚未保存'}</span>
-    <span class="hint" id="nWords" style="margin-left:10px"></span>
+    <span class="hint" id="nWords" style="margin-left:10px" title="点一下设置写作目标"></span>
     <div style="margin-left:auto;display:flex;gap:7px;align-items:center">
       <button class="btn quiet icon" id="nPin" title="置顶">${icon('pin', 16)}</button>
+      <button class="btn quiet icon" id="nFind" title="在正文里查找 / 替换（⌘F）">${icon('search', 16)}</button>
+      <button class="btn quiet icon" id="nHist" title="版本时光机">${icon('history', 16)}</button>
       <button class="btn quiet icon" id="nImg" title="插入图片">${icon('image', 16)}</button>
       <button class="btn quiet icon" id="nMdSrc" title="Markdown 源码（⌘/Ctrl+↩ 看效果）">${icon('code', 16)}</button>
-      <button class="btn quiet icon" id="nMd" title="导出 Markdown">${icon('download', 16)}</button>
+      <button class="btn quiet icon" id="nMd" title="导出 / 打印">${icon('download', 16)}</button>
       <button class="btn quiet icon" id="nShare" title="加密分享">${icon('upload', 16)}</button>
       <button class="btn quiet icon" id="nRead" title="阅读模式">${icon('book', 16)}</button>
       <button class="btn ghost sm" id="nPrev">预览</button>
@@ -26861,19 +29540,56 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         st.textContent = '已保存 · ' + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
       }, 700);
       const words = sheet.querySelector('#nWords');
+      const goalNow = () => Math.max(0, Number(current.goal) || 0);
       const countWords = () => {
         const n = getBody().replace(/\s+/g, '').length;
-        words.textContent = n ? `${n} 字 · 约 ${Math.max(1, Math.round(n / 300))} 分钟` : '';
+        const goal = goalNow();
+        if (!n) { words.textContent = '0 字'; return; }
+        if (!goal) {
+          words.textContent = `${n} 字 · 约 ${Math.max(1, Math.round(n / 300))} 分钟`;
+          return;
+        }
+        const pct = Math.min(100, Math.round((n / goal) * 100));
+        words.innerHTML = `<span class="wgoal${n >= goal ? ' wgoal-done' : ''}"><span>${n} / ${goal} 字</span><span class="wgoal-bar"><i style="width:${pct}%"></i></span></span>`;
       };
       countWords();
+
+      /* ---------- 版本时光机 ---------- */
+      let lastRevAt = Date.now();
+      let baseWords = wordsOf(getBody());
+      let revTimer = 0;
+      const takeRev = (why, force = false) => {
+        save();
+        const next = saveRev(current, why, { force });
+        if (next && next !== current) current = next;
+        lastRevAt = Date.now();
+        baseWords = wordsOf(getBody());
+      };
+      const revAuto = debounce(() => {
+        if (!bEl.isConnected) return;
+        const o = revOpts();
+        if (!o.enabled) return;
+        const n = wordsOf(getBody());
+        if (Date.now() - lastRevAt >= o.minutes * 60000 || Math.abs(n - baseWords) >= o.chars) takeRev('自动');
+      }, 900);
+      revTimer = setInterval(() => {
+        if (!bEl.isConnected) { clearInterval(revTimer); return; }
+        const o = revOpts();
+        if (!o.enabled) return;
+        if (Date.now() - lastRevAt >= o.minutes * 60000) takeRev('自动');
+      }, 20000);
+
       const refreshPreview = debounce(() => {
         if (!previewOn) return;
         pEl.innerHTML = md(getBody());
       }, 220);
-      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); refreshRel(); refreshToc(); refreshPreview(); checkMdHint(); };
+      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); refreshRel(); refreshToc(); refreshPreview(); checkMdHint(); revAuto(); };
 
-      attachRichTyping(bEl, { onChange, excludeNote: current.id });
+      attachRichTyping(bEl, { onChange, excludeNote: current.id, paste: false });
+      attachRichPaste(bEl, { onChange });
       attachRichFormat(bEl, { onChange });
+      const imgResizeOff = attachImageResize(bEl, { onChange });
+      let findHandle = null;
       bindMentionClicks(bEl, ctx, current);
       bindMentionClicks(pEl, ctx, current);
       setMomentInsertHandler((item, display) => {
@@ -26895,6 +29611,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         // 不能拿打开这一页时的那份快照回去：中间可能刚插了引用，
         // 快照里没有，一回去就"刚引用的东西没了"。按 id 重新读一次。
         const back = opts.fromNote && find('notes', opts.fromNote.id);
+        handoff();
         if (back) openNoteEditor(back, ctx);
         else closeSheet(true);
       });
@@ -26923,6 +29640,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
          两边存的是同一份正文，切回来不会丢。 */
       const setMd = (on) => {
         if (on === mdOn) return;
+        findHandle?.close(); findHandle = null;
         const prevBtn = sheet.querySelector('#nPrev');
         if (on) {
           save();
@@ -26931,8 +29649,13 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
             mdPane = mountMdPane(mdHost, {
               text: current.body || '',
               ctx,
-              onChange: () => { st.textContent = '…'; showSaved(); countWords(); refreshToc(); refreshRel(); },
-              onWiki: (ttl) => { closeSheet(true); openNoteByTitle(ttl, ctx); },
+              pickImage,
+              onChange,
+              onWiki: (ttl) => {
+                mdPane?.dispose();
+                closeSheet(true);
+                openNoteByTitle(ttl, ctx);
+              },
             });
           } else mdPane.setText(current.body || '');
           mdHost.hidden = false;
@@ -26947,7 +29670,10 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         } else {
           const text = mdPane ? mdPane.text() : (current.body || '');
           mdOn = false;
-          if (mdPane) fillRich(bEl, text);
+          if (mdPane) {
+            if (mdPane.stage() !== 'inline') mdPane.setStage('inline');
+            fillRich(bEl, text);
+          }
           current = put('notes', { ...current, body: text });
           mdHost.hidden = true;
           bEl.hidden = false;
@@ -26967,6 +29693,229 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       mdBtn.onclick = () => setMd(!mdOn);
       sheet.querySelector('#nMdHintGo').onclick = () => setMd(true);
       sheet.querySelector('#nMdHintX').onclick = () => { mdHintOff = true; mdHintEl.hidden = true; };
+
+      /* ---------- 查找替换 ---------- */
+      const openFind = () => {
+        if (mdOn && !mdPane) return;
+        const exist = document.querySelector('.findbar .fb-q');
+        if (exist) { exist.focus(); exist.select(); return; }
+        findHandle = openFindBar({ mode: mdOn ? 'md' : 'rich', el: bEl, pane: mdPane, onChange });
+      };
+      sheet.querySelector('#nFind').onclick = openFind;
+
+      /* ---------- 写作目标 ---------- */
+      let goalPop = null;
+      const closeGoal = () => { if (goalPop) { goalPop.remove(); goalPop = null; document.removeEventListener('pointerdown', goalOff, true); } };
+      const goalOff = (e) => { if (goalPop && !goalPop.contains(e.target) && !words.contains(e.target)) closeGoal(); };
+      words.onclick = () => {
+        if (goalPop) { closeGoal(); return; }
+        const r = words.getBoundingClientRect();
+        goalPop = document.createElement('div');
+        goalPop.className = 'goal-pop';
+        goalPop.innerHTML = `
+          <label>写满 <input type="number" min="0" max="1000000" step="50" value="${goalNow() || ''}" placeholder="800"> 字</label>
+          <div class="gp-foot"><button type="button" data-gclear>清除</button><button type="button" data-gok class="btn sm">好了</button></div>`;
+        document.body.appendChild(goalPop);
+        goalPop.style.left = `${Math.max(8, Math.min(window.innerWidth - 220, r.left - 60))}px`;
+        goalPop.style.top = `${Math.max(8, r.top - goalPop.offsetHeight - 8)}px`;
+        const input = goalPop.querySelector('input');
+        const apply = (v) => {
+          current = put('notes', { ...current, goal: Math.max(0, Math.round(Number(v) || 0)) });
+          countWords();
+          closeGoal();
+          toast(current.goal ? `写作目标 ${current.goal} 字` : '已清除写作目标');
+        };
+        goalPop.querySelector('[data-gok]').onclick = () => apply(input.value);
+        goalPop.querySelector('[data-gclear]').onclick = () => apply(0);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); apply(input.value); }
+          if (e.key === 'Escape') { e.stopPropagation(); closeGoal(); }
+        });
+        setTimeout(() => { document.addEventListener('pointerdown', goalOff, true); input.focus(); input.select(); }, 0);
+      };
+
+      /* ---------- 版本时光机 ---------- */
+      const openHistory = () => {
+        if (mdOn && mdPane) current = put('notes', { ...current, body: mdPane.text() });
+        else save();
+        let opts = revOpts();
+        let revs = noteRevs(current);
+        let sel = revs[0] ? revs[0].id : '';
+        const host = document.createElement('div');
+        host.className = 'rev-modal';
+        host.innerHTML = `
+          <div class="rev-bg" data-rvclose></div>
+          <section class="rev-card" role="dialog" aria-label="版本时光机">
+            <header class="rev-head">
+              <h3>时光机</h3>
+              <span class="hint">${revs.length} 份快照 · 跟着这篇笔记一起存</span>
+              <button class="btn quiet icon" data-rvclose aria-label="关闭">${icon('x', 15)}</button>
+            </header>
+            <div class="rev-wrap">
+              <div class="rev-list"></div>
+              <div class="rev-pv md"></div>
+            </div>
+            <div class="rev-opts">
+              <label><input type="checkbox" id="rvOn"${opts.enabled ? ' checked' : ''}> 自动保存</label>
+              <label>每 <input type="number" id="rvMin" min="1" max="240" value="${opts.minutes}"> 分钟</label>
+              <label>或每 <input type="number" id="rvCh" min="20" max="10000" value="${opts.chars}"> 字</label>
+              <label>最多 <input type="number" id="rvLim" min="3" max="200" value="${opts.limit}"> 份</label>
+            </div>
+            <div class="rev-foot">
+              <button class="btn ghost sm" type="button" id="rvClear">清空历史</button>
+              <button class="btn ghost sm" type="button" id="rvNow">立即存一份</button>
+              <span class="hint" style="margin-left:auto">恢复前会先替当前内容存一份</span>
+              <button class="btn sm" type="button" id="rvRestore" disabled>恢复这一份</button>
+            </div>
+          </section>`;
+        document.body.appendChild(host);
+        const listEl = host.querySelector('.rev-list');
+        const pvEl = host.querySelector('.rev-pv');
+        const restoreBtn = host.querySelector('#rvRestore');
+        const stamp = (at) => new Date(at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+        const paint = () => {
+          restoreBtn.disabled = !revs.length;
+          if (!revs.length) {
+            listEl.innerHTML = '<p class="rev-empty">还没有快照。点「完成」时会存一份，写满设定字数也会自动存。</p>';
+            pvEl.innerHTML = '<p class="rev-empty">左边选一份，这里看成稿。</p>';
+            return;
+          }
+          listEl.innerHTML = revs.map((r) => {
+            const d = revDelta(current, r);
+            const delta = d > 0 ? `+${d}` : d < 0 ? `${d}` : '±0';
+            return `<button class="rev-row${r.id === sel ? ' on' : ''}" type="button" data-rv="${r.id}">
+              <b>${stamp(r.at)}</b>
+              <small>${esc(r.why || '自动')} · ${r.words} 字 · 比现在 ${delta} 字</small>
+              <em>${esc(r.title || '无标题')}</em>
+            </button>`;
+          }).join('');
+          const one = revs.find((r) => r.id === sel) || revs[0];
+          sel = one.id;
+          pvEl.innerHTML = md(one.body) || '<p class="rev-empty">（这一份是空的）</p>';
+        };
+
+        listEl.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-rv]');
+          if (!b) return;
+          sel = b.dataset.rv;
+          paint();
+        });
+
+        restoreBtn.onclick = () => {
+          const one = revs.find((r) => r.id === sel);
+          if (!one) return;
+          save();
+          const revsNext = pushRev(current, '恢复前') || current.revs || [];
+          current = put('notes', { ...current, revs: revsNext, body: one.body, title: one.title || current.title || '' });
+          tEl.value = current.title || '';
+          if (mdOn && mdPane) mdPane.setText(one.body);
+          else fillRich(bEl, one.body);
+          lastRevAt = Date.now();
+          baseWords = wordsOf(one.body);
+          countWords();
+          refreshToc();
+          refreshRel();
+          st.textContent = '已恢复';
+          toast('已恢复这一份');
+          host.remove();
+          document.removeEventListener('keydown', onRevKey, true);
+        };
+
+        host.querySelector('#rvNow').onclick = () => {
+          takeRev('手动');
+          revs = noteRevs(current);
+          if (revs[0]) sel = revs[0].id;
+          paint();
+          toast(revs.length ? '已存一份快照' : '内容没变化，不用重复存');
+        };
+
+        host.querySelector('#rvClear').onclick = async () => {
+          const ok = await confirmDialog({ title: '清空这篇的历史？', body: '只删快照，不动当前正文。', confirmText: '清空', danger: true });
+          if (!ok) return;
+          current = clearRevs(current);
+          revs = [];
+          sel = '';
+          paint();
+          toast('历史已清空');
+        };
+
+        const syncOpts = () => {
+          const o = {
+            enabled: host.querySelector('#rvOn').checked,
+            minutes: Number(host.querySelector('#rvMin').value) || 5,
+            chars: Number(host.querySelector('#rvCh').value) || 300,
+            limit: Number(host.querySelector('#rvLim').value) || 20,
+          };
+          setRevOpts(o);
+          opts = revOpts();
+        };
+        ['#rvOn', '#rvMin', '#rvCh', '#rvLim'].forEach((q) => {
+          host.querySelector(q).addEventListener('change', syncOpts);
+        });
+
+        const close = () => { host.remove(); document.removeEventListener('keydown', onRevKey, true); };
+        const onRevKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+        document.addEventListener('keydown', onRevKey, true);
+        host.querySelectorAll('[data-rvclose]').forEach((b) => { b.onclick = close; });
+        paint();
+      };
+      sheet.querySelector('#nHist').onclick = openHistory;
+
+      /* ---------- 导出 / 打印 ---------- */
+      const exportBody = () => {
+        if (mdOn && mdPane) return mdPane.text();
+        return richToText(bEl);
+      };
+      const exportMd = () => {
+        save();
+        const text = `# ${tEl.value.trim() || '无标题'}\n\n${exportBody()}`;
+        const blob = new Blob([text], { type: 'text/markdown' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${(tEl.value.trim() || 'note').replace(/[\\/:*?"<>|]/g, '_')}.md`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        toast('已导出 Markdown');
+      };
+      const makeDoc = () => noteHtml({
+        title: tEl.value.trim(),
+        body: exportBody(),
+        tags,
+        updated: current.updatedAt || Date.now(),
+        created: current.createdAt || 0,
+      });
+      const exportHtml = () => {
+        save();
+        downloadHtmlFile(makeDoc(), tEl.value.trim() || 'note');
+        toast('已导出自包含 HTML');
+      };
+      const printNow = () => {
+        save();
+        printDoc(makeDoc());
+        toast('正在准备打印');
+      };
+      sheet.querySelector('#nMd').onclick = (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        contextMenu({
+          x: r.left - 40,
+          y: Math.max(8, r.top - 8),
+          items: [
+            { head: '导出' },
+            { label: 'Markdown 文件', icon: 'download', desc: '纯文本，带着引用 token', onClick: exportMd },
+            { label: '自包含 HTML', icon: 'open', desc: '图片和样式一起打包，双击就能看', onClick: exportHtml },
+            '-',
+            { label: '打印 / 存为 PDF', icon: 'print', desc: '只打这一篇，不打整个应用', onClick: printNow },
+          ],
+        });
+      };
+
+      sheet.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          openFind();
+        }
+      });
 
       const del = sheet.querySelector('#nDel');
       if (del) del.onclick = async () => {
@@ -26992,6 +29941,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         backEl.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => {
           const target = find('notes', b.dataset.back);
           if (!target) return;
+          handoff();
           closeSheet(true);
           openNoteEditor(target, ctx);
         });
@@ -27062,9 +30012,11 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         relEl.querySelectorAll('[data-relnote]').forEach((b) => b.onclick = () => {
           const target = find('notes', b.dataset.relnote);
           if (!target) return;
+          handoff();
           openNoteEditor(target, ctx, false, { fromNote: current });
         });
         relEl.querySelectorAll('[data-relmake]').forEach((b) => b.onclick = () => {
+          handoff();
           closeSheet(true);
           openNoteByTitle(b.dataset.relmake, ctx);
         });
@@ -27262,19 +30214,21 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         toast('已生成分享文件，口令请另外发给对方');
       };
 
-      sheet.querySelector('#nMd').onclick = () => {
-        const text = `# ${tEl.value.trim() || '无标题'}\n\n${getBody()}`;
-        const blob = new Blob([text], { type: 'text/markdown' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `${(tEl.value.trim() || 'note').replace(/[\\/:*?"<>|]/g, '_')}.md`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-        toast('已导出 Markdown');
+      // 换到另一篇之前：走一遍和关闭一样的收尾（存快照、停计时器、收浮窗与查找条）
+      const handoff = () => { editorCleanup(); };
+
+      editorCleanup = () => {
+        clearInterval(revTimer);
+        findHandle?.close();
+        closeGoal();
+        imgResizeOff?.();
+        try { takeRev('关闭时'); } catch { /* 正文已经拿不到了就算了 */ }
+        mdPane?.dispose();
       };
 
       sheet.querySelector('#nDone').onclick = () => {
         save();
+        editorCleanup();
         SND.saveDone();          // 扣上笔帽，把本子合起来
         closeSheet(true);
         ctx.rerender();
@@ -27302,6 +30256,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
     },
     onClose() {
       setMomentInsertHandler(null);
+      editorCleanup();
       if (!current.title && !(current.body || '').trim() && !(current.tags || []).length && !current.pinned) {
         // opened, typed nothing, closed — don't leave a ghost record behind
         remove('notes', current.id);
@@ -27993,8 +30948,10 @@ function renderJournal(ctx) {
       jMdBtn.onclick = () => setJournalMd(!jMdOn);
 
       ta.addEventListener('input', onBody);
-      attachRichTyping(ta, { onChange: onBody, atKind: 'journal' });
+      attachRichTyping(ta, { onChange: onBody, atKind: 'journal', paste: false });
+      attachRichPaste(ta, { onChange: onBody });
       attachRichFormat(ta, { onChange: onBody });
+      attachImageResize(ta, { onChange: onBody });
       bindMentionClicks(ta, ctx);
       setMomentInsertHandler((item, display) => {
         insertRichMention(ta, { kind: item.kind, id: item.ref, display });
@@ -31411,6 +34368,7 @@ function enterApp() {
   paint({ scroll: true, animate: true });
   initPreview(ctx);
   initMoment(ctx);
+  initFluidSegs();
 }
 
 async function boot() {

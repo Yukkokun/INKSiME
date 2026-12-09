@@ -25,6 +25,11 @@ import { pickImage, pickAvatar, pickCover } from './media.js';
 import { lunarLabel, monthTerms } from './lunar.js';
 import { fillRich, richToText, insertRichMention, insertRichImage, attachRichTyping, bindMentionClicks, flashText } from './mentions.js';
 import { attachRichFormat, mountMdPane } from './mdedit.js';
+import { attachImageResize } from './imgresize.js';
+import { attachRichPaste } from './paste.js';
+import { openFindBar, closeFindBars } from './findbar.js';
+import { revOpts, setRevOpts, pushRev, saveRev, noteRevs, revDelta, clearRevs, wordsOf } from './revs.js';
+import { noteHtml, downloadHtmlFile, printDoc } from './exportdoc.js';
 import { setMomentInsertHandler } from './moment.js';
 import { openSheet, closeSheet, toast, confirmDialog, uiSelect, mountSelects, setSelectOptions, finishTodo, contextMenu } from './ui.js';
 import * as SND from './audio.js';
@@ -1308,6 +1313,14 @@ function flyFromCard(from) {
 }
 
 function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
+  // 上一个编辑器可能正浮在窗口上：换笔记前先把舞台收掉，别把旧窗留在页面上
+  document.querySelectorAll('.mde.is-float,.mde.is-full').forEach((el) => {
+    el.dispatchEvent(new Event('mde-dispose'));
+    el.remove();
+  });
+  document.querySelectorAll('.mde-veil').forEach((v) => v.remove());
+  closeFindBars();
+  document.body.classList.remove('mde-staged');
   // 封存到期、还没拆过：先拆封
   if (note && note.sealedUntil && sealMs(note.sealedUntil) <= Date.now() && !note.unsealedAt && !isNewFromCapture) {
     unsealThenOpen(note, ctx);
@@ -1319,6 +1332,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
   let previewOn = false;
   let mdOn = false;       // 是否处在 Markdown 源码模式
   let mdPane = null;
+  let editorCleanup = () => {};   // onMount 里装配；onClose 时统一收尾
 
   const body = `
     ${opts.fromNote ? `<button class="note-return" id="nReturn">${icon('chevL', 13)} 回到《${esc(opts.fromNote.title || '上一则笔记')}》</button>` : ''}
@@ -1355,12 +1369,14 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
 
   const footer = `
     <span class="hint" id="nStatus">${note ? '已保存' : '尚未保存'}</span>
-    <span class="hint" id="nWords" style="margin-left:10px"></span>
+    <span class="hint" id="nWords" style="margin-left:10px" title="点一下设置写作目标"></span>
     <div style="margin-left:auto;display:flex;gap:7px;align-items:center">
       <button class="btn quiet icon" id="nPin" title="置顶">${icon('pin', 16)}</button>
+      <button class="btn quiet icon" id="nFind" title="在正文里查找 / 替换（⌘F）">${icon('search', 16)}</button>
+      <button class="btn quiet icon" id="nHist" title="版本时光机">${icon('history', 16)}</button>
       <button class="btn quiet icon" id="nImg" title="插入图片">${icon('image', 16)}</button>
       <button class="btn quiet icon" id="nMdSrc" title="Markdown 源码（⌘/Ctrl+↩ 看效果）">${icon('code', 16)}</button>
-      <button class="btn quiet icon" id="nMd" title="导出 Markdown">${icon('download', 16)}</button>
+      <button class="btn quiet icon" id="nMd" title="导出 / 打印">${icon('download', 16)}</button>
       <button class="btn quiet icon" id="nShare" title="加密分享">${icon('upload', 16)}</button>
       <button class="btn quiet icon" id="nRead" title="阅读模式">${icon('book', 16)}</button>
       <button class="btn ghost sm" id="nPrev">预览</button>
@@ -1454,19 +1470,56 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         st.textContent = '已保存 · ' + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
       }, 700);
       const words = sheet.querySelector('#nWords');
+      const goalNow = () => Math.max(0, Number(current.goal) || 0);
       const countWords = () => {
         const n = getBody().replace(/\s+/g, '').length;
-        words.textContent = n ? `${n} 字 · 约 ${Math.max(1, Math.round(n / 300))} 分钟` : '';
+        const goal = goalNow();
+        if (!n) { words.textContent = '0 字'; return; }
+        if (!goal) {
+          words.textContent = `${n} 字 · 约 ${Math.max(1, Math.round(n / 300))} 分钟`;
+          return;
+        }
+        const pct = Math.min(100, Math.round((n / goal) * 100));
+        words.innerHTML = `<span class="wgoal${n >= goal ? ' wgoal-done' : ''}"><span>${n} / ${goal} 字</span><span class="wgoal-bar"><i style="width:${pct}%"></i></span></span>`;
       };
       countWords();
+
+      /* ---------- 版本时光机 ---------- */
+      let lastRevAt = Date.now();
+      let baseWords = wordsOf(getBody());
+      let revTimer = 0;
+      const takeRev = (why, force = false) => {
+        save();
+        const next = saveRev(current, why, { force });
+        if (next && next !== current) current = next;
+        lastRevAt = Date.now();
+        baseWords = wordsOf(getBody());
+      };
+      const revAuto = debounce(() => {
+        if (!bEl.isConnected) return;
+        const o = revOpts();
+        if (!o.enabled) return;
+        const n = wordsOf(getBody());
+        if (Date.now() - lastRevAt >= o.minutes * 60000 || Math.abs(n - baseWords) >= o.chars) takeRev('自动');
+      }, 900);
+      revTimer = setInterval(() => {
+        if (!bEl.isConnected) { clearInterval(revTimer); return; }
+        const o = revOpts();
+        if (!o.enabled) return;
+        if (Date.now() - lastRevAt >= o.minutes * 60000) takeRev('自动');
+      }, 20000);
+
       const refreshPreview = debounce(() => {
         if (!previewOn) return;
         pEl.innerHTML = md(getBody());
       }, 220);
-      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); refreshRel(); refreshToc(); refreshPreview(); checkMdHint(); };
+      const onChange = () => { save(); st.textContent = '…'; showSaved(); countWords(); refreshRel(); refreshToc(); refreshPreview(); checkMdHint(); revAuto(); };
 
-      attachRichTyping(bEl, { onChange, excludeNote: current.id });
+      attachRichTyping(bEl, { onChange, excludeNote: current.id, paste: false });
+      attachRichPaste(bEl, { onChange });
       attachRichFormat(bEl, { onChange });
+      const imgResizeOff = attachImageResize(bEl, { onChange });
+      let findHandle = null;
       bindMentionClicks(bEl, ctx, current);
       bindMentionClicks(pEl, ctx, current);
       setMomentInsertHandler((item, display) => {
@@ -1488,6 +1541,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         // 不能拿打开这一页时的那份快照回去：中间可能刚插了引用，
         // 快照里没有，一回去就"刚引用的东西没了"。按 id 重新读一次。
         const back = opts.fromNote && find('notes', opts.fromNote.id);
+        handoff();
         if (back) openNoteEditor(back, ctx);
         else closeSheet(true);
       });
@@ -1516,6 +1570,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
          两边存的是同一份正文，切回来不会丢。 */
       const setMd = (on) => {
         if (on === mdOn) return;
+        findHandle?.close(); findHandle = null;
         const prevBtn = sheet.querySelector('#nPrev');
         if (on) {
           save();
@@ -1524,8 +1579,13 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
             mdPane = mountMdPane(mdHost, {
               text: current.body || '',
               ctx,
-              onChange: () => { st.textContent = '…'; showSaved(); countWords(); refreshToc(); refreshRel(); },
-              onWiki: (ttl) => { closeSheet(true); openNoteByTitle(ttl, ctx); },
+              pickImage,
+              onChange,
+              onWiki: (ttl) => {
+                mdPane?.dispose();
+                closeSheet(true);
+                openNoteByTitle(ttl, ctx);
+              },
             });
           } else mdPane.setText(current.body || '');
           mdHost.hidden = false;
@@ -1540,7 +1600,10 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         } else {
           const text = mdPane ? mdPane.text() : (current.body || '');
           mdOn = false;
-          if (mdPane) fillRich(bEl, text);
+          if (mdPane) {
+            if (mdPane.stage() !== 'inline') mdPane.setStage('inline');
+            fillRich(bEl, text);
+          }
           current = put('notes', { ...current, body: text });
           mdHost.hidden = true;
           bEl.hidden = false;
@@ -1560,6 +1623,229 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
       mdBtn.onclick = () => setMd(!mdOn);
       sheet.querySelector('#nMdHintGo').onclick = () => setMd(true);
       sheet.querySelector('#nMdHintX').onclick = () => { mdHintOff = true; mdHintEl.hidden = true; };
+
+      /* ---------- 查找替换 ---------- */
+      const openFind = () => {
+        if (mdOn && !mdPane) return;
+        const exist = document.querySelector('.findbar .fb-q');
+        if (exist) { exist.focus(); exist.select(); return; }
+        findHandle = openFindBar({ mode: mdOn ? 'md' : 'rich', el: bEl, pane: mdPane, onChange });
+      };
+      sheet.querySelector('#nFind').onclick = openFind;
+
+      /* ---------- 写作目标 ---------- */
+      let goalPop = null;
+      const closeGoal = () => { if (goalPop) { goalPop.remove(); goalPop = null; document.removeEventListener('pointerdown', goalOff, true); } };
+      const goalOff = (e) => { if (goalPop && !goalPop.contains(e.target) && !words.contains(e.target)) closeGoal(); };
+      words.onclick = () => {
+        if (goalPop) { closeGoal(); return; }
+        const r = words.getBoundingClientRect();
+        goalPop = document.createElement('div');
+        goalPop.className = 'goal-pop';
+        goalPop.innerHTML = `
+          <label>写满 <input type="number" min="0" max="1000000" step="50" value="${goalNow() || ''}" placeholder="800"> 字</label>
+          <div class="gp-foot"><button type="button" data-gclear>清除</button><button type="button" data-gok class="btn sm">好了</button></div>`;
+        document.body.appendChild(goalPop);
+        goalPop.style.left = `${Math.max(8, Math.min(window.innerWidth - 220, r.left - 60))}px`;
+        goalPop.style.top = `${Math.max(8, r.top - goalPop.offsetHeight - 8)}px`;
+        const input = goalPop.querySelector('input');
+        const apply = (v) => {
+          current = put('notes', { ...current, goal: Math.max(0, Math.round(Number(v) || 0)) });
+          countWords();
+          closeGoal();
+          toast(current.goal ? `写作目标 ${current.goal} 字` : '已清除写作目标');
+        };
+        goalPop.querySelector('[data-gok]').onclick = () => apply(input.value);
+        goalPop.querySelector('[data-gclear]').onclick = () => apply(0);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); apply(input.value); }
+          if (e.key === 'Escape') { e.stopPropagation(); closeGoal(); }
+        });
+        setTimeout(() => { document.addEventListener('pointerdown', goalOff, true); input.focus(); input.select(); }, 0);
+      };
+
+      /* ---------- 版本时光机 ---------- */
+      const openHistory = () => {
+        if (mdOn && mdPane) current = put('notes', { ...current, body: mdPane.text() });
+        else save();
+        let opts = revOpts();
+        let revs = noteRevs(current);
+        let sel = revs[0] ? revs[0].id : '';
+        const host = document.createElement('div');
+        host.className = 'rev-modal';
+        host.innerHTML = `
+          <div class="rev-bg" data-rvclose></div>
+          <section class="rev-card" role="dialog" aria-label="版本时光机">
+            <header class="rev-head">
+              <h3>时光机</h3>
+              <span class="hint">${revs.length} 份快照 · 跟着这篇笔记一起存</span>
+              <button class="btn quiet icon" data-rvclose aria-label="关闭">${icon('x', 15)}</button>
+            </header>
+            <div class="rev-wrap">
+              <div class="rev-list"></div>
+              <div class="rev-pv md"></div>
+            </div>
+            <div class="rev-opts">
+              <label><input type="checkbox" id="rvOn"${opts.enabled ? ' checked' : ''}> 自动保存</label>
+              <label>每 <input type="number" id="rvMin" min="1" max="240" value="${opts.minutes}"> 分钟</label>
+              <label>或每 <input type="number" id="rvCh" min="20" max="10000" value="${opts.chars}"> 字</label>
+              <label>最多 <input type="number" id="rvLim" min="3" max="200" value="${opts.limit}"> 份</label>
+            </div>
+            <div class="rev-foot">
+              <button class="btn ghost sm" type="button" id="rvClear">清空历史</button>
+              <button class="btn ghost sm" type="button" id="rvNow">立即存一份</button>
+              <span class="hint" style="margin-left:auto">恢复前会先替当前内容存一份</span>
+              <button class="btn sm" type="button" id="rvRestore" disabled>恢复这一份</button>
+            </div>
+          </section>`;
+        document.body.appendChild(host);
+        const listEl = host.querySelector('.rev-list');
+        const pvEl = host.querySelector('.rev-pv');
+        const restoreBtn = host.querySelector('#rvRestore');
+        const stamp = (at) => new Date(at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+        const paint = () => {
+          restoreBtn.disabled = !revs.length;
+          if (!revs.length) {
+            listEl.innerHTML = '<p class="rev-empty">还没有快照。点「完成」时会存一份，写满设定字数也会自动存。</p>';
+            pvEl.innerHTML = '<p class="rev-empty">左边选一份，这里看成稿。</p>';
+            return;
+          }
+          listEl.innerHTML = revs.map((r) => {
+            const d = revDelta(current, r);
+            const delta = d > 0 ? `+${d}` : d < 0 ? `${d}` : '±0';
+            return `<button class="rev-row${r.id === sel ? ' on' : ''}" type="button" data-rv="${r.id}">
+              <b>${stamp(r.at)}</b>
+              <small>${esc(r.why || '自动')} · ${r.words} 字 · 比现在 ${delta} 字</small>
+              <em>${esc(r.title || '无标题')}</em>
+            </button>`;
+          }).join('');
+          const one = revs.find((r) => r.id === sel) || revs[0];
+          sel = one.id;
+          pvEl.innerHTML = md(one.body) || '<p class="rev-empty">（这一份是空的）</p>';
+        };
+
+        listEl.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-rv]');
+          if (!b) return;
+          sel = b.dataset.rv;
+          paint();
+        });
+
+        restoreBtn.onclick = () => {
+          const one = revs.find((r) => r.id === sel);
+          if (!one) return;
+          save();
+          const revsNext = pushRev(current, '恢复前') || current.revs || [];
+          current = put('notes', { ...current, revs: revsNext, body: one.body, title: one.title || current.title || '' });
+          tEl.value = current.title || '';
+          if (mdOn && mdPane) mdPane.setText(one.body);
+          else fillRich(bEl, one.body);
+          lastRevAt = Date.now();
+          baseWords = wordsOf(one.body);
+          countWords();
+          refreshToc();
+          refreshRel();
+          st.textContent = '已恢复';
+          toast('已恢复这一份');
+          host.remove();
+          document.removeEventListener('keydown', onRevKey, true);
+        };
+
+        host.querySelector('#rvNow').onclick = () => {
+          takeRev('手动');
+          revs = noteRevs(current);
+          if (revs[0]) sel = revs[0].id;
+          paint();
+          toast(revs.length ? '已存一份快照' : '内容没变化，不用重复存');
+        };
+
+        host.querySelector('#rvClear').onclick = async () => {
+          const ok = await confirmDialog({ title: '清空这篇的历史？', body: '只删快照，不动当前正文。', confirmText: '清空', danger: true });
+          if (!ok) return;
+          current = clearRevs(current);
+          revs = [];
+          sel = '';
+          paint();
+          toast('历史已清空');
+        };
+
+        const syncOpts = () => {
+          const o = {
+            enabled: host.querySelector('#rvOn').checked,
+            minutes: Number(host.querySelector('#rvMin').value) || 5,
+            chars: Number(host.querySelector('#rvCh').value) || 300,
+            limit: Number(host.querySelector('#rvLim').value) || 20,
+          };
+          setRevOpts(o);
+          opts = revOpts();
+        };
+        ['#rvOn', '#rvMin', '#rvCh', '#rvLim'].forEach((q) => {
+          host.querySelector(q).addEventListener('change', syncOpts);
+        });
+
+        const close = () => { host.remove(); document.removeEventListener('keydown', onRevKey, true); };
+        const onRevKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+        document.addEventListener('keydown', onRevKey, true);
+        host.querySelectorAll('[data-rvclose]').forEach((b) => { b.onclick = close; });
+        paint();
+      };
+      sheet.querySelector('#nHist').onclick = openHistory;
+
+      /* ---------- 导出 / 打印 ---------- */
+      const exportBody = () => {
+        if (mdOn && mdPane) return mdPane.text();
+        return richToText(bEl);
+      };
+      const exportMd = () => {
+        save();
+        const text = `# ${tEl.value.trim() || '无标题'}\n\n${exportBody()}`;
+        const blob = new Blob([text], { type: 'text/markdown' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${(tEl.value.trim() || 'note').replace(/[\\/:*?"<>|]/g, '_')}.md`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        toast('已导出 Markdown');
+      };
+      const makeDoc = () => noteHtml({
+        title: tEl.value.trim(),
+        body: exportBody(),
+        tags,
+        updated: current.updatedAt || Date.now(),
+        created: current.createdAt || 0,
+      });
+      const exportHtml = () => {
+        save();
+        downloadHtmlFile(makeDoc(), tEl.value.trim() || 'note');
+        toast('已导出自包含 HTML');
+      };
+      const printNow = () => {
+        save();
+        printDoc(makeDoc());
+        toast('正在准备打印');
+      };
+      sheet.querySelector('#nMd').onclick = (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        contextMenu({
+          x: r.left - 40,
+          y: Math.max(8, r.top - 8),
+          items: [
+            { head: '导出' },
+            { label: 'Markdown 文件', icon: 'download', desc: '纯文本，带着引用 token', onClick: exportMd },
+            { label: '自包含 HTML', icon: 'open', desc: '图片和样式一起打包，双击就能看', onClick: exportHtml },
+            '-',
+            { label: '打印 / 存为 PDF', icon: 'print', desc: '只打这一篇，不打整个应用', onClick: printNow },
+          ],
+        });
+      };
+
+      sheet.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          openFind();
+        }
+      });
 
       const del = sheet.querySelector('#nDel');
       if (del) del.onclick = async () => {
@@ -1585,6 +1871,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         backEl.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => {
           const target = find('notes', b.dataset.back);
           if (!target) return;
+          handoff();
           closeSheet(true);
           openNoteEditor(target, ctx);
         });
@@ -1655,9 +1942,11 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         relEl.querySelectorAll('[data-relnote]').forEach((b) => b.onclick = () => {
           const target = find('notes', b.dataset.relnote);
           if (!target) return;
+          handoff();
           openNoteEditor(target, ctx, false, { fromNote: current });
         });
         relEl.querySelectorAll('[data-relmake]').forEach((b) => b.onclick = () => {
+          handoff();
           closeSheet(true);
           openNoteByTitle(b.dataset.relmake, ctx);
         });
@@ -1855,19 +2144,21 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
         toast('已生成分享文件，口令请另外发给对方');
       };
 
-      sheet.querySelector('#nMd').onclick = () => {
-        const text = `# ${tEl.value.trim() || '无标题'}\n\n${getBody()}`;
-        const blob = new Blob([text], { type: 'text/markdown' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `${(tEl.value.trim() || 'note').replace(/[\\/:*?"<>|]/g, '_')}.md`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-        toast('已导出 Markdown');
+      // 换到另一篇之前：走一遍和关闭一样的收尾（存快照、停计时器、收浮窗与查找条）
+      const handoff = () => { editorCleanup(); };
+
+      editorCleanup = () => {
+        clearInterval(revTimer);
+        findHandle?.close();
+        closeGoal();
+        imgResizeOff?.();
+        try { takeRev('关闭时'); } catch { /* 正文已经拿不到了就算了 */ }
+        mdPane?.dispose();
       };
 
       sheet.querySelector('#nDone').onclick = () => {
         save();
+        editorCleanup();
         SND.saveDone();          // 扣上笔帽，把本子合起来
         closeSheet(true);
         ctx.rerender();
@@ -1895,6 +2186,7 @@ function openNoteEditor(note, ctx, isNewFromCapture = false, opts = {}) {
     },
     onClose() {
       setMomentInsertHandler(null);
+      editorCleanup();
       if (!current.title && !(current.body || '').trim() && !(current.tags || []).length && !current.pinned) {
         // opened, typed nothing, closed — don't leave a ghost record behind
         remove('notes', current.id);
@@ -2586,8 +2878,10 @@ export function renderJournal(ctx) {
       jMdBtn.onclick = () => setJournalMd(!jMdOn);
 
       ta.addEventListener('input', onBody);
-      attachRichTyping(ta, { onChange: onBody, atKind: 'journal' });
+      attachRichTyping(ta, { onChange: onBody, atKind: 'journal', paste: false });
+      attachRichPaste(ta, { onChange: onBody });
       attachRichFormat(ta, { onChange: onBody });
+      attachImageResize(ta, { onChange: onBody });
       bindMentionClicks(ta, ctx);
       setMomentInsertHandler((item, display) => {
         insertRichMention(ta, { kind: item.kind, id: item.ref, display });

@@ -148,6 +148,9 @@ export function fillRich(root, text) {
       img.src = m[6];
       img.alt = '';
       img.className = 'rich-img';
+      const alt = /^!\[([^\]]*)\]/.exec(m[0]);
+      const wm = /^\|(\d{1,4})$/.exec((alt?.[1] || '').trim());
+      if (wm) { img.dataset.w = wm[1]; img.style.width = `${Math.min(2000, Number(wm[1]))}px`; }
       cur().appendChild(img);
     } else if (m[3]) {                       // 引用 token
       if (m[1]) {
@@ -209,7 +212,10 @@ export function richToText(root) {
       if (el.tagName === 'BR') { s += '\n'; continue; }
       if (el.tagName === 'IMG') {
         const src = el.getAttribute('src') || '';
-        if (src) s += `\n\n![](${src})\n\n`;
+        if (src) {
+          const w = Math.round(Number(el.dataset.w) || parseFloat(el.style.width) || 0);
+          s += `\n\n![${w > 0 ? `|${w}` : ''}](${src})\n\n`;
+        }
         continue;
       }
       const tag = el.tagName;
@@ -221,16 +227,16 @@ export function richToText(root) {
         continue;
       }
       if (tag === 'UL' || tag === 'OL') {
+        const lower = tag.toLowerCase();
+        const start = tag === 'OL' ? Number(el.getAttribute('start')) || 1 : 0;
         nl();
-        let idx = 1;
+        s += `<${lower}${start > 1 ? ` start="${Math.min(9999, start)}"` : ''}>`;
         for (const li of el.children) {
           if (li.tagName !== 'LI') continue;
           const task = li.classList.contains('task') ? (li.querySelector('.tbox.on') ? '[x] ' : '[ ] ') : '';
-          const inner = ser(li).replace(/\s+/g, ' ').trim();
-          s += `${tag === 'OL' ? `${idx}.` : '-'} ${task}${inner}\n`;
-          idx++;
+          s += `<li>${task}${ser(li).replace(/\n+$/, '').replace(/\n/g, '<br>')}</li>`;
         }
-        s += '\n';
+        s += `</${lower}>\n`;
         continue;
       }
       if (tag === 'BLOCKQUOTE') {
@@ -770,7 +776,40 @@ export function openMentionTarget(kind, id, ctx, fromNote = null, hitText = '') 
 }
 
 /** 在 contenteditable 里接住 @ 与 /：@ 只选同类，/ 先选类型。 */
-export function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note' } = {}) {
+function insertTextAt(el, text) {
+  el.focus();
+  const sel = window.getSelection();
+  if (savedRange && el.contains(savedRange.startContainer)) {
+    sel.removeAllRanges();
+    sel.addRange(savedRange);
+  }
+  document.execCommand('insertText', false, text);
+  savedRange = null;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+export function insertRichHtml(el, html) {
+  if (!el || !html) return;
+  el.focus();
+  const sel = window.getSelection();
+  if (savedRange && el.contains(savedRange.startContainer)) {
+    sel.removeAllRanges();
+    sel.addRange(savedRange);
+  }
+  const cur = sel.rangeCount ? sel.getRangeAt(0) : null;
+  if (cur && el.contains(cur.startContainer)) {
+    cur.deleteContents();
+    const frag = cur.createContextualFragment(html);
+    cur.insertNode(frag);
+    cur.collapse(false);
+  } else {
+    el.insertAdjacentHTML('beforeend', html);
+  }
+  savedRange = null;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+export function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'note', paste = true } = {}) {
   if (!el) return;
   const onSel = () => {
     if (!el.isConnected) { document.removeEventListener('selectionchange', onSel); return; }
@@ -791,6 +830,26 @@ export function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'not
           onChange?.();
         },
       });
+    } else if (e.key === '[') {
+      // 自动补全双链：已经打了一个 [ 时再打一个，就把前一个吞掉换成 [[标题]]
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const r = sel.getRangeAt(0);
+      if (!r.collapsed || r.startContainer.nodeType !== 3) return;
+      const before = String(r.startContainer.nodeValue || '').slice(0, r.startOffset);
+      if (!before.endsWith('[')) return;
+      e.preventDefault();
+      const nr = r.cloneRange();
+      nr.setStart(r.startContainer, r.startOffset - 1);
+      nr.deleteContents();
+      saveRange(el);
+      openRefPicker('note', {
+        exclude: excludeNote,
+        onPick: (it) => {
+          insertTextAt(el, `[[${it.display}]]`);
+          onChange?.();
+        },
+      });
     } else if (e.key === '/') {
       e.preventDefault();
       saveRange(el);
@@ -805,6 +864,7 @@ export function attachRichTyping(el, { onChange, excludeNote = '', atKind = 'not
       });
     }
   });
+  if (!paste) return;
   el.addEventListener('paste', (e) => {
     const text = e.clipboardData?.getData('text/plain');
     if (text == null) return;

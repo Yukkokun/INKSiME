@@ -112,6 +112,14 @@ export function sanitizeTag(raw) {
     const st = cleanRichStyle(attr.style || '', align ? { 'text-align': align } : null);
     return `<div${st ? ` style="${st}"` : ''}>`;
   }
+  if (name === 'ul' || name === 'ol' || name === 'li') {
+    if (closing) return `</${name}>`;
+    if (name === 'ol') {
+      const st = Number(attr.start);
+      return `<ol${Number.isFinite(st) && st > 1 ? ` start="${Math.min(9999, Math.round(st))}"` : ''}>`;
+    }
+    return `<${name}>`;
+  }
   if (name === 'span' || name === 'font') {
     if (closing) return '</span>';
     const base = cleanRichStyle(attr.style || '');

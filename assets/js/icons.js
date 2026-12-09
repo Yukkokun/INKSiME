@@ -97,6 +97,15 @@ const P = {
   heading: '<path d="M5 5v14M13 5v14M5 12h8"/><path d="M17.4 9.6h3.2M19 9.6V19"/>',
   alignR: '<path d="M19.6 3.8v16.4"/><rect x="4.4" y="6.2" width="12.2" height="4.4" rx="1"/><rect x="9.2" y="13.4" width="7.4" height="4.4" rx="1"/>',
   code: '<path d="M9 7.6 4.4 12 9 16.4"/><path d="M15 7.6 19.6 12 15 16.4"/>',
+  list: '<path d="M8.6 6.4h11M8.6 12h11M8.6 17.6h11"/><circle cx="4.5" cy="6.4" r=".9"/><circle cx="4.5" cy="12" r=".9"/><circle cx="4.5" cy="17.6" r=".9"/>',
+  listOl: '<path d="M9.2 6.4h10.4M9.2 12h10.4M9.2 17.6h10.4"/><path d="M4.2 4.8h1.2v3.2M3.6 8h2.4"/><path d="M3.6 11.2h2.1l-2.1 2.4h2.2"/><path d="M3.6 15.6h2.2v1.4H3.6M3.6 17h2.2v1.4H3.6"/>',
+  table: '<rect x="3.6" y="4.8" width="16.8" height="14.4" rx="1.2"/><path d="M3.6 9.5h16.8M3.6 14.3h16.8M9.4 4.8v14.4M15 4.8v14.4"/>',
+  hr: '<path d="M4 12h16"/><path d="M7.4 7.6h9.2M7.4 16.4h9.2"/>',
+  expand: '<path d="M9.2 4.6H4.6v4.6"/><path d="M14.8 4.6h4.6v4.6"/><path d="M14.8 19.4h4.6v-4.6"/><path d="M9.2 19.4H4.6v-4.6"/>',
+  collapse: '<path d="M4.6 9.2h4.6V4.6"/><path d="M19.4 9.2h-4.6V4.6"/><path d="M19.4 14.8h-4.6v4.6"/><path d="M4.6 14.8h4.6v4.6"/>',
+  window: '<rect x="3.4" y="5" width="17.2" height="14" rx="1.4"/><path d="M3.4 9.1h17.2"/><circle cx="6.2" cy="7.1" r=".65"/><circle cx="8.4" cy="7.1" r=".65"/>',
+  target: '<circle cx="12" cy="12" r="7.6"/><circle cx="12" cy="12" r="3.4"/><circle cx="12" cy="12" r=".9"/>',
+  replace: '<path d="M4.4 7.6h10.4"/><path d="M12.4 5l2.6 2.6-2.6 2.6"/><path d="M19.6 16.4H9.2"/><path d="M11.6 13.8l-2.6 2.6 2.6 2.6"/>',
 };
 
 export function icon(name, size = 18, cls = '') {
