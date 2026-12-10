@@ -6799,7 +6799,13 @@ html[data-theme="dark"] .rich-input mark{color:#1b1813}
 .gx-canvas.is-sphere{touch-action:none;user-select:none}
 .gx-world{position:absolute;inset:0;transform-style:preserve-3d}
 .gx-lines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-.gx-lines path{fill:none;stroke:var(--ink);stroke-linecap:round}
+.gx-layout{
+  /* 中心连线用朱（就是应用的主色 #a8422a，暗色下自动变浅）；网状连线用淡蓝墨 —— 一眼分开 */
+  --gx-line-hub: var(--accent);
+  --gx-line-mesh: color-mix(in srgb, #4a6a86 72%, var(--ink) 28%);
+}
+.gx-lines path{fill:none;stroke:var(--gx-line-hub);stroke-linecap:round}
+.gx-lines path.is-mesh{stroke:var(--gx-line-mesh)}
 
 .gx-hub{
   position:absolute;left:50%;top:50%;width:172px;padding:12px 14px 11px;
@@ -6883,6 +6889,12 @@ html[data-theme="dark"] .gx-dot-shelf{background:#7fae8c}
   display:block;width:36px;height:calc(1px + var(--w) * 2px);border-radius:2px;
   background:var(--ink);opacity:calc(.18 + var(--w) * .68);
 }
+.gx-legend-line{margin-top:9px;padding-top:9px;border-top:1px solid var(--line-2);flex-direction:row;flex-wrap:wrap;gap:13px}
+.gx-lg .gx-line-demo{
+  width:26px;height:0;border-radius:0;background:none;opacity:1;
+  border-top:2px solid var(--gx-line-hub);
+}
+.gx-lg .gx-line-demo-mesh{border-top-width:1px;border-top-color:var(--gx-line-mesh)}
 
 .gx-list{max-height:250px;overflow:auto;display:flex;flex-direction:column;gap:1px;margin:-2px -3px 0}
 .gx-row{
@@ -6942,7 +6954,6 @@ html[data-theme="dark"] .gx-dot-shelf{background:#7fae8c}
 .gx-node.is-back{border-style:dashed;filter:blur(.45px)}
 .gx-node.is-back em{opacity:.5}
 .gx-node.is-flying{z-index:20;box-shadow:0 26px 50px -24px rgba(16,13,10,.55)}
-.gx-lines path.is-mesh{stroke-dasharray:none}
 .gx-row.is-far{opacity:.62}
 .gx-prev-d{margin:0 0 9px;font-size:9.5px;color:var(--ink-4)}
 
@@ -6967,7 +6978,6 @@ html[data-theme="dark"] .gx-node.is-sel{
   border-color:var(--accent);
   box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 70%,transparent),0 14px 28px -18px rgba(0,0,0,.8);
 }
-html[data-theme="dark"] .gx-lines path{stroke:color-mix(in srgb,var(--ink) 90%,#fff)}
 html[data-theme="dark"] .gx-cap{background:linear-gradient(to top,var(--paper-2) 45%,transparent);color:color-mix(in srgb,var(--ink) 62%,#000)}
 html[data-theme="dark"] .gx-block{background:color-mix(in srgb,var(--paper-2) 88%,#000);border-color:color-mix(in srgb,var(--line) 70%,#6f6558)}
 html[data-theme="dark"] .gx-chip{border-color:color-mix(in srgb,var(--line) 75%,#6f6558)}

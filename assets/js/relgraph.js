@@ -284,6 +284,10 @@ export function renderGraph(ctx) {
           <div class="gx-legend">
             ${GX_WHY_ORDER.map((why, i) => `<span class="gx-lg"><i style="--w:${1 - i * 0.22}"></i>${why}</span>`).join('')}
           </div>
+          <div class="gx-legend gx-legend-line">
+            <span class="gx-lg"><i class="gx-line-demo gx-line-demo-hub"></i>中心连线</span>
+            <span class="gx-lg"><i class="gx-line-demo gx-line-demo-mesh"></i>网状连线</span>
+          </div>
         </section>
 
         <section class="gx-block gx-list-block">
@@ -628,7 +632,9 @@ function mountGraph(root, ctx, firstData) {
     for (const [id, w] of want) {
       const existed = st.edges.has(id);
       const e = ensureEdge(id, w.a, w.b, w.s, w.mesh);
-      if (!existed) { e.from = 0; e.prog = 0; e.t0 = now() + 50 + idx * 16; e.dur = 420; e.dead = false; }
+      if (!existed) {
+        e.from = 0; e.prog = 0; e.t0 = now() + 30 + Math.min(idx, 12) * 10; e.dur = 360; e.dead = false;
+      }
       idx++;
     }
     if (meshN) meshN.textContent = String([...st.edges.values()].filter((e) => e.mesh && !e.dead).length);
@@ -673,7 +679,7 @@ function mountGraph(root, ctx, firstData) {
       const p = planePos(k);
       const z = Math.round(-30 + (it.strength || 0) * 120);
       const s = 0.94 + (it.strength || 0) * 0.08;
-      animateTo(n, { x: p.x, y: p.y, z, s, o: 1 }, existed ? 0 : 40 + i * 22, existed ? 520 : 560);
+      animateTo(n, { x: p.x, y: p.y, z, s, o: 1 }, existed ? 0 : 30 + Math.min(i, 10) * 16, existed ? 520 : 520);
       a11y(n, it);
     });
     buildEdges();
@@ -877,9 +883,11 @@ function mountGraph(root, ctx, firstData) {
     const R = st.R;
     for (const [k, n] of st.nodes) {
       if (t < n.t0) {
-        // 等待入场：先站在中心，别闪到左上角
+        // 等待入场：先站在中心，别闪到左上角。
+        // 但位置还是要登记 —— 不然连着它的线这一帧找不到端点，会被误删，再也长不回来。
         n.el.style.transform = `translate3d(${n.px.toFixed(1)}px, ${n.py.toFixed(1)}px, ${n.pz.toFixed(1)}px) translate(-50%,-50%) scale(${n.ps.toFixed(3)})`;
         n.el.style.opacity = '0';
+        st.vis.set(k, { x: n.px, y: n.py, z: n.pz, o: 0, back: false });
         continue;
       }
       const p = n.dur ? Math.min(1, (t - n.t0) / n.dur) : 1;
@@ -926,10 +934,11 @@ function mountGraph(root, ctx, firstData) {
     for (const [id, ed] of st.edges) {
       const a = ed.a === 'hub' ? { x: 0, y: 0, z: 0 } : st.vis.get(ed.a);
       const b = st.vis.get(ed.b);
-      if (!a || !b) {
-        if (!b) { ed.el.remove(); st.edges.delete(id); }
-        continue;
-      }
+      const gone = ed.a === 'hub'
+        ? !st.nodes.has(ed.b)
+        : (!st.nodes.has(ed.a) || !st.nodes.has(ed.b));
+      if (gone) { ed.el.remove(); st.edges.delete(id); continue; }
+      if (!a || !b) { ed.el.setAttribute('d', ''); continue; }
       if (t >= ed.t0) {
         if (ed.dead) ed.prog = Math.max(0, 1 - Math.min(1, (t - ed.t0) / ed.dur)) * ed.from;
         else ed.prog = Math.min(1, (t - ed.t0) / ed.dur);
@@ -944,15 +953,27 @@ function mountGraph(root, ctx, firstData) {
       ed.el.setAttribute('stroke-dashoffset', String(Math.max(0, 1 - ed.prog)));
 
       const dark = document.documentElement.dataset.theme === 'dark';
-      let base = ed.mesh ? 0.06 + ed.s * 0.2 : 0.2 + ed.s * 0.6;
-      if (dark) base += ed.mesh ? 0.07 : 0.05;
+      let base = ed.mesh ? 0.14 + ed.s * 0.28 : 0.3 + ed.s * 0.52;
+      if (dark) base += ed.mesh ? 0.08 : 0.04;
       let f = 1;
       if (st.hover && st.hover !== 'hub') f = (ed.a === st.hover || ed.b === st.hover) ? 2.4 : 0.2;
       if (ed.mesh) f *= 0.9;
       if (b.back) f *= 0.55;
       ed.el.style.opacity = Math.min(0.96, base * f).toFixed(3);
-      ed.el.style.strokeWidth = `${(ed.mesh ? 0.55 + ed.s * 1.1 : 0.9 + ed.s * 1.8).toFixed(2)}px`;
+      ed.el.style.strokeWidth = `${(ed.mesh ? 0.6 + ed.s * 1.2 : 1 + ed.s * 1.9).toFixed(2)}px`;
       ed.el.classList.toggle('is-mesh', ed.mesh);
+    }
+
+    // 自检：中心连线少了就补。换中心后不会再走 syncDom，万一哪条掉了就永久掉了。
+    st.heal = (st.heal || 0) + 1;
+    if (st.heal % 40 === 0) {
+      let dirty = false;
+      for (const [id, e] of st.edges) {
+        if (!e.el.isConnected) { st.edges.delete(id); dirty = true; }
+      }
+      const need = st.items.filter((it) => it.direct).length;
+      const have = [...st.edges.values()].filter((e) => !e.mesh && !e.dead).length;
+      if (dirty || need !== have) { buildEdges(); paintRail(); }
     }
 
     st.raf = requestAnimationFrame(step);
