@@ -5,10 +5,10 @@
 // 网状连线：不相邻的两张纸之间，只要它们自己也有关系，就拉一条更淡的线。
 // 右键 / 双击任一张相连的卡片，把它换到中心；球面模式下会先把它转到正前方。
 
-import { list, find, visibleNotes } from './store.js';
+import { list, find, visibleNotes, put, makeRecord } from './store.js';
 import { icon } from './icons.js';
-import { esc, isoOf } from './utils.js';
-import { toast } from './ui.js';
+import { esc, isoOf, todayISO } from './utils.js';
+import { toast, contextMenu } from './ui.js';
 
 const GX_K = { note: '笔记', todo: '待办', journal: '日记', ledger: '账目', shelf: '收藏' };
 const GX_ORDER = ['note', 'todo', 'journal', 'ledger', 'shelf'];
@@ -18,7 +18,11 @@ const GX_LS = 'inksime.graph.v1';
 const GX_PERSP = 880;   // 与 .gx-canvas 的 perspective 保持一致
 const GX_SZ = 0.86;     // 球面 z 的压缩比：越接近 1 越像真球
 
-const GX_WHY_ORDER = ['互相引用', '同标签', '同一地点', '同一天'];
+const GX_WHY_ORDER = ['互相引用', '同标签', '同一地点', '同一天', '手动连线'];
+const GX_W_KEY = { '互相引用': 'ref', '同标签': 'tag', '同一地点': 'place', '同一天': 'day' };
+const GX_W_DEF = { ref: 1, tag: 1, place: 1, day: 1 };
+// 分团的六种颜色：都是「纸上的彩墨」，不刺眼
+const GX_TEAM_COLORS = ['#a8422a', '#5f7350', '#4a6a86', '#96703a', '#7a4a6a', '#3f6b62'];
 
 const gxDay = (kind, r) => {
   if (!r) return '';
@@ -40,6 +44,18 @@ const gxDays = (kind, r) => {
 };
 const gxTags = (r) => (Array.isArray(r && r.tags) ? r.tags : []).map((t) => String(t).toLowerCase());
 const gxText = (r) => String((r && (r.body || r.note || r.title)) || '').trim();
+const gxKey = (kind, id) => `${kind}:${id}`;
+const gxPairId = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+const gxMuted = (a, b) => Array.isArray(gx.mute) && gx.mute.includes(gxPairId(a, b));
+
+/** 四种关系的分量（0–2），0 就是「当它不存在」。 */
+const gxWeighted = (s, why) => {
+  const key = GX_W_KEY[why];
+  if (!key) return s;
+  const w = gx.weights && Number.isFinite(gx.weights[key]) ? gx.weights[key] : 1;
+  return s * w;
+};
+
 const gxTitle = (kind, r) => {
   if (!r) return '';
   if (kind === 'journal') return r.date ? `${r.date.slice(5, 7)}/${r.date.slice(8)} 的日记` : '一篇日记';
@@ -66,7 +82,15 @@ function gxPair(ka, a, kb, b) {
   const da = gxDays(ka, a);
   const db = gxDays(kb, b);
   if (da.length && db.length && da.some((d) => db.includes(d))) add(0.42, '同一天');
-  return best.s ? best : null;
+  const ka2 = gxKey(ka, a.id);
+  const kb2 = gxKey(kb, b.id);
+  if (gxMuted(ka2, kb2)) return null;
+  if (Array.isArray(gx.links) && gx.links.some((l) => gxPairId(l.a, l.b) === gxPairId(ka2, kb2))) {
+    return { s: 1.05, why: '手动连线' };
+  }
+  if (!best.s) return null;
+  const s2 = gxWeighted(best.s, best.why);
+  return s2 >= 0.05 ? { s: s2, why: best.why } : null;
 }
 
 /** 以某条记录为中心，算出全部相关项（带强度与理由），已按强弱排序。 */
@@ -81,10 +105,13 @@ export function relationsOf(kind, id) {
   const cpeople = String(center.people || '').trim();
 
   const map = new Map();
-  const add = (k, r, why, strength, note = '') => {
+  const add = (k, r, why, base, note = '') => {
     if (!r || !r.id) return;
     if (k === kind && r.id === id) return;
-    const key = `${k}:${r.id}`;
+    const key = gxKey(k, r.id);
+    if (gxMuted(gxKey(kind, id), key)) return;
+    const strength = gxWeighted(base, why);
+    if (strength < 0.05) return;         // 分量调到 0，就当这种关系不存在
     const prev = map.get(key);
     if (prev && prev.strength >= strength) {
       if (!prev.reasons.includes(why)) prev.reasons.push(why);
@@ -133,6 +160,20 @@ export function relationsOf(kind, id) {
     if (cday && gxDays('shelf', s).includes(cday)) add('shelf', s, '同一天', 0.4);
   }
 
+  // 手动连线：自己画的那几条也算关系
+  const me = gxKey(kind, id);
+  for (const l of (Array.isArray(gx.links) ? gx.links : [])) {
+    const other = l.a === me ? l.b : l.b === me ? l.a : null;
+    if (!other || gxMuted(me, other)) continue;
+    const [ok2, oid2] = String(other).split(':');
+    const rec = gxRecord(ok2, oid2);
+    if (!rec) continue;
+    map.set(other, {
+      kind: ok2, id: oid2, title: gxTitle(ok2, rec), why: '手动连线',
+      strength: 1.05, note: l.why || '', reasons: ['手动连线'], day: gxDay(ok2, rec),
+    });
+  }
+
   const items = [...map.values()].sort((a, b) => b.strength - a.strength
     || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)
     || a.title.localeCompare(b.title));
@@ -142,7 +183,10 @@ export function relationsOf(kind, id) {
 
 /* ---------- 页面状态 ---------- */
 function gxLoad() {
-  const def = { center: null, limit: 12, kinds: GX_ORDER.slice(), mesh: true, mode: 'live', view: 'plane' };
+  const def = {
+    center: null, limit: 12, kinds: GX_ORDER.slice(), mesh: true, mode: 'live', view: 'plane',
+    weights: { ...GX_W_DEF }, cluster: false, mute: [], links: [],
+  };
   try {
     const raw = JSON.parse(localStorage.getItem(GX_LS) || 'null');
     if (!raw || typeof raw !== 'object') return def;
@@ -153,6 +197,10 @@ function gxLoad() {
       mesh: raw.mesh !== false,
       mode: raw.mode === 'mesh' ? 'mesh' : 'live',
       view: raw.view === 'sphere' ? 'sphere' : 'plane',
+      weights: { ...GX_W_DEF, ...(raw.weights && typeof raw.weights === 'object' ? raw.weights : {}) },
+      cluster: raw.cluster === true,
+      mute: Array.isArray(raw.mute) ? raw.mute.slice(0, 200) : [],
+      links: Array.isArray(raw.links) ? raw.links.filter((l) => l && l.a && l.b).slice(0, 200) : [],
     };
   } catch { return def; }
 }
@@ -163,6 +211,7 @@ function gxSave() {
   try {
     localStorage.setItem(GX_LS, JSON.stringify({
       center: gx.center, limit: gx.limit, kinds: gx.kinds, mesh: gx.mesh, mode: gx.mode, view: gx.view,
+      weights: gx.weights, cluster: gx.cluster, mute: gx.mute, links: gx.links,
     }));
   } catch { /* ignore */ }
 }
@@ -216,6 +265,8 @@ export function renderGraph(ctx) {
       <div class="ph-act gx-pick">
         <button class="btn quiet icon" id="gxBack" title="回到上一个中心（Esc）">${icon('undo', 15)}</button>
         <button class="btn quiet icon" id="gxRand" title="随便走到一张相连的纸">${icon('spark', 15)}</button>
+        <button class="btn quiet icon" id="gxExport" title="导出这张图（SVG / PNG）">${icon('download', 15)}</button>
+        <button class="btn quiet icon" id="gxCompare" title="和另一张纸比一比">${icon('share', 15)}</button>
         <div class="gx-search">
           ${icon('search', 14)}
           <input id="gxQ" placeholder="换一个中心：搜标题或正文…" autocomplete="off" spellcheck="false">
@@ -277,6 +328,28 @@ export function renderGraph(ctx) {
             ${GX_ORDER.map((k) => `<button type="button" class="gx-chip${kindsOn.has(k) ? ' on' : ''}" data-gxk="${k}">
               <i class="gx-dot gx-dot-${k}"></i>${GX_K[k]}<em class="mono">${data.items.filter((i) => i.kind === k).length}</em></button>`).join('')}
           </div>
+        </section>
+
+        <section class="gx-block">
+          <header><h4>关系权重</h4><button type="button" class="gx-tiny" id="gxWReset">归 1</button></header>
+          <div class="gx-weights">
+            ${[['ref', '互相引用'], ['tag', '同标签'], ['place', '同一地点'], ['day', '同一天']].map(([wk, label]) => `
+              <label><span>${label}</span>
+                <input type="range" data-w="${wk}" min="0" max="2" step="0.1" value="${Number(gx.weights[wk] ?? 1)}" aria-label="${label}的分量">
+                <b class="mono" data-wv="${wk}">${Number(gx.weights[wk] ?? 1).toFixed(1)}</b></label>`).join('')}
+          </div>
+        </section>
+
+        <section class="gx-block">
+          <header><h4>分团</h4>
+            <button type="button" class="gx-tiny${gx.cluster ? ' on' : ''}" id="gxTeam">${gx.cluster ? '开着' : '关着'}</button>
+          </header>
+          <div class="gx-teams" id="gxTeams"></div>
+        </section>
+
+        <section class="gx-block">
+          <header><h4>体检</h4><span class="gx-mini" id="gxHealthHint">点一下算一遍</span></header>
+          <div class="gx-health" id="gxHealth"></div>
         </section>
 
         <section class="gx-block">
@@ -363,6 +436,15 @@ function mountGraph(root, ctx, firstData) {
     pinch: null,
     suppress: false,
     gridDirty: true,
+    teams: [],
+    teamOf: null,
+    team: null,
+    hood: null,
+    hidePairs: new Set(),
+    key: '',
+    linkFrom: null,
+    path: null,
+    health: null,
     flyIn: '',
     raf: 0,
   };
@@ -559,26 +641,28 @@ function mountGraph(root, ctx, firstData) {
   };
 
   /* ---------- 连线 ---------- */
-  const ensureEdge = (id, a, b, s, mesh) => {
+  const ensureEdge = (id, a, b, s, mesh, why = '') => {
     let e = st.edges.get(id);
-    if (e) { e.s = s; e.mesh = mesh; return e; }
+    if (e) { e.s = s; e.mesh = mesh; e.why = why; return e; }
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     el.setAttribute('pathLength', '1');
     el.setAttribute('stroke-dasharray', '1');
     el.setAttribute('stroke-dashoffset', '1');
     el.dataset.e = id;
-    e = { el, a, b, s, mesh, prog: 0, from: 0, t0: now() + 40, dur: 420, dead: false, dim: 1 };
+    e = { el, a, b, s, mesh, why, prog: 0, from: 0, t0: now() + 40, dur: 420, dead: false, dim: 1 };
     svg.appendChild(el);
     st.edges.set(id, e);
     return e;
   };
 
   /* ---------- 数据与布局 ---------- */
+  const hiddenPair = (key) => st.hidePairs.has(gxPairId(gxKey(gx.center.kind, gx.center.id), key));
   const currentItems = () => {
     const kinds = new Set(gx.kinds);
     let base;
     if (gx.mode === 'mesh' && st.pool) base = st.pool;
     else base = st.data.items;
+    if (st.hidePairs.size) base = base.filter((it) => !hiddenPair(keyOf(it)));
     const relMap = new Map(st.data.items.map((it) => [keyOf(it), it]));
     return base
       .filter((it) => kinds.has(it.kind))
@@ -594,10 +678,13 @@ function mountGraph(root, ctx, firstData) {
   const buildEdges = () => {
     const want = new Map();
     const items = st.items;
+    const hid = (a, b) => st.hidePairs.has(gxPairId(a, b));
     const direct = new Set(items.filter((i) => i.direct).map(keyOf));
+    const ck = gxKey(gx.center.kind, gx.center.id);
     for (const it of items) {
       if (!it.direct) continue;
-      want.set(`hub|${keyOf(it)}`, { a: 'hub', b: keyOf(it), s: it.strength, mesh: false });
+      if (hid(ck, keyOf(it))) continue;
+      want.set(`hub|${keyOf(it)}`, { a: 'hub', b: keyOf(it), s: it.strength, mesh: false, why: (it.reasons || [])[0] || '' });
     }
     if (gx.mesh && items.length > 1) {
       const pairs = [];
@@ -607,8 +694,9 @@ function mountGraph(root, ctx, firstData) {
           const kb = keyOf(items[j]);
           const ra = gxRecord(items[i].kind, items[i].id);
           const rb = gxRecord(items[j].kind, items[j].id);
+          if (hid(ka, kb)) continue;
           const p = gxPair(items[i].kind, ra, items[j].kind, rb);
-          if (p && p.s >= 0.4) pairs.push({ a: ka, b: kb, s: p.s, mesh: true });
+          if (p && p.s >= 0.4) pairs.push({ a: ka, b: kb, s: p.s, mesh: true, why: p.why });
         }
       }
       pairs.sort((x, y) => y.s - x.s);
@@ -631,7 +719,7 @@ function mountGraph(root, ctx, firstData) {
     let idx = 0;
     for (const [id, w] of want) {
       const existed = st.edges.has(id);
-      const e = ensureEdge(id, w.a, w.b, w.s, w.mesh);
+      const e = ensureEdge(id, w.a, w.b, w.s, w.mesh, w.why);
       if (!existed) {
         e.from = 0; e.prog = 0; e.t0 = now() + 30 + Math.min(idx, 12) * 10; e.dur = 360; e.dead = false;
       }
@@ -685,6 +773,10 @@ function mountGraph(root, ctx, firstData) {
     buildEdges();
     paintRail();
     syncHub();
+    refreshHood();
+    buildTeams();
+    paintTeams();
+    paintHealth();
     if (!st.raf) st.raf = requestAnimationFrame(step);
   };
 
@@ -817,6 +909,242 @@ function mountGraph(root, ctx, firstData) {
     spin(ax, ay, 0, Math.min(0.34, ang * 0.2));
   };
 
+  /* ---------- 分团：彼此也有关系的几张，归成一伙 ---------- */
+  const teamName = (arr) => {
+    const cnt = new Map();
+    for (const it of arr) {
+      const rec = gxRecord(it.kind, it.id);
+      for (const t of gxTags(rec)) cnt.set(t, (cnt.get(t) || 0) + 1);
+    }
+    let best = '';
+    let n = 0;
+    for (const [t, c] of cnt) if (c > n) { n = c; best = t; }
+    if (best && n >= 2) return `#${best}`;
+    return arr.length > 1 ? `${arr[0].title.slice(0, 7)} 那伙` : arr[0].title.slice(0, 8);
+  };
+
+  /* 一轮 Louvain：按边的强度把节点并成社区。
+     权重平方和会惩罚「一个巨型社区」，所以密网也能分出几伙。 */
+  const louvain = (nodes, adj) => {
+    const comm = new Map(nodes.map((n) => [n, n]));
+    const deg = new Map(nodes.map((n) => [n, 0]));
+    let m2 = 0;
+    for (const [u, nb] of adj) {
+      for (const [, w] of nb) { deg.set(u, (deg.get(u) || 0) + w); m2 += w; }
+    }
+    if (!m2) return comm;
+    const tot = new Map();
+    for (const n of nodes) tot.set(comm.get(n), (tot.get(comm.get(n)) || 0) + (deg.get(n) || 0));
+    for (let round = 0; round < 12; round++) {
+      let moved = false;
+      for (const u of nodes) {
+        const nb = adj.get(u);
+        const ku = deg.get(u) || 0;
+        if (!nb || !nb.size || !ku) continue;
+        const cu = comm.get(u);
+        const kin = new Map();
+        for (const [v, w] of nb) {
+          const c = comm.get(v);
+          kin.set(c, (kin.get(c) || 0) + w);
+        }
+        tot.set(cu, (tot.get(cu) || 0) - ku);
+        let bestC = cu;
+        let best = (kin.get(cu) || 0) - (tot.get(cu) || 0) * ku / m2;
+        for (const [c, wc] of kin) {
+          if (c === cu) continue;
+          const gain = wc - (tot.get(c) || 0) * ku / m2;
+          if (gain > best + 1e-9) { best = gain; bestC = c; }
+        }
+        tot.set(bestC, (tot.get(bestC) || 0) + ku);
+        if (bestC !== cu) { comm.set(u, bestC); moved = true; }
+      }
+      if (!moved) break;
+    }
+    return comm;
+  };
+
+  /* 兜底：如果整张网被并成一团，就按「最主要的那个标签」分 ——
+     每张纸选一个和邻居共享最多的标签，天然就是几堆。 */
+  const tagClusters = (items, adj) => {
+    const key2tag = new Map();
+    for (const it of items) {
+      const k = keyOf(it);
+      const rec = gxRecord(it.kind, it.id);
+      const own = gxTags(rec);
+      const score = new Map();
+      for (const [v, w] of (adj.get(k) || new Map())) {
+        const other = st.nodes.get(v);
+        const orec = other ? gxRecord(other.item.kind, other.item.id) : null;
+        for (const t of gxTags(orec)) {
+          if (own.length && !own.includes(t)) continue;
+          score.set(t, Math.max(score.get(t) || 0, w * 10) + w);
+        }
+      }
+      let best = own[0] || '';
+      let bestS = 0;
+      for (const [t, sc] of score) if (sc > bestS) { bestS = sc; best = t; }
+      key2tag.set(k, best || `单独 ${k}`);
+    }
+    return key2tag;
+  };
+
+  const buildTeams = () => {
+    const items = st.items;
+    const keys = new Set(items.map(keyOf));
+    const adj = new Map(items.map((it) => [keyOf(it), new Map()]));
+    const tie = (a, b, sc) => {
+      if (!adj.has(a) || !adj.has(b)) return;
+      adj.get(a).set(b, Math.max(adj.get(a).get(b) || 0, sc));
+      adj.get(b).set(a, Math.max(adj.get(b).get(a) || 0, sc));
+    };
+    for (const e of st.edges.values()) {
+      if (e.dead || !e.mesh || e.s < 0.45) continue;
+      if (!keys.has(e.a) || !keys.has(e.b)) continue;
+      tie(e.a, e.b, e.s);
+    }
+    const nodes = [...adj.keys()];
+    let groupOf = louvain(nodes, adj);
+    const sizeOf = (m) => {
+      const c = new Map();
+      for (const [, g] of m) c.set(g, (c.get(g) || 0) + 1);
+      return c;
+    };
+    let sizes = sizeOf(groupOf);
+    const biggest = Math.max(0, ...sizes.values());
+    if (nodes.length >= 4 && biggest / nodes.length >= 0.7) {
+      // 全挤成一团：改用「主要标签」
+      const tg = tagClusters(items, adj);
+      const byTag = new Map();
+      for (const [k, t] of tg) {
+        if (!byTag.has(t)) byTag.set(t, []);
+        byTag.get(t).push(k);
+      }
+      groupOf = new Map();
+      for (const [t, arr] of byTag) for (const k of arr) groupOf.set(k, t);
+      sizes = sizeOf(groupOf);
+    }
+    const groups = new Map();
+    for (const [k, g] of groupOf) {
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(k);
+    }
+    const lookup = new Map(items.map((it) => [keyOf(it), it]));
+    st.teams = [...groups.values()]
+      .filter((arr) => arr.length > 1)
+      .sort((a, b) => b.length - a.length)
+      .slice(0, GX_TEAM_COLORS.length)
+      .map((keysArr, i) => {
+        const list = keysArr.map((k) => lookup.get(k)).filter(Boolean);
+        return { i, items: list, color: GX_TEAM_COLORS[i], name: teamName(list) };
+      });
+    st.teamOf = new Map();
+    for (const t of st.teams) for (const it of t.items) st.teamOf.set(keyOf(it), t);
+    for (const [k, n] of st.nodes) {
+      const t = st.teamOf.get(k);
+      if (gx.cluster && t) {
+        n.el.style.setProperty('--c', t.color);
+        n.el.dataset.team = String(t.i);
+      } else {
+        n.el.style.removeProperty('--c');
+        delete n.el.dataset.team;
+      }
+    }
+    canvas.classList.toggle('is-cluster', !!gx.cluster);
+  };
+
+  const paintTeams = () => {
+    const box = root.querySelector('#gxTeams');
+    if (!box) return;
+    if (!gx.cluster) {
+      box.innerHTML = '<p class="gx-none">打开后，把「彼此也有关系」的几张纸归成一伙，每伙一种颜色。</p>';
+      return;
+    }
+    const teams = (st.teams || []).filter((t) => t.items.length > 1);
+    if (!teams.length) {
+      box.innerHTML = '<p class="gx-none">这张网还太散，谁和谁都不同伙。多写点同一天、同标签的东西试试。</p>';
+      return;
+    }
+    box.innerHTML = teams.map((t) => `<button type="button" class="gx-team${st.team === t.i ? ' on' : ''}" data-team="${t.i}" title="${esc(t.items.map((x) => x.title).join('、'))}">
+        <i style="background:${t.color}"></i><span>${esc(t.name)}</span><em class="mono">${t.items.length}</em></button>`).join('')
+      + ((st.teams || []).length > teams.length ? `<p class="gx-none">另有 ${st.teams.length - teams.length} 张各自独立。</p>` : '');
+    box.querySelectorAll('[data-team]').forEach((b) => {
+      b.onclick = () => {
+        const id = Number(b.dataset.team);
+        st.team = st.team === id ? null : id;
+        paintTeams();
+      };
+    });
+  };
+
+  /* ---------- 悬停：一级邻居亮、二级微亮 ---------- */
+  const refreshHood = () => {
+    if (!st.hover || st.hover === 'hub') { st.hood = null; return; }
+    // 直接邻居按「和它最强的那条线」排序，只把最近的几张算一级；
+    // 网很密的时候（同一批标签谁都连谁），这样才看得出焦点。
+    const direct = new Map();
+    for (const e of st.edges.values()) {
+      if (e.dead) continue;
+      let other = '';
+      if (e.a === st.hover && e.b !== 'hub') other = e.b;
+      else if (e.b === st.hover && e.a !== 'hub') other = e.a;
+      if (!other) continue;
+      direct.set(other, Math.max(direct.get(other) || 0, e.s || 0));
+    }
+    const ranked = [...direct.entries()].sort((x, y) => y[1] - x[1]);
+    const keep = new Set([st.hover, ...ranked.slice(0, 6).map((x) => x[0])]);
+    const l2 = new Set(ranked.slice(6).map((x) => x[0]));
+    for (const e of st.edges.values()) {
+      if (e.dead) continue;
+      if (e.a !== 'hub' && keep.has(e.a) && !keep.has(e.b)) l2.add(e.b);
+      if (e.b !== 'hub' && keep.has(e.b) && !keep.has(e.a) && e.a !== 'hub') l2.add(e.a);
+    }
+    st.hood = { l1: keep, l2 };
+  };
+
+  /* ---------- 体检：孤岛、叶子、枢纽 ---------- */
+  const runHealth = () => {
+    const rows = [];
+    const recsOf = (kind) => (kind === 'note' ? visibleNotes() : list(GX_COLL[kind]));
+    for (const kind of GX_ORDER) {
+      for (const r of recsOf(kind)) {
+        if (!r || !r.id) continue;
+        const d = relationsOf(kind, r.id);
+        rows.push({ kind, id: r.id, title: gxTitle(kind, r), deg: d ? d.items.length : 0 });
+      }
+    }
+    const orphans = rows.filter((x) => x.deg === 0).sort((a, b) => (a.kind === b.kind ? a.title.localeCompare(b.title) : a.kind < b.kind ? -1 : 1));
+    const leaves = rows.filter((x) => x.deg === 1);
+    const hubs = [...rows].sort((a, b) => b.deg - a.deg).filter((x) => x.deg >= 5).slice(0, 5);
+    st.health = { rows: rows.length, orphans, leaves, hubs };
+    paintHealth();
+  };
+
+  const paintHealth = () => {
+    const box = root.querySelector('#gxHealth');
+    if (!box) return;
+    const h = st.health;
+    if (!h) {
+      box.innerHTML = '<button type="button" class="gx-tiny gx-health-go" id="gxHealthGo">算一遍（约一秒）</button>';
+      box.querySelector('#gxHealthGo').onclick = () => { runHealth(); };
+      return;
+    }
+    const hint = root.querySelector('#gxHealthHint');
+    if (hint) hint.textContent = `${h.rows} 条记录`;
+    const row = (x) => `<button type="button" class="gx-hrow" data-hk="${x.kind}" data-hid="${x.id}">
+        <i class="gx-dot gx-dot-${x.kind}"></i><span>${esc(x.title)}</span><em class="mono">${x.deg}</em></button>`;
+    box.innerHTML = `
+      <div class="gx-hstat"><b>${h.orphans.length}</b> 孤岛<span>一条关系都没有</span></div>
+      <div class="gx-hstat"><b>${h.leaves.length}</b> 叶子<span>只连着一条</span></div>
+      <div class="gx-hstat"><b>${h.hubs.length}</b> 枢纽<span>连了 5 条以上</span></div>
+      ${h.orphans.length ? `<div class="gx-hgroup"><b>孤岛</b>${h.orphans.slice(0, 6).map(row).join('')}${h.orphans.length > 6 ? `<p class="gx-none">还有 ${h.orphans.length - 6} 条…</p>` : ''}</div>` : ''}
+      ${h.hubs.length ? `<div class="gx-hgroup"><b>枢纽</b>${h.hubs.map(row).join('')}</div>` : ''}
+      <button type="button" class="gx-tiny gx-health-go" id="gxHealthGo">再算一遍</button>`;
+    box.querySelector('#gxHealthGo').onclick = () => { st.health = null; runHealth(); };
+    box.querySelectorAll('[data-hk]').forEach((b) => {
+      b.onclick = () => setCenter({ kind: b.dataset.hk, id: b.dataset.hid });
+    });
+  };
+
   /* ---------- 每帧 ---------- */
   const step = () => {
     if (!canvas.isConnected) { st.raf = 0; return; }
@@ -906,7 +1234,15 @@ function mountGraph(root, ctx, firstData) {
       const back = v.z >= 0 ? 1 : 0.6;
       const so = n.po * back;
 
-      const dimTo = st.hover && st.hover !== 'hub' && st.hover !== k ? 0.4 : (n.item.direct ? 1 : 0.72);
+      let dimTo = n.item.direct ? 1 : 0.72;
+      if (st.hood) {
+        dimTo = k === st.hover ? 1 : st.hood.l1.has(k) ? 0.8 : st.hood.l2.has(k) ? 0.46 : 0.2;
+      }
+      if (st.team != null && st.teamOf) {
+        const tt = st.teamOf.get(k);
+        dimTo = Math.min(dimTo, tt && tt.i === st.team ? 1 : 0.2);
+      }
+      if (st.key === k) dimTo = Math.max(dimTo, 0.92);
       n.dim += (dimTo - n.dim) * 0.18;
 
       const x = n.px + (sx - n.px) * m;
@@ -922,6 +1258,7 @@ function mountGraph(root, ctx, firstData) {
       n.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) translate(-50%,-50%) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) scale(${s.toFixed(3)})`;
       n.el.style.opacity = o.toFixed(3);
       n.el.classList.toggle('is-sel', st.sel === k);
+      n.el.classList.toggle('is-key', st.key === k);
       n.el.classList.toggle('is-back', m > 0.5 && v.z < 0);
       st.vis.set(k, { x, y, z, o, back: v.z < 0 });
 
@@ -956,7 +1293,17 @@ function mountGraph(root, ctx, firstData) {
       let base = ed.mesh ? 0.14 + ed.s * 0.28 : 0.3 + ed.s * 0.52;
       if (dark) base += ed.mesh ? 0.08 : 0.04;
       let f = 1;
-      if (st.hover && st.hover !== 'hub') f = (ed.a === st.hover || ed.b === st.hover) ? 2.4 : 0.2;
+      if (st.hood) {
+        const hi = ed.a === st.hover || ed.b === st.hover;
+        const mid = ed.a !== 'hub' && ed.b !== 'hub' && st.hood.l1.has(ed.a) && st.hood.l1.has(ed.b);
+        f = hi ? 2.3 : mid ? 1.05 : 0.14;
+      }
+      if (st.team != null && st.teamOf) {
+        const ta = ed.a === 'hub' ? null : st.teamOf.get(ed.a);
+        const tb = st.teamOf.get(ed.b);
+        const touch = (ta && ta.i === st.team) || (tb && tb.i === st.team);
+        f *= touch ? 1 : 0.12;
+      }
       if (ed.mesh) f *= 0.9;
       if (b.back) f *= 0.55;
       ed.el.style.opacity = Math.min(0.96, base * f).toFixed(3);
@@ -1049,16 +1396,32 @@ function mountGraph(root, ctx, firstData) {
       <div class="gx-prev-act">
         <button class="btn ghost sm" data-gxopen="${item.kind}:${item.id}">打开</button>
         <button class="btn sm" data-gxhub="${item.kind}:${item.id}">设为中心</button>
+      </div>
+      <div class="gx-prev-act gx-prev-act2">
+        <button class="btn ghost sm" data-gxnote>写成笔记</button>
+        <button class="btn ghost sm" data-gxlink>从这里连线</button>
       </div>`;
     prevEl.querySelector('[data-gxopen]').onclick = () => gxOpenRecord(ctx, item.kind, item.id);
     prevEl.querySelector('[data-gxhub]').onclick = () => setCenter(item);
+    prevEl.querySelector('[data-gxnote]').onclick = () => makeNeighborhoodNote(item);
+    prevEl.querySelector('[data-gxlink]').onclick = () => {
+      st.linkFrom = item;
+      canvas.classList.add('is-linking');
+      if (capHint) capHint.textContent = '再点一张纸，把它们连起来 · Esc 取消';
+      toast('再点一张纸，把它们连起来');
+    };
   };
 
   /* ---------- 事件 ---------- */
+  const tapNode = (key) => {
+    if (st.linkFrom && key !== keyOf(st.linkFrom)) { openLinkPop(key); return; }
+    select(key);
+  };
+
   world.addEventListener('click', (e) => {
     if (st.suppress) { st.suppress = false; return; }
     const el = e.target.closest('.gx-node');
-    if (el) { select(el.dataset.k); return; }
+    if (el) { tapNode(el.dataset.k); return; }
     if (e.target.closest('#gxHub')) gxOpenRecord(ctx, gx.center.kind, gx.center.id);
   });
 
@@ -1081,10 +1444,13 @@ function mountGraph(root, ctx, firstData) {
 
   world.addEventListener('pointerover', (e) => {
     const el = e.target.closest('.gx-node');
-    st.hover = el ? el.dataset.k : (e.target.closest('#gxHub') ? 'hub' : '');
+    const next = el ? el.dataset.k : (e.target.closest('#gxHub') ? 'hub' : '');
+    if (next === st.hover) return;
+    st.hover = next;
+    refreshHood();
   });
   world.addEventListener('pointerout', (e) => {
-    if (!e.relatedTarget || !world.contains(e.relatedTarget)) st.hover = '';
+    if (!e.relatedTarget || !world.contains(e.relatedTarget)) { st.hover = ''; refreshHood(); }
   });
 
   listEl?.addEventListener('click', (e) => {
@@ -1092,8 +1458,9 @@ function mountGraph(root, ctx, firstData) {
     if (!row) return;
     select(row.dataset.k);
     st.hover = row.dataset.k;
+    refreshHood();
   });
-  listEl?.addEventListener('pointerleave', () => { st.hover = ''; });
+  listEl?.addEventListener('pointerleave', () => { st.hover = ''; refreshHood(); });
   listEl?.addEventListener('dblclick', (e) => {
     const row = e.target.closest('[data-k]');
     const n = row && st.nodes.get(row.dataset.k);
@@ -1126,6 +1493,386 @@ function mountGraph(root, ctx, firstData) {
     if (gx.mode === 'mesh') { st.pool = null; st.slots = new Map(); st.slots3 = new Map(); st.slotSeq = 0; }
     syncDom();
   });
+
+  /* ---------- 手动连线 ---------- */
+  const closeLinkPop = () => { document.querySelectorAll('.gx-linkpop').forEach((x) => x.remove()); };
+  const openLinkPop = (key) => {
+    const n = st.nodes.get(key);
+    const from = st.linkFrom;
+    if (!n || !from) return;
+    st.linkFrom = null;
+    canvas.classList.remove('is-linking');
+    const item = n.item;
+    const r = n.el.getBoundingClientRect();
+    const pop = document.createElement('div');
+    pop.className = 'gx-linkpop';
+    pop.innerHTML = `
+      <p class="glp-h">把「${esc(from.title)}」和「${esc(item.title)}」连起来</p>
+      <input class="glp-i" placeholder="为什么？例如：同一个梦 / 同一趟旅行" maxlength="40">
+      <div class="glp-act"><button type="button" class="gx-tiny" data-lcancel>取消</button><button type="button" class="btn sm" data-lok>连上</button></div>`;
+    document.body.appendChild(pop);
+    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - 292, r.left + r.width / 2 - 140))}px`;
+    pop.style.top = `${Math.max(8, Math.min(window.innerHeight - 160, r.bottom + 10))}px`;
+    const input = pop.querySelector('.glp-i');
+    const close = () => pop.remove();
+    const ok = () => {
+      const why = input.value.trim();
+      gx.links = [...(Array.isArray(gx.links) ? gx.links : []), { a: gxKey(from.kind, from.id), b: gxKey(item.kind, item.id), why, at: Date.now() }];
+      gxSave();
+      close();
+      st.data = relationsOf(gx.center.kind, gx.center.id) || st.data;
+      syncDom();
+      toast(why ? `已连上：${why}` : '已连上');
+    };
+    pop.querySelector('[data-lcancel]').onclick = close;
+    pop.querySelector('[data-lok]').onclick = ok;
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); ok(); }
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    });
+    setTimeout(() => {
+      input.focus();
+      document.addEventListener('pointerdown', function off(ev) {
+        if (pop.contains(ev.target)) return;
+        document.removeEventListener('pointerdown', off, true);
+        close();
+      }, true);
+    }, 20);
+  };
+
+  /* ---------- 点一条线：为什么连 / 隐藏 / 剪断 ---------- */
+  const edgePairOf = (ed) => ({
+    a: ed.a === 'hub' ? gxKey(gx.center.kind, gx.center.id) : ed.a,
+    b: ed.b,
+  });
+  const hitEdge = (px, py) => {
+    let best = null;
+    for (const ed of st.edges.values()) {
+      if (ed.dead || !ed.el.isConnected) continue;
+      const d = ed.el.getAttribute('d') || '';
+      const nums = d.match(/-?\d+(?:\.\d+)?/g);
+      if (!nums || nums.length < 6) continue;
+      const [x0, y0, cx, cy, x1, y1] = nums.map(Number);
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12;
+        const mt = 1 - t;
+        const x = mt * mt * x0 + 2 * mt * t * cx + t * t * x1;
+        const y = mt * mt * y0 + 2 * mt * t * cy + t * t * y1;
+        const dist = Math.hypot(x - px, y - py);
+        if (!best || dist < best.dist) best = { ed, dist };
+      }
+    }
+    return best && best.dist <= 8 ? best.ed : null;
+  };
+
+  const openEdgeMenu = (ed, x, y) => {
+    if (!ed) return;
+    const p = edgePairOf(ed);
+    const pair = gxPairId(p.a, p.b);
+    const isManual = Array.isArray(gx.links) && gx.links.some((l) => gxPairId(l.a, l.b) === pair);
+    const items = [
+      { head: `为什么连：${ed.why || '——'}` },
+      {
+        label: '本次先隐藏', icon: 'mute',
+        desc: '这条线先不画（刷新就回来）',
+        onClick: () => {
+          st.hidePairs.add(pair);
+          syncDom();
+          toast('先隐藏了，刷新会回来');
+        },
+      },
+      {
+        label: '以后都不连', icon: 'scissors',
+        desc: '记在本机，以后重算也不再出现',
+        onClick: () => {
+          gx.mute = [...new Set([...(Array.isArray(gx.mute) ? gx.mute : []), pair])];
+          gxSave();
+          st.data = relationsOf(gx.center.kind, gx.center.id) || st.data;
+          syncDom();
+          toast('以后都不连了（设置里可以恢复）');
+        },
+      },
+    ];
+    if (isManual) {
+      items.push('-', {
+        label: '剪断这条手动连线', icon: 'trash',
+        onClick: () => {
+          gx.links = (gx.links || []).filter((l) => gxPairId(l.a, l.b) !== pair);
+          gxSave();
+          st.data = relationsOf(gx.center.kind, gx.center.id) || st.data;
+          syncDom();
+          toast('手动连线已剪断');
+        },
+      });
+    }
+    contextMenu({ x, y, items });
+  };
+
+  canvas.addEventListener('click', (e) => {
+    if (st.suppress) return;
+    if (e.target.closest('.gx-node,.gx-hub')) return;
+    const r = canvas.getBoundingClientRect();
+    const ed = hitEdge(e.clientX - r.left, e.clientY - r.top);
+    if (!ed) return;
+    e.stopPropagation();
+    openEdgeMenu(ed, e.clientX, e.clientY);
+  });
+
+  /* ---------- 权重滑块 ---------- */
+  let wTimer = 0;
+  const refreshByWeights = () => {
+    clearTimeout(wTimer);
+    wTimer = setTimeout(() => {
+      st.data = relationsOf(gx.center.kind, gx.center.id) || st.data;
+      if (gx.mode === 'mesh') st.pool = null;
+      st.hidePairs.clear();
+      st.team = null;
+      syncDom();
+    }, 90);
+  };
+  root.querySelectorAll('[data-w]').forEach((el) => {
+    el.addEventListener('input', () => {
+      const wk = el.dataset.w;
+      gx.weights = { ...gx.weights, [wk]: Number(el.value) };
+      const b = root.querySelector(`[data-wv="${wk}"]`);
+      if (b) b.textContent = Number(el.value).toFixed(1);
+      gxSave();
+      refreshByWeights();
+    });
+  });
+  root.querySelector('#gxWReset')?.addEventListener('click', () => {
+    gx.weights = { ...GX_W_DEF };
+    gxSave();
+    root.querySelectorAll('[data-w]').forEach((el) => { el.value = '1'; });
+    root.querySelectorAll('[data-wv]').forEach((b) => { b.textContent = '1.0'; });
+    refreshByWeights();
+    toast('权重都回到 1.0');
+  });
+
+  /* ---------- 分团开关 ---------- */
+  root.querySelector('#gxTeam')?.addEventListener('click', (e) => {
+    gx.cluster = !gx.cluster;
+    gxSave();
+    const b = e.currentTarget;
+    b.classList.toggle('on', gx.cluster);
+    b.textContent = gx.cluster ? '开着' : '关着';
+    if (!gx.cluster) st.team = null;
+    buildTeams();
+    paintTeams();
+    toast(gx.cluster ? '按关系分团：同团一种颜色' : '不再分团');
+  });
+
+  /* ---------- 导出 ---------- */
+  const kindColor = (kind) => {
+    const probe = document.querySelector(`.gx-dot-${kind}`);
+    return probe ? getComputedStyle(probe).backgroundColor : '#888';
+  };
+  const xml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const buildSvgText = () => {
+    const cr = canvas.getBoundingClientRect();
+    const cs = getComputedStyle(root.querySelector('.gx-layout'));
+    const paper = getComputedStyle(canvas).backgroundColor;
+    const ink = getComputedStyle(hub).color;
+    const cardBg = getComputedStyle(hub).backgroundColor;
+    const cardLine = getComputedStyle(hub).borderTopColor;
+    const lineHub = cs.getPropertyValue('--gx-line-hub').trim() || '#a8422a';
+    const lineMesh = cs.getPropertyValue('--gx-line-mesh').trim() || '#4a6a86';
+    const font = getComputedStyle(root.querySelector('.gx-node b') || hub).fontFamily;
+    const W = Math.round(st.W);
+    const H = Math.round(st.H);
+    const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`];
+    out.push(`<rect width="${W}" height="${H}" fill="${paper}"/>`);
+    for (const ed of st.edges.values()) {
+      if (ed.dead) continue;
+      const d = ed.el.getAttribute('d');
+      if (!d) continue;
+      const sw = parseFloat(ed.el.style.strokeWidth) || 1;
+      const op = parseFloat(ed.el.style.opacity);
+      out.push(`<path d="${d}" fill="none" stroke="${ed.mesh ? lineMesh : lineHub}" stroke-width="${sw.toFixed(2)}" opacity="${(Number.isFinite(op) ? op : 0.6).toFixed(2)}" stroke-linecap="round"/>`);
+    }
+    // 中心卡
+    const hr = hub.getBoundingClientRect();
+    if (hr.width > 4) {
+      const hx = hr.left - cr.left;
+      const hy = hr.top - cr.top;
+      out.push(`<g><rect x="${hx.toFixed(1)}" y="${hy.toFixed(1)}" width="${hr.width.toFixed(1)}" height="${hr.height.toFixed(1)}" rx="4" fill="${cardBg}" stroke="${cardLine}"/>`);
+      out.push(`<text x="${(hx + 14).toFixed(1)}" y="${(hy + 20).toFixed(1)}" font-size="8" fill="${ink}" opacity="0.55" font-family="${xml(font)}" letter-spacing="1">${xml(GX_K[gx.center.kind])}${st.data.center.day ? ` · ${xml(st.data.center.day)}` : ''}</text>`);
+      out.push(`<text x="${(hx + 14).toFixed(1)}" y="${(hy + 44).toFixed(1)}" font-size="14.5" fill="${ink}" font-family="${xml(font)}">${xml(st.data.center.title.slice(0, 16))}</text></g>`);
+    }
+    for (const [k, n] of st.nodes) {
+      if (!n.el.isConnected || n.dead) continue;
+      const r = n.el.getBoundingClientRect();
+      if (r.width < 4) continue;
+      const op = Number.parseFloat(n.el.style.opacity);
+      const x = r.left - cr.left;
+      const y = r.top - cr.top;
+      const title = String(n.item.title).slice(0, 15);
+      out.push(`<g opacity="${(Number.isFinite(op) ? op : 1).toFixed(2)}">`);
+      out.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${r.width.toFixed(1)}" height="${r.height.toFixed(1)}" rx="3" fill="${cardBg}" stroke="${cardLine}"/>`);
+      out.push(`<circle cx="${(x + 11).toFixed(1)}" cy="${(y + r.height / 2).toFixed(1)}" r="2.3" fill="${kindColor(n.item.kind)}"/>`);
+      out.push(`<text x="${(x + 20).toFixed(1)}" y="${(y + r.height / 2 + 3.6).toFixed(1)}" font-size="11" fill="${ink}" font-family="${xml(font)}">${xml(title)}</text></g>`);
+    }
+    out.push('</svg>');
+    return out.join('');
+  };
+
+  const saveBlob = (blob, name) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  };
+
+  const doExport = (fmt) => {
+    const text = buildSvgText();
+    const name = `relations-${todayISO()}`;
+    if (fmt === 'svg') {
+      saveBlob(new Blob([text], { type: 'image/svg+xml;charset=utf-8' }), `${name}.svg`);
+      toast('已导出 SVG');
+      return;
+    }
+    const W = Math.round(st.W);
+    const H = Math.round(st.H);
+    const url = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml;charset=utf-8' }));
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = W * 2;
+      c.height = H * 2;
+      const g = c.getContext('2d');
+      g.scale(2, 2);
+      g.drawImage(img, 0, 0, W, H);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => { if (b) { saveBlob(b, `${name}.png`); toast('已导出 PNG'); } else toast('导出失败了', 'err'); }, 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); toast('这张图导不出来，试试 SVG', 'err'); };
+    img.src = url;
+  };
+
+  root.querySelector('#gxExport')?.addEventListener('click', (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    contextMenu({
+      x: Math.max(8, r.left - 120), y: r.bottom + 4,
+      items: [
+        { head: '导出这张图' },
+        { label: 'PNG 图片', icon: 'image', desc: '2 倍图，纸色底，适合贴进周报', onClick: () => doExport('png') },
+        { label: 'SVG 矢量', icon: 'download', desc: '可以再放大改字，透明度也留着', onClick: () => doExport('svg') },
+      ],
+    });
+  });
+
+  /* ---------- 生成周边笔记 ---------- */
+  const makeNeighborhoodNote = (item) => {
+    const data = relationsOf(item.kind, item.id);
+    if (!data || !data.items.length) { toast('这张纸旁边还没有东西'); return; }
+    const lines = [`> 由关系图生成 · ${todayISO()}`, '', `## 和「${data.center.title}」有关的 ${data.items.length} 条`, ''];
+    for (const it of data.items) {
+      lines.push(`- @[${it.title}](${it.kind}:${it.id}) — ${(it.reasons || []).join('、')}${it.note ? `（${it.note}）` : ''}`);
+    }
+    const rec = put('notes', makeRecord('notes', {
+      title: `「${data.center.title.slice(0, 20)}」的周围`,
+      body: lines.join('\n'),
+      tags: ['关系图'],
+      pinned: false,
+    }));
+    toast('已生成一篇，正在打开');
+    ctx.go('#/notes');
+    setTimeout(() => document.querySelector(`[data-note="${rec.id}"]`)?.click(), 140);
+  };
+
+  /* ---------- 双中心对比 ---------- */
+  const openCompare = () => {
+    const A = { kind: gx.center.kind, id: gx.center.id, title: st.data.center.title };
+    let B = null;
+    const host = document.createElement('div');
+    host.className = 'gx-cmp';
+    host.innerHTML = `
+      <div class="cmp-bg" data-cclose></div>
+      <section class="cmp-card" role="dialog" aria-label="两张纸的交集">
+        <header class="cmp-head">
+          <h3>两张纸的交集</h3>
+          <span class="hint">左边是现在的中心，右边挑一张来比</span>
+          <button type="button" class="btn quiet icon" data-cclose aria-label="关闭">${icon('x', 15)}</button>
+        </header>
+        <div class="cmp-pick">
+          <span class="cmp-a">${esc(A.title)}</span>
+          <span class="cmp-vs">跟</span>
+          <div class="gx-search cmp-search">${icon('search', 13)}
+            <input id="cmpQ" placeholder="搜一张纸…" autocomplete="off" spellcheck="false">
+            <div class="gx-drop" id="cmpDrop" hidden></div>
+          </div>
+        </div>
+        <div class="cmp-body" id="cmpBody"><p class="gx-none">还没选。搜一张纸，看看它们有多少共同邻居。</p></div>
+      </section>`;
+    document.body.appendChild(host);
+    const body = host.querySelector('#cmpBody');
+    const q = host.querySelector('#cmpQ');
+    const drop = host.querySelector('#cmpDrop');
+    const close = () => host.remove();
+    host.querySelectorAll('[data-cclose]').forEach((b) => { b.onclick = close; });
+
+    const rowHtml = (it, dim) => `<button type="button" class="cmp-row${dim ? ' is-dim' : ''}" data-ck="${it.kind}" data-ci="${it.id}">
+        <i class="gx-dot gx-dot-${it.kind}"></i><span>${esc(it.title)}</span><em class="mono">${Math.round((it.strength || 0) * 100)}</em></button>`;
+
+    const paint = () => {
+      if (!B) return;
+      const ra = relationsOf(A.kind, A.id);
+      const rb = relationsOf(B.kind, B.id);
+      if (!ra || !rb) return;
+      const ma = new Map(ra.items.map((x) => [keyOf(x), x]));
+      const mb = new Map(rb.items.map((x) => [keyOf(x), x]));
+      const both = [...ma.keys()].filter((k) => mb.has(k));
+      const onlyA = [...ma.keys()].filter((k) => !mb.has(k));
+      const onlyB = [...mb.keys()].filter((k) => !ma.has(k));
+      const union = new Set([...ma.keys(), ...mb.keys()]).size || 1;
+      const pct = Math.round((both.length / union) * 100);
+      body.innerHTML = `
+        <div class="cmp-nums">
+          <div><b>${both.length}</b><span>共同</span></div>
+          <div><b>${onlyA.length}</b><span>只在左边</span></div>
+          <div><b>${onlyB.length}</b><span>只在右边</span></div>
+          <div><b>${pct}%</b><span>重合度</span></div>
+        </div>
+        <div class="cmp-cols">
+          <div><b class="cmp-h">共同</b>${both.length ? both.slice(0, 12).map((k) => rowHtml(ma.get(k))).join('') : '<p class="gx-none">没有共同邻居。</p>'}</div>
+          <div><b class="cmp-h">只在左边</b>${onlyA.length ? onlyA.slice(0, 8).map((k) => rowHtml(ma.get(k))).join('') : '<p class="gx-none">—</p>'}</div>
+          <div><b class="cmp-h">只在右边</b>${onlyB.length ? onlyB.slice(0, 8).map((k) => rowHtml(mb.get(k))).join('') : '<p class="gx-none">—</p>'}</div>
+        </div>`;
+      body.querySelectorAll('[data-ck]').forEach((b) => {
+        b.onclick = () => { close(); setCenter({ kind: b.dataset.ck, id: b.dataset.ci }); };
+      });
+    };
+
+    q.addEventListener('input', () => {
+      const res = search(q.value);
+      if (!res.length) { drop.hidden = false; drop.innerHTML = '<p class="gx-none">没有找到</p>'; return; }
+      drop.hidden = false;
+      drop.innerHTML = res.map((r, i) => `<button type="button" class="gx-drop-row" data-i="${i}">
+        <i class="gx-dot gx-dot-${r.kind}"></i><span>${esc(r.title)}</span><em>${r.sub}</em></button>`).join('');
+      drop.querySelectorAll('[data-i]').forEach((b) => {
+        b.onclick = () => {
+          const r = res[Number(b.dataset.i)];
+          drop.hidden = true;
+          q.value = '';
+          host.querySelector('.cmp-a').textContent = A.title;
+          host.querySelector('.cmp-vs').textContent = '跟';
+          B = { kind: r.kind, id: r.id, title: r.title };
+          const tag = document.createElement('span');
+          tag.className = 'cmp-b';
+          tag.textContent = r.title;
+          host.querySelector('.cmp-b')?.remove();
+          // A 跟 B：B 要插在「跟」后面
+          host.querySelector('.cmp-pick').insertBefore(tag, host.querySelector('.cmp-search'));
+          paint();
+        };
+      });
+    });
+    q.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    setTimeout(() => q.focus(), 40);
+  };
+
+  root.querySelector('#gxCompare')?.addEventListener('click', openCompare);
 
   root.querySelectorAll('#gxModeSeg [data-md]').forEach((b) => {
     b.onclick = () => {
@@ -1240,26 +1987,85 @@ function mountGraph(root, ctx, firstData) {
   });
   qEl?.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeDrop(); qEl.blur(); } });
 
-  const onKey = (e) => {
-    if (!canvas.isConnected) { document.removeEventListener('keydown', onKey, true); return; }
-    if (e.key !== 'Escape') return;
-    if (document.querySelector('.sheet,.rg-modal,.ct,.findbar,.mde-staged')) return;
-    if (dropEl && !dropEl.hidden) { closeDrop(); return; }
+  const goBack = () => {
     const prev = gx.hist.pop();
-    if (!prev) return;
-    e.preventDefault();
+    if (!prev) return false;
     const data = relationsOf(prev.kind, prev.id);
-    if (!data) return;
+    if (!data) return false;
     gx.center = prev;
     gxSave();
     st.data = data;
     st.sel = '';
+    st.key = '';
     if (prevEl) prevEl.hidden = true;
     st.pool = null;
     st.slots = new Map();
     st.slots3 = new Map();
     st.slotSeq = 0;
     syncDom();
+    return true;
+  };
+
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+  const moveFocus = (dir) => {
+    const cur = st.key ? st.vis.get(st.key) : null;
+    let best = null;
+    for (const [k, v] of st.vis) {
+      if (k === st.key || v.o < 0.15) continue;
+      const dx = v.x - (cur ? cur.x : 0);
+      const dy = v.y - (cur ? cur.y : 0);
+      const dist = Math.hypot(dx, dy);
+      if (cur) {
+        if (dist < 10) continue;
+        const cos = (dx * dir[0] + dy * dir[1]) / dist;
+        if (cos < 0.35) continue;                    // 只认那个方向 ±70°
+        const score = cos * 2 - dist / Math.max(st.W, st.H);
+        if (!best || score > best.score) best = { k, score };
+      } else {
+        // 还没选：先挑离中心最近的一张（方向键从这里起步）
+        const score = -(dist + Math.hypot(dx * dir[0], dy * dir[1]) * 2);
+        if (!best || score > best.score) best = { k, score };
+      }
+    }
+    if (best) st.key = best.k;
+  };
+
+  const onKey = (e) => {
+    if (!canvas.isConnected) { document.removeEventListener('keydown', onKey, true); return; }
+    const busy = document.querySelector('.sheet,.rg-modal,.ct,.findbar,.mde-staged,.gx-linkpop,.gx-cmp');
+    if (busy) return;
+    const tg = e.target;
+    if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
+    if (e.key === 'Escape') {
+      if (dropEl && !dropEl.hidden) { closeDrop(); return; }
+      if (st.linkFrom) {
+        st.linkFrom = null;
+        canvas.classList.remove('is-linking');
+        if (capHint) capHint.textContent = gx.view === 'sphere' ? '按住拖动 · 滚轮缩放 · 右键换中心' : '右键或双击任意卡片，把它换到中心';
+        return;
+      }
+      if (st.team != null) { st.team = null; paintTeams(); return; }
+      if (st.key) { st.key = ''; return; }
+      if (st.path) { st.path = null; return; }
+      if (goBack()) e.preventDefault();
+      return;
+    }
+    if (ARROWS[e.key]) {
+      e.preventDefault();
+      moveFocus(ARROWS[e.key]);
+      return;
+    }
+    if (e.key === 'Enter' && st.key) {
+      const n = st.nodes.get(st.key);
+      if (n) { e.preventDefault(); setCenter(n.item); st.key = ''; }
+      return;
+    }
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      goBack();
+      return;
+    }
   };
   document.addEventListener('keydown', onKey, true);
 
@@ -1344,7 +2150,7 @@ function mountGraph(root, ctx, firstData) {
     if (moved > 6) { swallowClick(); return; }
     if (e.type === 'pointercancel') { st.velX = 0; st.velY = 0; return; }
     // 拖拽用了 pointer capture，click 会被送到 canvas 上，所以「点一下」在这里自己判
-    if (hitNode) { swallowClick(); select(hitNode.dataset.k); }
+    if (hitNode) { swallowClick(); tapNode(hitNode.dataset.k); }
     else if (hitHub) { swallowClick(); gxOpenRecord(ctx, gx.center.kind, gx.center.id); }
   };
   canvas.addEventListener('pointerup', endPtr);
