@@ -50,6 +50,13 @@ git push
 
 > 目录结构必须是 `index.html` 在根目录，`assets/` 与它同级。
 
+### 更新已部署的版本
+
+`sw.js` 是**网络优先**的：联网时每个文件都走一次条件请求（没变就是 304），所以部署完刷新一下就是新版；断网才用缓存。缓存桶名取自 `index.html` 的 ETag，部署一次自动换一个桶，不会出现"旧脚本配新脚本"的拼盘。
+
+> 唯一不可控的是 CDN 边缘缓存：静态资源带 `Cache-Control: max-age=14400`，新版本在边缘节点上最多要 4 小时才全员生效。急着看效果就在 CDN 后台 purge 一次。
+> 万一浏览器里已经卡住：页面的失败页有「修复缓存并重载」，或者 `F12 → Application → Storage → Clear site data`（本机数据在 IndexedDB 里，清缓存不会丢，除非你也勾了它）。
+
 ### 本地预览
 
 ```bash
@@ -162,6 +169,7 @@ inksime/
 inksime/
   index.html                 # 部署入口（需要 http/https）
   inksime-standalone.html      # 单文件版，双击即用
+  sw.js                        # Service Worker：网络优先，断网回落到缓存
   assets/
     css/app.css
     js/
@@ -202,6 +210,8 @@ inksime/
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
 | 停在启动画面 | 双击打开了 `index.html`（`file://`） | 改用 `inksime-standalone.html` 或起本地服务器 |
+| 报 `does not provide an export named …` | 缓存里是新旧两版脚本拼在一起（旧 `views.js` 配新 `relgraph.js`） | 会自动清缓存重载一次；没好的话点失败页的「修复缓存并重载」 |
+| 刚部署完，别人看到的是旧版 | CDN 边缘缓存（静态资源 4 小时） | 刷新；急的话去 CDN 后台 purge |
 | 显示「没能启动 · 启动超时」 | 云端请求挂住 / 浏览器存储被拦 | 点重试；检查网络与代理；看 F12 控制台 |
 | 登录后提示「读取云端超时」 | GitHub API 访问不通 | 检查令牌与网络；数据没有丢，只是这次没读上来 |
 | 一直转圈无响应 | 仓库里密文很大或网速很慢 | 最长等 9 秒会自动回到登录页 |

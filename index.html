@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;500&display=swap" rel="stylesheet"/>
 <link rel="manifest" href="manifest.webmanifest"/>
-<link rel="stylesheet" href="./assets/css/app.css"/>
+<link rel="stylesheet" href="./assets/css/app.css?v=20261211"/>
 </head>
 <body>
 
@@ -64,10 +64,48 @@
       '脚本是否执行: ' + (window.__inksimeLoaded ? '是' : '否'),
       '错误: ' + (errText || '（无）'),
       '加密能力: ' + (window.crypto && window.crypto.subtle ? '可用' : '不可用'),
+      '离线缓存: ' + (navigator.serviceWorker && navigator.serviceWorker.controller ? '有' : '无'),
       '页面: ' + (isStandalone ? 'inksime-standalone' : 'index'),
       '尝试次数: ' + attempts,
       '浏览器: ' + navigator.userAgent
     ].join('\n');
+  }
+
+  /* 版本错位：旧的 views.js 配新的 relgraph.js 之类，模块对不上。
+     这不是真的出错，是缓存串版本了 —— 清掉缓存重来一次就好。 */
+  function versionMix() {
+    return /does not provide an export named|Importing a module script failed|Failed to fetch dynamically imported module|Unexpected token 'export'|Cannot use import statement outside a module/i.test(errText || '');
+  }
+
+  function heal() {
+    if (root) {
+      root.className = 'boot boot-fail';
+      root.innerHTML = '<div class="boot-shell">'
+        + '<div class="boot-mark">INKS<span class="bi">ı<span class="idot"></span></span>ME</div>'
+        + '<p class="boot-lead">正在清掉旧缓存，然后重新载入…</p>'
+        + '</div>';
+    }
+    var jobs = [];
+    try {
+      if (window.caches && caches.keys) {
+        jobs.push(caches.keys().then(function (keys) {
+          return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+        }));
+      }
+    } catch (e) {}
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+          return Promise.all(regs.map(function (r) { return r.unregister(); }));
+        }));
+      }
+    } catch (e) {}
+    var go = function () {
+      var p = location.pathname || '/';
+      location.replace(p + (p.indexOf('?') < 0 ? '?' : '&') + '_r=' + Date.now());
+    };
+    if (!jobs.length) { go(); return; }
+    Promise.all(jobs).then(go, go);
   }
 
   function fail(msg) {
@@ -75,6 +113,9 @@
     failed = true;
     attempts += 1;
     try { sessionStorage.setItem(KEY, String(attempts)); } catch (e) {}
+
+    // 版本错位 → 第一次就自己修，不用人点。修完还错，说明是真 bug，正常报错
+    if (!isFile && versionMix() && attempts <= 1) { heal(); return; }
 
     var title, lead, actions, alt = '';
     if (isFile && !isStandalone) {
@@ -90,8 +131,10 @@
       actions = '<button class="primary" data-a="retry">重新加载</button>';
     } else {
       title = '没能启动';
-      lead = '脚本没有加载成功，或者启动被卡住了。';
+      lead = '脚本没有加载成功，或者启动被卡住了。'
+           + (versionMix() ? '<br><br>看起来是<b>缓存串了版本</b>（旧脚本配新脚本）：点下面第二个按钮，清一次缓存就好，数据不会丢。' : '');
       actions = '<button class="primary" data-a="retry">重新加载</button>'
+              + '<button data-a="heal">修复缓存并重载</button>'
               + '<button data-a="reset">清除本机连接配置</button>';
     }
 
@@ -113,6 +156,9 @@
 
     var retry = root.querySelector('[data-a="retry"]');
     if (retry) retry.addEventListener('click', function () { location.reload(); });
+
+    var healBtn = root.querySelector('[data-a="heal"]');
+    if (healBtn) healBtn.addEventListener('click', heal);
 
     var reset = root.querySelector('[data-a="reset"]');
     if (reset) reset.addEventListener('click', function () {
@@ -182,6 +228,6 @@
 
 <noscript><div class="noscript">INKSiME 需要启用 JavaScript 才能运行。</div></noscript>
 
-<script type="module" src="./assets/js/app.js" onerror="window.__inksimeBootFail&&window.__inksimeBootFail('无法加载 assets/js/app.js')"></script>
+<script type="module" src="./assets/js/app.js?v=20261211" onerror="window.__inksimeBootFail&&window.__inksimeBootFail('无法加载 assets/js/app.js')"></script>
 </body>
 </html>

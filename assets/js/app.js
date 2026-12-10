@@ -898,7 +898,9 @@ function enterApp() {
   markBooted();
   // 离线：装到桌面 / 断网也能开。file:// 下没有 service worker，跳过
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* 离线不是必须的 */ });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => { reg.update().catch(() => {}); })   // 每次开页都问一次：有新版本就装上
+      .catch(() => { /* 离线不是必须的 */ });
   }
   syncSound();
   setTimeout(maybeNotify, 1500);
