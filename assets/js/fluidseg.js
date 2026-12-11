@@ -99,6 +99,19 @@ function decorate(el) {
   el.addEventListener('pointercancel', release, true);
   el.addEventListener('pointerleave', release, true);
 
+  /* 代码里直接改 .on（不是用手点）时，墨块也要跟过去：
+     比如「恢复一个视角书签」同时换了形态 / 计算模式，以前会留在原来那颗上。 */
+  if (typeof MutationObserver !== 'undefined') {
+    const watch = new MutationObserver(() => {
+      if (!el.isConnected) { watch.disconnect(); return; }
+      if (st.busy) return;
+      const t2 = targetOf();
+      if (!t2) return;
+      if (Math.abs(t2.x - st.x) > 0.5 || Math.abs(t2.w - st.w) > 0.5) flow(false);
+    });
+    btns.forEach((b) => watch.observe(b, { attributes: true, attributeFilter: ['class'] }));
+  }
+
   /* 首次布局 / 字体换行 / 折叠展开后重新出现：直接摆正，不播动画 */
   if (typeof ResizeObserver !== 'undefined') {
     const ro = new ResizeObserver(() => {

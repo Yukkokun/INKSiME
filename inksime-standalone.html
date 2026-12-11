@@ -6896,7 +6896,7 @@ html[data-theme="dark"] .gx-dot-shelf{background:#7fae8c}
 }
 .gx-chip:hover{opacity:.85}
 .gx-chip.on{opacity:1;color:var(--ink-2);background:var(--paper)}
-.gx-chip em{font-style:normal;font-family:var(--f-mono);font-size:8.5px;color:var(--ink-4)}
+.gx-chip em{font-style:normal;font-family:var(--f-mono);font-size:8.5px;color:var(--ink-4);margin-left:4px}
 .gx-chip .gx-dot{width:5px;height:5px}
 
 .gx-legend{display:flex;flex-direction:column;gap:5px}
@@ -7187,6 +7187,150 @@ html[data-theme="dark"] .gx-grid-lines .gx-grid-eq{opacity:.36}
 @media (max-width:900px){
   .cmp-cols{grid-template-columns:1fr}
   .cmp-nums{grid-template-columns:repeat(2,1fr)}
+}
+
+/* ==================== 关系图 · 第十二轮 ====================
+   时间切片 / 找路 / 标签 / 档案 / 足迹 / 书签 / 搭桥 / 漫游 / 低动效 / 海报 */
+
+/* 时间切片 */
+.gx-slice{display:flex;flex-direction:column;gap:4px;margin-top:2px}
+.gx-slice label{
+  display:grid;grid-template-columns:16px minmax(0,1fr) 48px;align-items:center;gap:6px;
+  font-size:9.5px;color:var(--ink-4);
+}
+.gx-slice input[type="range"]{
+  width:100%;height:14px;margin:0;background:none;accent-color:var(--accent);cursor:ew-resize;
+}
+.gx-slice input[type="range"]:disabled{opacity:.4;cursor:default}
+.gx-slice b{font-family:var(--f-mono);font-size:9px;color:var(--ink-3);text-align:right}
+.gx-slice-foot{display:flex;align-items:center;gap:6px;margin-top:6px}
+.gx-slice-foot span{flex:1;font-size:9px;line-height:1.45;color:var(--ink-4)}
+
+/* 两点找路 */
+.gx-path{display:flex;flex-direction:column;gap:1px;margin-top:2px}
+.gx-path-row{
+  display:grid;grid-template-columns:16px minmax(0,1fr);align-items:center;gap:7px;
+  width:100%;padding:4px 5px;border:1px solid transparent;border-radius:3px;background:none;
+  font:inherit;font-size:10.5px;color:var(--ink-2);text-align:left;cursor:pointer;
+}
+.gx-path-row:hover{background:var(--paper-3);color:var(--ink)}
+.gx-path-row.is-hub{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 26%,transparent)}
+.gx-path-row span{font-family:var(--f-mono);font-size:8.5px;color:var(--ink-4);text-align:center}
+.gx-path-row b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.gx-hop{
+  display:flex;align-items:center;gap:6px;margin:0 0 0 6px;padding:0 0 0 12px;
+  font-size:9px;color:var(--ink-4);border-left:1px dashed var(--line);
+  height:16px;
+}
+.gx-hop i{width:3px;height:3px;border-radius:50%;background:var(--ink-4);flex:none}
+.gx-hop em{font-style:normal;margin-left:auto;font-family:var(--f-mono);font-size:8.5px}
+.gx-path-act{display:flex;gap:6px;margin-top:7px}
+.gx-path-act .btn{font-size:10px}
+.gx-canvas.is-pathing{cursor:crosshair}
+.gx-node.is-path{outline:1.5px solid var(--accent);outline-offset:2px}
+.gx-lines path.is-path{stroke:var(--accent);stroke-linecap:round}
+
+/* 关系档案 */
+.gx-dos-t{margin:0 0 6px;font-family:var(--f-serif);font-size:13px;line-height:1.4;color:var(--ink)}
+.gx-dos-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:7px}
+.gx-dos-nums div{display:flex;flex-direction:column;gap:1px;padding:5px 6px;border:1px solid var(--line-2);border-radius:3px}
+.gx-dos-nums b{font-family:var(--f-serif);font-size:14px;font-weight:500;color:var(--ink);line-height:1.2;
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-dos-nums span{font-size:8.5px;color:var(--ink-4)}
+.gx-dos-list{margin:0 0 4px}
+.gx-dos-list p{display:grid;grid-template-columns:7px minmax(0,1fr) auto;align-items:center;gap:6px;margin:0;padding:2px 0;font-size:10px;color:var(--ink-2)}
+.gx-dos-list p span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-dos-list p em{font-style:normal;font-size:8.5px;color:var(--ink-4)}
+.gx-dos-when{margin:4px 0 0;font-size:9px;color:var(--ink-4)}
+.gx-dos-act{display:flex;gap:6px;margin-top:7px}
+.gx-dos-act .btn{font-size:10px}
+
+/* 走过的路 */
+.gx-trail{display:flex;flex-direction:column;gap:1px}
+.gx-trail-row{
+  display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:7px;
+  width:100%;padding:3px 4px;border:0;border-radius:3px;background:none;
+  font:inherit;font-size:10.5px;color:var(--ink-2);text-align:left;cursor:pointer;
+}
+.gx-trail-row:hover{background:var(--paper-3);color:var(--ink)}
+.gx-trail-row span{font-family:var(--f-mono);font-size:8.5px;color:var(--ink-4);text-align:center}
+.gx-trail-row b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+.gx-trail-row em{font-style:normal;font-size:8.5px;color:var(--ink-4)}
+
+/* 视角书签 */
+.gx-views{display:flex;flex-direction:column;gap:3px;margin-top:2px}
+.gx-view-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px}
+.gx-view-go{
+  display:flex;flex-direction:column;gap:1px;min-width:0;padding:4px 6px;
+  border:1px solid var(--line-2);border-radius:3px;background:none;font:inherit;
+  text-align:left;cursor:pointer;transition:border-color .15s var(--ease),background-color .15s var(--ease);
+}
+.gx-view-go:hover{border-color:var(--ink-3);background:var(--paper-3)}
+.gx-view-go b{font-size:10.5px;font-weight:500;color:var(--ink-2);
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-view-go em{font-style:normal;font-size:8.5px;color:var(--ink-4)}
+.gx-view-in{
+  width:100%;height:26px;padding:0 7px;border:1px solid var(--accent);border-radius:3px;
+  background:var(--paper);font:inherit;font-size:10.5px;color:var(--ink);outline:none;
+}
+
+/* 孤岛搭桥 */
+.gx-orow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;margin-bottom:1px}
+.gx-orow .gx-hrow{grid-column:1;grid-row:1}
+.gx-orow > .gx-tiny{grid-column:2;grid-row:1;font-size:9px;padding:1px 6px}
+.gx-bridge{grid-column:1/-1;grid-row:2;margin:2px 0 6px;padding:6px 7px;
+  border:1px solid var(--line-2);border-left:2px solid var(--accent);border-radius:3px;background:var(--paper-3)}
+.gx-bridge[hidden]{display:none}
+.gx-bridge .gx-none{padding:0 0 4px;font-size:9px}
+.gx-bridge-row{display:grid;grid-template-columns:7px minmax(0,1fr) auto;align-items:center;gap:6px;padding:2px 0}
+.gx-bridge-row div{display:flex;flex-direction:column;gap:0;min-width:0}
+.gx-bridge-row b{font-size:10px;font-weight:500;color:var(--ink-2);
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-bridge-row em{font-style:normal;font-size:8.5px;color:var(--ink-4);margin-top:1px}
+
+/* 自动漫游 */
+.gx-roam-pill{
+  position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:6;
+  display:flex;align-items:center;gap:7px;padding:5px 6px 5px 10px;
+  background:var(--ink);color:var(--paper);border-radius:99px;
+  font-size:10px;box-shadow:var(--sh);animation:viewIn .18s var(--ease);
+}
+.gx-roam-pill i{width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none;
+  animation:gxPulse 1.6s infinite}
+.gx-roam-pill b{font-weight:500;min-width:0;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-roam-pill span{opacity:.6;font-size:9px}
+.gx-roam-pill .gx-tiny{border-color:color-mix(in srgb,var(--paper) 40%,transparent);color:var(--paper)}
+.gx-roam-pill .gx-tiny:hover{color:var(--ink);background:var(--paper);border-color:var(--paper)}
+@keyframes gxPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+
+/* 低动效：不呼吸、不缓动 */
+.gx-canvas.is-lite .gx-node,
+.gx-canvas.is-lite .gx-hub{transition:none!important}
+.gx-canvas.is-lite .gx-roam-pill i{animation:none}
+.gx-canvas.is-lite .gx-grid{opacity:.9}
+
+/* A3 海报 */
+.gx-poster{
+  position:fixed;inset:0;z-index:220;display:flex;align-items:center;justify-content:center;
+  padding:22px;background:color-mix(in srgb,#191713 58%,transparent);
+  animation:viewIn .16s var(--ease);
+}
+.gx-poster-card{
+  display:flex;flex-direction:column;width:min(1240px,96vw);height:min(90vh,940px);
+  background:var(--paper);border:1px solid var(--line);border-radius:6px;
+  box-shadow:var(--sh-lg);overflow:hidden;
+}
+.gx-poster-card header{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line)}
+.gx-poster-card header b{font-family:var(--f-serif);font-size:14px;font-weight:500;color:var(--ink)}
+.gx-poster-act{margin-left:auto;display:flex;gap:6px}
+.gx-poster-frame{flex:1;width:100%;border:0;background:#f7f4ed}
+html[data-theme="dark"] .gx-poster-card{background:var(--paper-2)}
+html[data-theme="dark"] .gx-poster-card header{border-color:var(--line)}
+
+@media (max-width:700px){
+  .gx-poster{padding:8px}
+  .gx-poster-card{width:100%;height:88vh}
+  .gx-roam-pill span{display:none}
 }
 
 </style>
@@ -8887,6 +9031,19 @@ function decorate(el) {
   el.addEventListener('pointerup', release, true);
   el.addEventListener('pointercancel', release, true);
   el.addEventListener('pointerleave', release, true);
+
+  /* 代码里直接改 .on（不是用手点）时，墨块也要跟过去：
+     比如「恢复一个视角书签」同时换了形态 / 计算模式，以前会留在原来那颗上。 */
+  if (typeof MutationObserver !== 'undefined') {
+    const watch = new MutationObserver(() => {
+      if (!el.isConnected) { watch.disconnect(); return; }
+      if (st.busy) return;
+      const t2 = targetOf();
+      if (!t2) return;
+      if (Math.abs(t2.x - st.x) > 0.5 || Math.abs(t2.w - st.w) > 0.5) flow(false);
+    });
+    btns.forEach((b) => watch.observe(b, { attributes: true, attributeFilter: ['class'] }));
+  }
 
   /* 首次布局 / 字体换行 / 折叠展开后重新出现：直接摆正，不播动画 */
   if (typeof ResizeObserver !== 'undefined') {
@@ -15679,7 +15836,7 @@ function stickerToShelf(sticker, boardName = '') {
 // 右键 / 双击任一张相连的卡片，把它换到中心；球面模式下会先把它转到正前方。
 
 
-const GX_K = { note: '笔记', todo: '待办', journal: '日记', ledger: '账目', shelf: '收藏' };
+const GX_K = { note: '笔记', todo: '待办', journal: '日记', ledger: '账目', shelf: '收藏', tag: '标签' };
 const GX_ORDER = ['note', 'todo', 'journal', 'ledger', 'shelf'];
 const GX_ROUTE = { note: '#/notes', todo: '#/todos', journal: '#/journal', ledger: '#/ledger', shelf: '#/shelf' };
 const GX_COLL = { note: 'notes', todo: 'todos', journal: 'journal', ledger: 'ledger', shelf: 'shelf' };
@@ -15712,6 +15869,18 @@ const gxDays = (kind, r) => {
   return out;
 };
 const gxTags = (r) => (Array.isArray(r && r.tags) ? r.tags : []).map((t) => String(t).toLowerCase());
+/**
+ * 一条记录「属于哪个月」：时间切片用。
+ * 笔记看最后改动，其余看它自己的日期；都没有就拿创建时间兜底。
+ */
+const gxStamp = (kind, r) => {
+  if (!r) return '';
+  const day = (v) => (v ? String(v).slice(0, 10) : '');
+  if (kind === 'journal' || kind === 'ledger') return day(r.date);
+  if (kind === 'todo') return day(r.due || (r.doneAt ? isoOf(new Date(r.doneAt)) : ''));
+  if (kind === 'note') return day(r.at ? String(r.at).slice(0, 10) : isoOf(new Date(r.updatedAt || r.createdAt || 0)));
+  return day(r.startedAt || isoOf(new Date(r.createdAt || r.updatedAt || 0)));
+};
 const gxText = (r) => String((r && (r.body || r.note || r.title)) || '').trim();
 const gxKey = (kind, id) => `${kind}:${id}`;
 const gxPairId = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -15762,8 +15931,51 @@ function gxPair(ka, a, kb, b) {
   return s2 >= 0.05 ? { s: s2, why: best.why } : null;
 }
 
+/** 全部标签 + 张数（右栏「标签」块用）。 */
+function gxAllTags() {
+  const map = new Map();
+  for (const kind of GX_ORDER) {
+    const recs = kind === 'note' ? visibleNotes() : list(GX_COLL[kind]);
+    for (const r of recs) for (const t of gxTags(r)) map.set(t, (map.get(t) || 0) + 1);
+  }
+  return [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+const gxTagHas = (name) => gxAllTags().some(([t]) => t === String(name).toLowerCase());
+
+/** 以标签为中心：周围就是所有挂这个标签的纸；点其中一张进到它，点别的标签往里走第二层。 */
+function tagRelations(tag) {
+  const t = String(tag).toLowerCase();
+  const items = [];
+  const seen = new Set();
+  const month = 86400000 * 30;
+  for (const kind of GX_ORDER) {
+    const recs = kind === 'note' ? visibleNotes() : list(GX_COLL[kind]);
+    for (const r of recs) {
+      if (!r || !r.id) continue;
+      if (!gxTags(r).includes(t)) continue;
+      const key = gxKey(kind, r.id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      // 最近一个月里动过的稍微靠前：同一个标签下也有先后
+      const fresh = Math.min(1, Math.max(0, (r.updatedAt || 0) - (Date.now() - month)) / month);
+      const base = 0.7 + fresh * 0.14;
+      items.push({
+        kind, id: r.id, title: gxTitle(kind, r), why: '同标签',
+        strength: gxWeighted(base, '同标签'), note: `#${t}`,
+        reasons: [`#${t}`], day: gxDay(kind, r),
+      });
+    }
+  }
+  items.sort((a, b) => b.strength - a.strength
+    || (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)
+    || a.title.localeCompare(b.title));
+  return { center: { kind: 'tag', id: t, title: `#${t}`, day: '', rec: null }, items };
+}
+
 /** 以某条记录为中心，算出全部相关项（带强度与理由），已按强弱排序。 */
 function relationsOf(kind, id) {
+  if (kind === 'tag') return tagRelations(id);
   const center = find(GX_COLL[kind] || kind, id);
   if (!center) return null;
   const cday = gxDay(kind, center);
@@ -15855,10 +16067,12 @@ function gxLoad() {
   const def = {
     center: null, limit: 12, kinds: GX_ORDER.slice(), mesh: true, mode: 'live', view: 'plane',
     weights: { ...GX_W_DEF }, cluster: false, mute: [], links: [],
+    motion: 'auto', views: [], slice: { on: false, from: '', to: '' },
   };
   try {
     const raw = JSON.parse(localStorage.getItem(GX_LS) || 'null');
     if (!raw || typeof raw !== 'object') return def;
+    const sl = raw.slice && typeof raw.slice === 'object' ? raw.slice : {};
     return {
       center: raw.center && raw.center.kind && raw.center.id ? raw.center : null,
       limit: Math.max(4, Math.min(26, Number(raw.limit) || 12)),
@@ -15870,6 +16084,11 @@ function gxLoad() {
       cluster: raw.cluster === true,
       mute: Array.isArray(raw.mute) ? raw.mute.slice(0, 200) : [],
       links: Array.isArray(raw.links) ? raw.links.filter((l) => l && l.a && l.b).slice(0, 200) : [],
+      motion: raw.motion === 'lite' || raw.motion === 'full' ? raw.motion : 'auto',
+      views: Array.isArray(raw.views)
+        ? raw.views.filter((v) => v && v.center && v.center.kind && v.center.id && Array.isArray(v.rot)).slice(0, 8)
+        : [],
+      slice: { on: sl.on === true, from: String(sl.from || ''), to: String(sl.to || '') },
     };
   } catch { return def; }
 }
@@ -15881,6 +16100,7 @@ function gxSave() {
     localStorage.setItem(GX_LS, JSON.stringify({
       center: gx.center, limit: gx.limit, kinds: gx.kinds, mesh: gx.mesh, mode: gx.mode, view: gx.view,
       weights: gx.weights, cluster: gx.cluster, mute: gx.mute, links: gx.links,
+      motion: gx.motion, views: gx.views, slice: gx.slice,
     }));
   } catch { /* ignore */ }
 }
@@ -15918,7 +16138,9 @@ function renderGraph(ctx) {
     gx.hist = [];
     gxSave();
   }
-  if (!gx.center || !gxRecord(gx.center.kind, gx.center.id)) gx.center = gxDefaultCenter();
+  if (!gx.center || !(
+    gx.center.kind === 'tag' ? gxTagHas(gx.center.id) : !!gxRecord(gx.center.kind, gx.center.id)
+  )) gx.center = gxDefaultCenter();
 
   const data = gx.center ? relationsOf(gx.center.kind, gx.center.id) : null;
   const kindsOn = new Set(gx.kinds);
@@ -15934,7 +16156,8 @@ function renderGraph(ctx) {
       <div class="ph-act gx-pick">
         <button class="btn quiet icon" id="gxBack" title="回到上一个中心（Esc）">${icon('undo', 15)}</button>
         <button class="btn quiet icon" id="gxRand" title="随便走到一张相连的纸">${icon('spark', 15)}</button>
-        <button class="btn quiet icon" id="gxExport" title="导出这张图（SVG / PNG）">${icon('download', 15)}</button>
+        <button class="btn quiet icon" id="gxRoam" title="自动漫游：每 4 秒沿最强的一根线走一步">${icon('play', 15)}</button>
+        <button class="btn quiet icon" id="gxExport" title="导出这张图（SVG / PNG / 海报）">${icon('download', 15)}</button>
         <button class="btn quiet icon" id="gxCompare" title="和另一张纸比一比">${icon('share', 15)}</button>
         <div class="gx-search">
           ${icon('search', 14)}
@@ -15981,9 +16204,12 @@ function renderGraph(ctx) {
             <button type="button" class="gx-chip${gx.mesh ? ' on' : ''}" id="gxMesh" data-gxmesh>
               网状连线<em class="mono" id="gxMeshN">0</em>
             </button>
+            <button type="button" class="gx-chip${gx.motion === 'lite' ? ' on' : ''}" id="gxMotion" title="关掉惯性、连线生长与呼吸，只求快和稳">低动效</button>
             <button type="button" class="gx-chip" id="gxReset">复位视角</button>
           </div>
         </section>
+
+        <section class="gx-block" id="gxPathBlock" hidden></section>
 
         <section class="gx-block">
           <header><h4>连接上限</h4><b id="gxLimN" class="mono">${gx.limit}</b></header>
@@ -15997,6 +16223,23 @@ function renderGraph(ctx) {
             ${GX_ORDER.map((k) => `<button type="button" class="gx-chip${kindsOn.has(k) ? ' on' : ''}" data-gxk="${k}">
               <i class="gx-dot gx-dot-${k}"></i>${GX_K[k]}<em class="mono">${data.items.filter((i) => i.kind === k).length}</em></button>`).join('')}
           </div>
+        </section>
+
+        <section class="gx-block">
+          <header><h4>时间切片</h4><span class="gx-mini" id="gxSliceHint">全部时间</span></header>
+          <div class="gx-slice">
+            <label><span>起</span><input type="range" id="gxSliceA" min="0" max="0" step="1" value="0" aria-label="时间切片起点"><b class="mono" id="gxSliceAL">—</b></label>
+            <label><span>止</span><input type="range" id="gxSliceB" min="0" max="0" step="1" value="0" aria-label="时间切片终点"><b class="mono" id="gxSliceBL">—</b></label>
+          </div>
+          <div class="gx-slice-foot">
+            <span>拖到某个月，只看那段时间形成的网</span>
+            <button type="button" class="gx-tiny" id="gxSliceOff">全部</button>
+          </div>
+        </section>
+
+        <section class="gx-block">
+          <header><h4>标签</h4><span class="gx-mini" id="gxTagHint">点一个进去看看</span></header>
+          <div class="gx-chips" id="gxTagCloud"></div>
         </section>
 
         <section class="gx-block">
@@ -16019,6 +16262,18 @@ function renderGraph(ctx) {
         <section class="gx-block">
           <header><h4>体检</h4><span class="gx-mini" id="gxHealthHint">点一下算一遍</span></header>
           <div class="gx-health" id="gxHealth"></div>
+        </section>
+
+        <section class="gx-block gx-dossier" id="gxDossier"></section>
+
+        <section class="gx-block" id="gxTrailBlock" hidden>
+          <header><h4>走过的路</h4><span class="gx-mini">按 ⌫ 一级级回</span></header>
+          <div class="gx-trail" id="gxTrail"></div>
+        </section>
+
+        <section class="gx-block">
+          <header><h4>视角书签</h4><button type="button" class="gx-tiny" id="gxViewSave">存下这一屏</button></header>
+          <div class="gx-views" id="gxViews"></div>
         </section>
 
         <section class="gx-block">
@@ -16116,6 +16371,16 @@ function mountGraph(root, ctx, firstData) {
     health: null,
     flyIn: '',
     raf: 0,
+    roam: false,
+    pathFrom: null,
+    pathInfo: null,
+    months: null,
+    monthOf: null,
+    stampOf: null,
+    slotValues: null,
+    slotUnit: 'month',
+    sliceOn: false,
+    tagRows: [],
   };
 
   const ease = (p) => 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 3);
@@ -16302,6 +16567,7 @@ function mountGraph(root, ctx, firstData) {
   };
 
   const animateTo = (n, t, delay = 0, dur = 520) => {
+    if (gx.motion === 'lite') { delay = 0; dur = 1; }
     n.fx = n.px; n.fy = n.py; n.fz = n.pz; n.fs = n.ps; n.fo = n.po;
     n.tx = t.x; n.ty = t.y; n.tz = t.z; n.ts = t.s; n.to = t.o;
     n.t0 = now() + delay;
@@ -16318,7 +16584,7 @@ function mountGraph(root, ctx, firstData) {
     el.setAttribute('stroke-dasharray', '1');
     el.setAttribute('stroke-dashoffset', '1');
     el.dataset.e = id;
-    e = { el, a, b, s, mesh, why, prog: 0, from: 0, t0: now() + 40, dur: 420, dead: false, dim: 1 };
+    e = { el, a, b, s, mesh, why, prog: 0, from: 0, t0: now() + (gx.motion === 'lite' ? 0 : 40), dur: gx.motion === 'lite' ? 1 : 420, dead: false, dim: 1 };
     svg.appendChild(el);
     st.edges.set(id, e);
     return e;
@@ -16404,6 +16670,7 @@ function mountGraph(root, ctx, firstData) {
     }
     const items = currentItems();
     st.items = items;
+    st.stampOf = new Map(items.map((it) => [keyOf(it), gxStamp(it.kind, gxRecord(it.kind, it.id)) || '']));
     if (gx.mode === 'mesh' && st.pool) {
       // 骨架不动，只给新出现的（原中心）补一个位置
       items.forEach((it) => {
@@ -16446,6 +16713,11 @@ function mountGraph(root, ctx, firstData) {
     buildTeams();
     paintTeams();
     paintHealth();
+    paintSlice();
+    paintTags();
+    paintTrail();
+    paintViews();
+    paintDossier();
     if (!st.raf) st.raf = requestAnimationFrame(step);
   };
 
@@ -16801,18 +17073,693 @@ function mountGraph(root, ctx, firstData) {
     if (hint) hint.textContent = `${h.rows} 条记录`;
     const row = (x) => `<button type="button" class="gx-hrow" data-hk="${x.kind}" data-hid="${x.id}">
         <i class="gx-dot gx-dot-${x.kind}"></i><span>${esc(x.title)}</span><em class="mono">${x.deg}</em></button>`;
+    // 孤岛多一个「搭桥」：推荐三个最可能相关的对象，点一下就连上
+    const orow = (x) => `<div class="gx-orow">
+        <button type="button" class="gx-hrow" data-hk="${x.kind}" data-hid="${x.id}">
+          <i class="gx-dot gx-dot-${x.kind}"></i><span>${esc(x.title)}</span><em class="mono">0</em></button>
+        <button type="button" class="gx-tiny" data-br="${x.kind}:${x.id}">搭桥</button>
+        <div class="gx-bridge" data-brb="${x.kind}:${x.id}" hidden></div>
+      </div>`;
     box.innerHTML = `
       <div class="gx-hstat"><b>${h.orphans.length}</b> 孤岛<span>一条关系都没有</span></div>
       <div class="gx-hstat"><b>${h.leaves.length}</b> 叶子<span>只连着一条</span></div>
       <div class="gx-hstat"><b>${h.hubs.length}</b> 枢纽<span>连了 5 条以上</span></div>
-      ${h.orphans.length ? `<div class="gx-hgroup"><b>孤岛</b>${h.orphans.slice(0, 6).map(row).join('')}${h.orphans.length > 6 ? `<p class="gx-none">还有 ${h.orphans.length - 6} 条…</p>` : ''}</div>` : ''}
+      ${h.orphans.length ? `<div class="gx-hgroup"><b>孤岛</b>${h.orphans.slice(0, 6).map(orow).join('')}${h.orphans.length > 6 ? `<p class="gx-none">还有 ${h.orphans.length - 6} 条…</p>` : ''}</div>` : ''}
       ${h.hubs.length ? `<div class="gx-hgroup"><b>枢纽</b>${h.hubs.map(row).join('')}</div>` : ''}
       <button type="button" class="gx-tiny gx-health-go" id="gxHealthGo">再算一遍</button>`;
     box.querySelector('#gxHealthGo').onclick = () => { st.health = null; runHealth(); };
     box.querySelectorAll('[data-hk]').forEach((b) => {
       b.onclick = () => setCenter({ kind: b.dataset.hk, id: b.dataset.hid });
     });
+    box.querySelectorAll('[data-br]').forEach((b) => {
+      b.onclick = () => {
+        const [kind, ...rest] = b.dataset.br.split(':');
+        const id = rest.join(':');
+        const slot = box.querySelector(`[data-brb="${b.dataset.br}"]`);
+        if (!slot) return;
+        if (!slot.hidden) { slot.hidden = true; slot.innerHTML = ''; return; }
+        const ideas = bridgeIdeas(kind, id);
+        slot.hidden = false;
+        slot.innerHTML = ideas.length
+          ? `<p class="gx-none">这几个最可能和它有关：</p>${ideas.map(bridgeRow).join('')}`
+          : '<p class="gx-none">没找到线索。给它加个标签，或者记上地点、日期。</p>';
+        slot.querySelectorAll('[data-bgo]').forEach((go) => {
+          go.onclick = () => {
+            const [ok2, ...r2] = go.dataset.bgo.split(':');
+            const oid = r2.join(':');
+            gx.links = Array.isArray(gx.links) ? gx.links : [];
+            gx.links.push({ a: gxKey(kind, id), b: gxKey(ok2, oid), why: '搭桥推荐' });
+            gxSave();
+            toast('连上了');
+            st.health = null;
+            runHealth();
+            syncDom();
+          };
+        });
+      };
+    });
   };
+
+  /* ==================== 第十二轮 ====================
+     时间切片 / 两点找路 / 标签星系 / 自动漫游 / 走过的路 / 视角书签
+     关系档案 / 孤岛搭桥 / 低动效 / A3 海报 */
+  const roamBtn = root.querySelector('#gxRoam');
+  const motionBtn = root.querySelector('#gxMotion');
+  const sliceA = root.querySelector('#gxSliceA');
+  const sliceB = root.querySelector('#gxSliceB');
+  const sliceAL = root.querySelector('#gxSliceAL');
+  const sliceBL = root.querySelector('#gxSliceBL');
+  const sliceHint = root.querySelector('#gxSliceHint');
+  const sliceOff = root.querySelector('#gxSliceOff');
+  const tagCloud = root.querySelector('#gxTagCloud');
+  const tagHint = root.querySelector('#gxTagHint');
+  const trailBlock = root.querySelector('#gxTrailBlock');
+  const trailBox = root.querySelector('#gxTrail');
+  const viewsBox = root.querySelector('#gxViews');
+  const dossierBox = root.querySelector('#gxDossier');
+  const pathBlock = root.querySelector('#gxPathBlock');
+
+  const lite = () => gx.motion === 'lite';
+  const hintBase = () => (gx.view === 'sphere' ? '按住拖动 · 滚轮缩放 · 右键换中心' : '右键或双击任意卡片，把它换到中心');
+  const setHint = (t) => { if (capHint) capHint.textContent = t || hintBase(); };
+
+  /** 不用历史栈的直接换中心（足迹、书签、返回共用）。 */
+  const applyCenter = (c) => {
+    if (!c) return false;
+    const data = relationsOf(c.kind, c.id);
+    if (!data) { toast('这条记录找不到了', 'err'); return false; }
+    gx.center = { kind: c.kind, id: c.id };
+    gxSave();
+    st.data = data;
+    st.sel = ''; st.key = '';
+    st.pathInfo = null; st.pathFrom = null;
+    if (prevEl) prevEl.hidden = true;
+    if (pathBlock) pathBlock.hidden = true;
+    st.pool = null;
+    st.slots = new Map();
+    st.slots3 = new Map();
+    st.slotSeq = 0;
+    syncDom();
+    return true;
+  };
+
+  /* ---------- 时间切片 ---------- */
+  const sliceSlots = () => {
+    const days = new Set();
+    for (const kind of GX_ORDER) {
+      const recs = kind === 'note' ? visibleNotes() : list(GX_COLL[kind]);
+      for (const r of recs) { const s = gxStamp(kind, r); if (s) days.add(s); }
+    }
+    const sorted = [...days].sort();
+    const months = [...new Set(sorted.map((d) => d.slice(0, 7)))].sort();
+    // 跨三个月以上就按月切；都挤在几周里就按天切
+    // （否则一条滑杆推到底还停在同一个月，等于没得切）
+    if (months.length >= 3) return { unit: 'month', values: months };
+    if (sorted.length >= 3) return { unit: 'day', values: sorted };
+    return { unit: 'month', values: months };
+  };
+
+  const slotOf = (k) => {
+    const d = (st.stampOf && st.stampOf.get(k)) || '';
+    return st.slotUnit === 'day' ? d : d.slice(0, 7);
+  };
+
+  const inSlice = (k) => {
+    if (!st.sliceOn) return true;
+    const v = slotOf(k);
+    return !!v && v >= gx.slice.from && v <= gx.slice.to;
+  };
+
+  const paintSlice = () => {
+    const { unit, values } = sliceSlots();
+    st.slotUnit = unit;
+    st.slotValues = values;
+    if (values.length < 2) gx.slice.on = false;
+    if (!values.includes(gx.slice.from)) gx.slice.from = values[0] || '';
+    if (!values.includes(gx.slice.to)) gx.slice.to = values[values.length - 1] || '';
+    if (gx.slice.from && gx.slice.to && gx.slice.from > gx.slice.to) gx.slice.to = gx.slice.from;
+    const ia = Math.max(0, values.indexOf(gx.slice.from));
+    const ib = Math.max(0, values.indexOf(gx.slice.to));
+    const label = (v) => (unit === 'day' ? v.slice(5) : v);
+    if (sliceA) { sliceA.max = String(Math.max(0, values.length - 1)); sliceA.value = String(ia); sliceA.disabled = values.length < 2; }
+    if (sliceB) { sliceB.max = String(Math.max(0, values.length - 1)); sliceB.value = String(ib); sliceB.disabled = values.length < 2; }
+    if (sliceAL) sliceAL.textContent = gx.slice.from ? label(gx.slice.from) : '—';
+    if (sliceBL) sliceBL.textContent = gx.slice.to ? label(gx.slice.to) : '—';
+    if (sliceHint) sliceHint.textContent = gx.slice.on ? `${label(gx.slice.from)} → ${label(gx.slice.to)}` : '全部时间';
+    const foot = root.querySelector('.gx-slice-foot span');
+    if (foot) foot.textContent = unit === 'day' ? '拖到某一天，只看那几天长出来的网' : '拖到某个月，只看那段时间形成的网';
+    sliceOff?.classList.toggle('on', gx.slice.on);
+    st.sliceOn = gx.slice.on && values.length > 1;
+  };
+
+  const onSlice = (which) => {
+    const values = st.slotValues || [];
+    if (!values.length) return;
+    if (which === 'a' && sliceA) gx.slice.from = values[Number(sliceA.value)] || values[0];
+    if (which === 'b' && sliceB) gx.slice.to = values[Number(sliceB.value)] || values[values.length - 1];
+    if (gx.slice.from > gx.slice.to) {
+      if (which === 'a') gx.slice.to = gx.slice.from;
+      else gx.slice.from = gx.slice.to;
+    }
+    gx.slice.on = gx.slice.from !== values[0] || gx.slice.to !== values[values.length - 1];
+    gxSave();
+    paintSlice();
+  };
+  sliceA?.addEventListener('input', () => onSlice('a'));
+  sliceB?.addEventListener('input', () => onSlice('b'));
+  sliceOff?.addEventListener('click', () => {
+    const values = st.slotValues || [];
+    gx.slice.on = false;
+    gx.slice.from = values[0] || '';
+    gx.slice.to = values[values.length - 1] || '';
+    gxSave();
+    paintSlice();
+  });
+
+  /* ---------- 标签星系 ---------- */
+  const paintTags = () => {
+    if (!tagCloud) return;
+    const all = gxAllTags();
+    const here = gx.center && gx.center.kind === 'tag' ? gx.center.id : '';
+    let rows = all.slice(0, 10);
+    if (here) {
+      const near = new Map();
+      for (const it of st.items) {
+        const r = gxRecord(it.kind, it.id);
+        for (const t of gxTags(r)) if (t !== here) near.set(t, (near.get(t) || 0) + 1);
+      }
+      const co = [...near.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      rows = (co.length ? co : all.filter(([t]) => t !== here)).slice(0, 10);
+      if (tagHint) tagHint.textContent = `从 #${here} 往里走`;
+    } else if (tagHint) tagHint.textContent = '点一个进去看看';
+    st.tagRows = rows;
+    tagCloud.innerHTML = rows.length
+      ? rows.map(([t, n], i) => `<button type="button" class="gx-chip${t === here ? ' on' : ''}" data-gxtag="${i}">#${esc(t)}<em class="mono">${n}</em></button>`).join('')
+      : '<p class="gx-none">还没有标签。给笔记加两个标签，这里就长出来了。</p>';
+    tagCloud.querySelectorAll('[data-gxtag]').forEach((b) => {
+      b.onclick = () => {
+        const row = (st.tagRows || [])[Number(b.dataset.gxtag)];
+        if (row) setCenter({ kind: 'tag', id: row[0], title: `#${row[0]}` });
+      };
+    });
+  };
+
+  /* ---------- 两点找路 ---------- */
+  const edgeBetween = (a, b) => {
+    for (const e of st.edges.values()) {
+      if (e.dead) continue;
+      if ((e.a === a && e.b === b) || (e.a === b && e.b === a)) return e;
+    }
+    return null;
+  };
+
+  const widestPath = (aKey, bKey) => {
+    const keys = ['hub', ...st.items.map(keyOf)];
+    if (!keys.includes(aKey) || !keys.includes(bKey) || aKey === bKey) return null;
+    const adj = new Map(keys.map((k) => [k, []]));
+    for (const e of st.edges.values()) {
+      if (e.dead) continue;
+      if (!keys.includes(e.a) || !keys.includes(e.b)) continue;
+      const w = Math.max(0.05, e.s || 0.1);
+      adj.get(e.a).push({ to: e.b, w });
+      adj.get(e.b).push({ to: e.a, w });
+    }
+    // 最宽路：让「最弱的那一跳」尽量强 —— 关系的链子断在哪一环，就看这一环
+    const best = new Map([[aKey, 1]]);
+    const prev = new Map();
+    const done = new Set();
+    while (done.size < keys.length) {
+      let cur = null;
+      for (const k of keys) {
+        if (done.has(k) || !best.has(k)) continue;
+        if (cur === null || best.get(k) > best.get(cur)) cur = k;
+      }
+      if (cur === null || cur === bKey) break;
+      done.add(cur);
+      for (const e of adj.get(cur)) {
+        const v = Math.min(best.get(cur), e.w);
+        if (v > (best.get(e.to) || 0)) { best.set(e.to, v); prev.set(e.to, cur); }
+      }
+    }
+    if (!best.has(bKey)) return null;
+    const chain = [bKey];
+    let cur = bKey;
+    while (cur !== aKey) {
+      const p = prev.get(cur);
+      if (!p) return null;
+      cur = p;
+      chain.unshift(cur);
+    }
+    const hops = [];
+    for (let i = 1; i < chain.length; i++) {
+      const e = edgeBetween(chain[i - 1], chain[i]);
+      const via = chain[i - 1] === 'hub' || chain[i] === 'hub';
+      const why = (e && e.why) || '网状连线';
+      // 经过中心的那一跳要说清楚：不然「A —同一天→ B」会被读成 A 和 B 同一天
+      hops.push({ why: via ? `经中心 · ${why}` : why, s: (e && e.s) || 0, via });
+    }
+    return { keys: chain, hops, min: best.get(bKey) };
+  };
+
+  const titleOfKey = (k) => (k === 'hub' ? st.data.center.title : (st.nodes.get(k)?.item.title || ''));
+
+  const paintPath = () => {
+    if (!pathBlock) return;
+    if (!st.pathInfo) { pathBlock.hidden = true; pathBlock.innerHTML = ''; return; }
+    const p = st.pathInfo;
+    const rows = p.keys.map((k, i) => {
+      const hop = i > 0 ? p.hops[i - 1] : null;
+      return `${hop ? `<p class="gx-hop"><i></i>${esc(hop.why)}<em class="mono">${Math.round(hop.s * 100)}</em></p>` : ''}
+        <button type="button" class="gx-path-row${k === 'hub' ? ' is-hub' : ''}" data-pk="${k === 'hub' ? '' : esc(k)}">
+          <span class="mono">${i + 1}</span><b>${esc(titleOfKey(k))}</b></button>`;
+    }).join('');
+    pathBlock.hidden = false;
+    pathBlock.innerHTML = `<header><h4>两张纸之间的路</h4><span class="gx-mini">${p.keys.length - 1} 跳 · 最弱 ${Math.round(p.min * 100)}</span></header>
+      <div class="gx-path">${rows}</div>
+      <div class="gx-path-act">
+        <button type="button" class="btn ghost sm" data-pcopy>复制这段话</button>
+        <button type="button" class="btn ghost sm" data-poff>清掉</button>
+      </div>`;
+    pathBlock.querySelectorAll('[data-pk]').forEach((b) => {
+      if (!b.dataset.pk) return;
+      b.onclick = () => select(b.dataset.pk);
+    });
+    pathBlock.querySelector('[data-pcopy]').onclick = () => {
+      const text = p.keys.map(titleOfKey).map((t, i) => (i ? `${p.hops[i - 1].why}：` : '') + `《${t}》`).join(' → ');
+      copyText(`从《${titleOfKey(p.keys[0])}》到《${titleOfKey(p.keys[p.keys.length - 1])}》，最短的一条路是：${text}`);
+      toast('路径已复制');
+    };
+    pathBlock.querySelector('[data-poff]').onclick = () => { st.pathInfo = null; paintPath(); };
+  };
+
+  const setPath = (aKey, bKey) => {
+    const r = widestPath(aKey, bKey);
+    if (!r) { toast('这两张纸在眼前没有连起来，试着调大连接上限', 'err'); return; }
+    st.pathInfo = r;
+    st.pathFrom = null;
+    canvas.classList.remove('is-pathing');
+    setHint(hintBase());
+    paintPath();
+    toast(`找到一条 ${r.keys.length - 1} 跳的路，写在右栏「两张纸之间的路」`);
+  };
+
+  const copyText = (text) => {
+    const done = () => toast('已复制');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => fallback());
+    } else fallback();
+    function fallback() {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch { toast('复制失败，手动选一下吧', 'err'); }
+      ta.remove();
+    }
+  };
+
+  /* ---------- 走过的路 ---------- */
+  const centerTitle = (c) => {
+    if (!c) return '';
+    if (c.kind === 'tag') return `#${c.id}`;
+    const r = gxRecord(c.kind, c.id);
+    return r ? gxTitle(c.kind, r) : '（已删除）';
+  };
+
+  const paintTrail = () => {
+    if (!trailBlock || !trailBox) return;
+    const hist = gx.hist;
+    trailBlock.hidden = !hist.length;
+    if (!hist.length) { trailBox.innerHTML = ''; return; }
+    const rows = hist.slice(-8);
+    const base = hist.length - rows.length;
+    trailBox.innerHTML = rows.map((c, i) => `<button type="button" class="gx-trail-row" data-ti="${base + i}">
+        <span class="mono">${base + i + 1}</span><b>${esc(centerTitle(c))}</b><em>${GX_K[c.kind] || ''}</em></button>`).join('')
+      + `<p class="gx-none">现在的中心：${esc(st.data.center.title)}</p>`;
+    trailBox.querySelectorAll('[data-ti]').forEach((b) => {
+      b.onclick = () => jumpTrail(Number(b.dataset.ti));
+    });
+  };
+
+  const jumpTrail = (i) => {
+    const target = gx.hist[i];
+    if (!target) return;
+    gx.hist = gx.hist.slice(0, Math.max(0, i));
+    applyCenter(target);
+  };
+
+  /* ---------- 视角书签 ---------- */
+  const paintViews = () => {
+    if (!viewsBox) return;
+    if (!gx.views.length) {
+      viewsBox.innerHTML = '<p class="gx-none">还没有书签。转到想看的一屏，点「存下这一屏」。</p>';
+      return;
+    }
+    viewsBox.innerHTML = gx.views.map((v, i) => `<div class="gx-view-row" data-vi="${i}">
+        <button type="button" class="gx-view-go" data-vgo="${i}">
+          <b>${esc(v.name)}</b>
+          <em>${v.view === 'sphere' ? '球面' : '平面'} · ${Math.round((v.zoom || 1) * 100)}% · 前 ${v.limit || 12}</em>
+        </button>
+        <button type="button" class="gx-tiny" data-vren="${i}">改名</button>
+        <button type="button" class="gx-tiny" data-vdel="${i}" aria-label="删掉这个书签">×</button>
+      </div>`).join('');
+    viewsBox.querySelectorAll('[data-vgo]').forEach((b) => { b.onclick = () => applyView(gx.views[Number(b.dataset.vgo)]); });
+    viewsBox.querySelectorAll('[data-vdel]').forEach((b) => {
+      b.onclick = () => { gx.views.splice(Number(b.dataset.vdel), 1); gxSave(); paintViews(); };
+    });
+    viewsBox.querySelectorAll('[data-vren]').forEach((b) => {
+      b.onclick = () => renameView(Number(b.dataset.vren));
+    });
+  };
+
+  const renameView = (i) => {
+    const v = gx.views[i];
+    const row = viewsBox?.querySelector(`[data-vi="${i}"]`);
+    if (!v || !row) return;
+    row.innerHTML = `<input class="gx-view-in" maxlength="24" aria-label="书签名字">`;
+    const inp = row.querySelector('input');
+    inp.value = v.name;
+    inp.focus();
+    inp.select();
+    let closed = false;
+    const done = (ok) => {
+      if (closed) return;
+      closed = true;
+      if (ok && inp.value.trim()) v.name = inp.value.trim().slice(0, 24);
+      gxSave();
+      paintViews();
+    };
+    inp.onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); done(true); }
+      if (e.key === 'Escape') { e.stopPropagation(); done(false); }
+    };
+    inp.onblur = () => done(true);
+  };
+
+  const saveView = () => {
+    if (!gx.center) return;
+    const v = {
+      name: `${st.data.center.title.slice(0, 12)} · ${Math.round(st.zoomTo * 100)}%`,
+      center: { kind: gx.center.kind, id: gx.center.id },
+      view: gx.view, zoom: st.zoomTo, rot: st.rot.slice(),
+      limit: gx.limit, weights: { ...gx.weights }, cluster: gx.cluster,
+      slice: { ...gx.slice }, mode: gx.mode,
+    };
+    gx.views = [v, ...gx.views].slice(0, 8);
+    gxSave();
+    paintViews();
+    toast(`存成书签「${v.name}」`);
+  };
+
+  const applyView = (v) => {
+    if (!v) return;
+    gx.view = v.view === 'sphere' ? 'sphere' : 'plane';
+    st.mixTo = gx.view === 'sphere' ? 1 : 0;
+    canvas.classList.toggle('is-sphere', gx.view === 'sphere');
+    if (Array.isArray(v.rot) && v.rot.length === 9) st.rot = v.rot.slice();
+    st.zoom = st.zoomTo = clamp(Number(v.zoom) || 1, 0.66, 1.32);
+    gx.limit = clamp(Number(v.limit) || 12, 4, 26);
+    if (limEl) limEl.value = String(gx.limit);
+    if (limN) limN.textContent = String(gx.limit);
+    if (v.weights) gx.weights = { ...GX_W_DEF, ...v.weights };
+    root.querySelectorAll('[data-w]').forEach((el) => {
+      const k = el.dataset.w;
+      const val = Number(gx.weights[k] ?? 1);
+      el.value = String(val);
+      const out = root.querySelector(`[data-wv="${k}"]`);
+      if (out) out.textContent = val.toFixed(1);
+    });
+    gx.cluster = !!v.cluster;
+    root.querySelector('#gxTeam')?.classList.toggle('on', gx.cluster);
+    if (v.slice) gx.slice = { on: !!v.slice.on, from: v.slice.from || '', to: v.slice.to || '' };
+    gx.mode = v.mode === 'mesh' ? 'mesh' : 'live';
+    applySeg(root.querySelector('#gxModeSeg'), 'md', gx.mode);
+    applySeg(root.querySelector('#gxViewSeg'), 'vw', gx.view);
+    const vh = root.querySelector('#gxViewHint');
+    if (vh) vh.textContent = gx.view === 'sphere' ? '球面' : '平面';
+    setHint();
+    gxSave();
+    paintSlice();
+    st.gridDirty = true;
+    applyCenter(v.center);
+    paintTags();
+    paintViews();
+  };
+
+  /* ---------- 关系档案 ---------- */
+  const dossierOf = (kind, id) => {
+    if (kind === 'tag') {
+      const d2 = tagRelations(id);
+      return { kind, id, title: `#${id}`, deg: d2.items.length, top: d2.items.slice(0, 5), team: '', cited: 0, when: '' };
+    }
+    const rec = gxRecord(kind, id);
+    if (!rec) return null;
+    const data = relationsOf(kind, id);
+    const title = gxTitle(kind, rec);
+    const top = (data ? data.items : []).slice(0, 5);
+    const t = st.teamOf && st.teamOf.get(gxKey(kind, id));
+    let cited = 0;
+    for (const n of visibleNotes()) if (String(n.body || '').includes(`[[${title}]]`)) cited++;
+    const when = rec.updatedAt ? isoOf(new Date(rec.updatedAt)) : (gxDay(kind, rec) || '');
+    return { kind, id, title, deg: data ? data.items.length : 0, top, team: t ? t.name : '', cited, when };
+  };
+
+  const dossierText = (d) => {
+    const lines = [
+      `《${d.title}》在这张网里有 ${d.deg} 条关系。`,
+      d.top.length ? `最强的几条：${d.top.map((x) => `${x.title}（${(x.reasons || [x.why]).join('、')}，${Math.round(x.strength * 100)}）`).join('；')}。` : '暂时一条关系都没有。',
+      d.team ? `它属于「${d.team}」这一团。` : '',
+      d.cited ? `被 ${d.cited} 篇笔记用 [[${d.title}]] 引用。` : '',
+      d.when ? `最近一次变化是 ${d.when}。` : '',
+    ].filter(Boolean);
+    return lines.join('');
+  };
+
+  const paintDossier = () => {
+    if (!dossierBox) return;
+    const sel = st.sel ? st.nodes.get(st.sel) : null;
+    const kind = sel ? sel.item.kind : gx.center.kind;
+    const id = sel ? sel.item.id : gx.center.id;
+    const d = dossierOf(kind, id);
+    if (!d) { dossierBox.hidden = true; return; }
+    dossierBox.hidden = false;
+    dossierBox.innerHTML = `<header><h4>关系档案</h4><span class="gx-mini">${sel ? '选中的这张' : '现在的中心'}</span></header>
+      <p class="gx-dos-t">${esc(d.title)}</p>
+      <div class="gx-dos-nums">
+        <div><b>${d.deg}</b><span>条关系</span></div>
+        <div><b>${d.cited}</b><span>处引用</span></div>
+        <div><b>${d.team ? esc(d.team.slice(0, 4)) : '—'}</b><span>所属团</span></div>
+      </div>
+      ${d.top.length ? `<div class="gx-dos-list">${d.top.map((x) => `<p><i class="gx-dot gx-dot-${x.kind}"></i><span>${esc(x.title)}</span><em>${esc((x.reasons || [x.why]).join('·'))}</em></p>`).join('')}</div>` : '<p class="gx-none">还没有关系。</p>'}
+      ${d.when ? `<p class="gx-dos-when">最近变化 · ${esc(d.when)}</p>` : ''}
+      <div class="gx-dos-act">
+        <button type="button" class="btn ghost sm" data-dcopy>复制成一段话</button>
+        <button type="button" class="btn ghost sm" data-dnote>存成笔记</button>
+      </div>`;
+    dossierBox.querySelector('[data-dcopy]').onclick = () => { copyText(dossierText(d)); };
+    dossierBox.querySelector('[data-dnote]').onclick = () => {
+      const body = [dossierText(d), '', ...d.top.map((x) => `- @[${x.title}](${x.kind}:${x.id}) — ${(x.reasons || [x.why]).join('、')}`)].join('\n');
+      put('notes', makeRecord('notes', { title: `《${d.title.slice(0, 18)}》的档案`, body, tags: ['关系图'], pinned: false }));
+      toast('已存成一篇笔记');
+      paintDossier();
+    };
+  };
+
+  /* ---------- 孤岛搭桥 ---------- */
+  const bridgeIdeas = (kind, id) => {
+    const me = gxRecord(kind, id);
+    if (!me) return [];
+    const myTags = new Set(gxTags(me));
+    const myDay = gxDay(kind, me);
+    const myPlace = String(me.place || '').trim();
+    const myMonth = (gxStamp(kind, me) || myDay || '').slice(0, 7);
+    const out = [];
+    for (const k of GX_ORDER) {
+      const recs = k === 'note' ? visibleNotes() : list(GX_COLL[k]);
+      for (const r of recs) {
+        if (!r || !r.id || (k === kind && r.id === id)) continue;
+        const shared = gxTags(r).filter((t) => myTags.has(t));
+        let score = 0;
+        const whys = [];
+        if (shared.length) { score += 3 * shared.length; whys.push(`同标签 #${shared[0]}`); }
+        if (myPlace && String(r.place || '').trim() === myPlace) { score += 2; whys.push(`同一地点 ${myPlace}`); }
+        if (myDay && gxDays(k, r).includes(myDay)) { score += 1; whys.push(`同一天 ${myDay}`); }
+        if (!score && myMonth && (gxStamp(k, r) || '').slice(0, 7) === myMonth) {
+          // 没有任何硬关系时退一步：同一个月的记录也算「当时一起在记」
+          score = 0.5;
+          whys.push(`同期 ${myMonth}`);
+        }
+        if (!score) continue;
+        out.push({ kind: k, id: r.id, title: gxTitle(k, r), score, why: whys.join(' · ') });
+      }
+    }
+    if (!out.length) {
+      // 连同一个月的都没有：给最近记的三条，至少能连出去
+      for (const k of GX_ORDER) {
+        const recs = k === 'note' ? visibleNotes() : list(GX_COLL[k]);
+        for (const r of recs) {
+          if (!r || !r.id || (k === kind && r.id === id)) continue;
+          out.push({ kind: k, id: r.id, title: gxTitle(k, r), score: 0.1, why: '最近也在记' });
+        }
+      }
+    }
+    return out.sort((a, b) => b.score - a.score).slice(0, 3);
+  };
+
+  const bridgeRow = (x) => `<div class="gx-bridge-row" data-bk="${x.kind}" data-bid="${x.id}">
+      <i class="gx-dot gx-dot-${x.kind}"></i>
+      <div><b>${esc(x.title)}</b><em>${esc(x.why)}</em></div>
+      <button type="button" class="gx-tiny" data-bgo="${x.kind}:${x.id}">连上</button>
+    </div>`;
+
+  /* ---------- 低动效 ---------- */
+  const applyMotion = () => {
+    canvas.classList.toggle('is-lite', lite());
+    motionBtn?.classList.toggle('on', lite());
+    if (lite()) { st.velX = 0; st.velY = 0; }
+  };
+
+  /* ---------- A3 海报 ---------- */
+  const qrSvg = (text, px) => {
+    const m = qrMatrix(text);
+    if (!m) return '';
+    const n = m.size;
+    const cell = px / n;
+    let d = '';
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        if (!m.modules[y] || !m.modules[y][x]) continue;
+        d += `M${(x * cell).toFixed(2)} ${(y * cell).toFixed(2)}h${cell.toFixed(2)}v${cell.toFixed(2)}h-${cell.toFixed(2)}z`;
+      }
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}"><rect width="${px}" height="${px}" fill="#fff"/><path d="${d}" fill="#191713"/></svg>`;
+  };
+
+  const posterHtml = () => {
+    const svg = buildSvgText();
+    const cs = getComputedStyle(root.querySelector('.gx-layout'));
+    const lineHub = cs.getPropertyValue('--gx-line-hub').trim() || '#a8422a';
+    const lineMesh = cs.getPropertyValue('--gx-line-mesh').trim() || '#4a6a86';
+    const link = `${location.origin}${location.pathname}#/graph`;
+    const title = xml(st.data.center.title);
+    const rawDay = st.data.center.day || '';
+    const sub = rawDay && rawDay !== todayISO() ? rawDay : '';
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>关系图 · ${title}</title>
+<style>
+  @page { size: A3 landscape; margin: 8mm }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:#f7f4ed;color:#191713;font-family:"Newsreader",Georgia,"Noto Serif SC",serif}
+  .sheet{width:100%;height:100vh;display:flex;flex-direction:column;padding:7mm 9mm;overflow:hidden}
+  .hd{display:flex;align-items:flex-end;justify-content:space-between;gap:10mm;border-bottom:1px solid #d8d2c4;padding-bottom:3.5mm}
+  .hd h1{margin:0;font-size:25pt;font-weight:500}
+  .hd .sub{font-size:8.5pt;opacity:.68;margin-top:2mm}
+  .body{flex:1;min-height:0;display:flex;gap:7mm;padding-top:5mm}
+  .pic{flex:1;min-width:0;border:1px solid #e4ded0;background:#fbf9f4;overflow:hidden}
+  .pic svg{width:100%;height:100%;display:block}
+  .side{width:60mm;display:flex;flex-direction:column;gap:5mm}
+  .side h2{font-size:8pt;letter-spacing:.18em;margin:0 0 2mm;opacity:.5;font-weight:500}
+  .lg{display:flex;align-items:center;gap:2mm;font-size:8pt;margin-bottom:1.7mm}
+  .lg i{width:13mm;height:0;border-top-width:1.6pt;border-top-style:solid;flex:none}
+  .qr{display:flex;flex-direction:column;gap:2mm;align-items:flex-start;font-size:7pt;opacity:.7;word-break:break-all}
+  .ft{border-top:1px solid #d8d2c4;padding-top:2.5mm;font-size:7pt;opacity:.55;display:flex;justify-content:space-between}
+</style></head><body><div class="sheet">
+  <div class="hd"><div><h1>关系图 · ${title}</h1>
+    <div class="sub">以「${title}」为中心 · ${st.items.length} 张相连 · ${todayISO()}${sub ? ` · ${sub}` : ''}</div></div>
+    <div class="sub">INKSiME</div></div>
+  <div class="body">
+    <div class="pic">${svg}</div>
+    <div class="side">
+      <div><h2>两种线</h2>
+        <div class="lg"><i style="border-color:${lineHub}"></i>中心连线</div>
+        <div class="lg"><i style="border-color:${lineMesh};opacity:.75"></i>网状连线</div></div>
+      <div><h2>为什么连</h2>
+        ${GX_WHY_ORDER.map((t, i) => `<div class="lg"><i style="border-color:currentColor;opacity:${(1 - i * 0.2).toFixed(2)}"></i>${t}</div>`).join('')}</div>
+      <div style="margin-top:auto"><h2>扫码打开这张图</h2>
+        <div class="qr">${qrSvg(link, 74)}<span>${xml(link.replace(/^https?:\/\//, ''))}</span></div></div>
+    </div>
+  </div>
+  <div class="ft"><span>私人记录馆 · 关系图</span><span>A3 横向 · 打印时选「横向、无边距」效果最好</span></div>
+</div></body></html>`;
+  };
+
+  const showPoster = () => {
+    document.querySelector('.gx-poster')?.remove();
+    const wrap = document.createElement('div');
+    wrap.className = 'gx-poster';
+    wrap.innerHTML = `<div class="gx-poster-card">
+      <header><b>海报预览</b><span class="gx-mini">A3 横向 · 打印或存成 PDF</span>
+        <div class="gx-poster-act">
+          <button type="button" class="btn sm" data-a="print">打印</button>
+          <button type="button" class="btn ghost sm" data-a="pdf">存成 PDF</button>
+          <button type="button" class="btn ghost sm" data-a="x">关闭</button>
+        </div></header>
+      <iframe class="gx-poster-frame" title="海报预览"></iframe></div>`;
+    document.body.appendChild(wrap);
+    const frame = wrap.querySelector('iframe');
+    frame.srcdoc = posterHtml();
+    const shut = () => { wrap.remove(); document.removeEventListener('keydown', esc2, true); };
+    const esc2 = (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } };
+    document.addEventListener('keydown', esc2, true);
+    wrap.querySelector('[data-a="x"]').onclick = shut;
+    wrap.querySelector('.gx-poster-card').addEventListener('click', (e) => { if (e.target === wrap.querySelector('.gx-poster-card')) shut(); });
+    const fire = (label) => {
+      try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+      catch { toast(`${label}被浏览器拦下了，试试在新标签页里打开`, 'err'); }
+    };
+    wrap.querySelector('[data-a="print"]').onclick = () => fire('打印');
+    wrap.querySelector('[data-a="pdf"]').onclick = () => fire('打印');
+  };
+
+  /* ---------- 自动漫游 ---------- */
+  let roamTimer = 0;
+  let roamLast = '';
+  const stopRoam = () => {
+    if (!st.roam) return;
+    st.roam = false;
+    clearInterval(roamTimer);
+    roamTimer = 0;
+    roamBtn?.classList.remove('on');
+    root.querySelector('.gx-roam-pill')?.remove();
+    setHint();
+  };
+  const roamOnce = () => {
+    if (!canvas.isConnected || !st.roam) { stopRoam(); return; }
+    const cands = st.items.filter((it) => it.direct && keyOf(it) !== roamLast);
+    if (!cands.length) { toast('这一圈走完了'); stopRoam(); return; }
+    const pool2 = cands.slice(0, 4);
+    const pick = pool2[Math.floor(Math.random() * pool2.length)];
+    roamLast = keyOf(pick);
+    setCenter(pick);
+    const pill = root.querySelector('.gx-roam-pill b');
+    if (pill) pill.textContent = `漫游中 · ${st.data.center.title.slice(0, 10)}`;
+  };
+  const startRoam = () => {
+    st.roam = true;
+    roamLast = gx.center ? gxKey(gx.center.kind, gx.center.id) : '';
+    roamBtn?.classList.add('on');
+    const pill = document.createElement('div');
+    pill.className = 'gx-roam-pill';
+    pill.innerHTML = `<i></i><b>漫游中</b><span>每 4 秒走一步 · 碰一下就停</span><button type="button" class="gx-tiny">停</button>`;
+    pill.querySelector('button').onclick = (ev) => { ev.stopPropagation(); stopRoam(); };
+    canvas.appendChild(pill);
+    roamOnce();
+    roamTimer = setInterval(roamOnce, 4000);
+  };
+  roamBtn?.addEventListener('click', () => (st.roam ? stopRoam() : startRoam()));
+  canvas.addEventListener('pointerdown', () => { if (st.roam) stopRoam(); }, true);
+  canvas.addEventListener('wheel', () => { if (st.roam) stopRoam(); }, { passive: true });
+
+  motionBtn?.addEventListener('click', () => {
+    gx.motion = lite() ? 'full' : 'lite';
+    gxSave();
+    applyMotion();
+    toast(gx.motion === 'lite' ? '低动效：惯性、连线生长都关掉了' : '动效恢复');
+  });
+  root.querySelector('#gxViewSave')?.addEventListener('click', saveView);
+  applyMotion();
 
   /* ---------- 每帧 ---------- */
   const step = () => {
@@ -16828,8 +17775,8 @@ function mountGraph(root, ctx, firstData) {
     st.frames = (st.frames || 0) + 1;
     if (st.frames % 90 === 0) orthonormalize(st.rot);
 
-    // 球面：松手后的惯性滑行；对准某个点时走最短弧
-    if (!st.drag && !st.pinch) {
+    // 球面：松手后的惯性滑行；对准某个点时走最短弧（低动效模式下两样都不做，直接切）
+    if (!st.drag && !st.pinch && !lite()) {
       if (st.velX || st.velY) {
         spin(0, 1, 0, st.velX);
         spin(1, 0, 0, st.velY);
@@ -16912,7 +17859,9 @@ function mountGraph(root, ctx, firstData) {
         dimTo = Math.min(dimTo, tt && tt.i === st.team ? 1 : 0.2);
       }
       if (st.key === k) dimTo = Math.max(dimTo, 0.92);
-      n.dim += (dimTo - n.dim) * 0.18;
+      if (st.pathInfo) dimTo = st.pathInfo.keys.includes(k) ? 1 : 0.14;
+      else if (!inSlice(k)) dimTo = 0.08;
+      n.dim += (dimTo - n.dim) * (lite() ? 1 : 0.18);
 
       const x = n.px + (sx - n.px) * m;
       const y = n.py + (sy - n.py) * m;
@@ -16929,6 +17878,7 @@ function mountGraph(root, ctx, firstData) {
       n.el.classList.toggle('is-sel', st.sel === k);
       n.el.classList.toggle('is-key', st.key === k);
       n.el.classList.toggle('is-back', m > 0.5 && v.z < 0);
+      n.el.classList.toggle('is-path', !!st.pathInfo && st.pathInfo.keys.includes(k));
       st.vis.set(k, { x, y, z, o, back: v.z < 0 });
 
       if ((p >= 1 || t > n.t0 + n.dur + 140) && n.dead) {
@@ -16975,6 +17925,22 @@ function mountGraph(root, ctx, firstData) {
       }
       if (ed.mesh) f *= 0.9;
       if (b.back) f *= 0.55;
+      if (st.pathInfo) {
+        const on = st.pathInfo.keys;
+        const i = on.indexOf(ed.a);
+        const j = on.indexOf(ed.b);
+        const isPath = i >= 0 && j >= 0 && Math.abs(i - j) === 1;
+        f = isPath ? 3.2 : 0.07;
+        ed.el.classList.toggle('is-path', isPath);
+      } else {
+        ed.el.classList.remove('is-path');
+        if (st.sliceOn) {
+          const okA = ed.a === 'hub' || inSlice(ed.a);
+          const okB = inSlice(ed.b);
+          if (!okA || !okB) f *= 0.08;
+          else if (!ed.mesh && (ed.why === '同标签' || ed.why === '互相引用' || ed.why === '同一地点')) f *= 0.42;
+        }
+      }
       ed.el.style.opacity = Math.min(0.96, base * f).toFixed(3);
       ed.el.style.strokeWidth = `${(ed.mesh ? 0.6 + ed.s * 1.2 : 1 + ed.s * 1.9).toFixed(2)}px`;
       ed.el.classList.toggle('is-mesh', ed.mesh);
@@ -17011,8 +17977,9 @@ function mountGraph(root, ctx, firstData) {
     }
     const oldCenter = gx.center;
     // 球面：被点的那张先转到正前方（从哪一面转都是最短弧）
-    if (gx.view === 'sphere') {
-      aimAt(st.slots3.get(targetKey));
+    if (gx.view === 'sphere' && !lite()) {
+      const sv = st.slots3.get(targetKey);
+      if (sv) aimAt(sv);
     }
     gx.center = { kind: item.kind, id: item.id };
     gxSave();
@@ -17020,6 +17987,9 @@ function mountGraph(root, ctx, firstData) {
     if (!data) { toast('这条记录找不到了', 'err'); return; }
     st.data = data;
     st.sel = '';
+    st.pathInfo = null;
+    st.pathFrom = null;
+    if (pathBlock) pathBlock.hidden = true;
     if (prevEl) prevEl.hidden = true;
 
     if (gx.mode === 'mesh') {
@@ -17069,29 +18039,46 @@ function mountGraph(root, ctx, firstData) {
       <div class="gx-prev-act gx-prev-act2">
         <button class="btn ghost sm" data-gxnote>写成笔记</button>
         <button class="btn ghost sm" data-gxlink>从这里连线</button>
+        <button class="btn ghost sm" data-gxpath>从这里找路</button>
       </div>`;
     prevEl.querySelector('[data-gxopen]').onclick = () => gxOpenRecord(ctx, item.kind, item.id);
     prevEl.querySelector('[data-gxhub]').onclick = () => setCenter(item);
     prevEl.querySelector('[data-gxnote]').onclick = () => makeNeighborhoodNote(item);
+    prevEl.querySelector('[data-gxpath]').onclick = () => {
+      st.pathFrom = st.sel;
+      st.pathInfo = null;
+      paintPath();
+      canvas.classList.add('is-pathing');
+      setHint('再点一张纸，看它俩是怎么连上的 · Esc 取消');
+      toast('再点一张纸，找它们之间的路');
+    };
     prevEl.querySelector('[data-gxlink]').onclick = () => {
       st.linkFrom = item;
       canvas.classList.add('is-linking');
       if (capHint) capHint.textContent = '再点一张纸，把它们连起来 · Esc 取消';
       toast('再点一张纸，把它们连起来');
     };
+    paintDossier();
   };
 
   /* ---------- 事件 ---------- */
   const tapNode = (key) => {
     if (st.linkFrom && key !== keyOf(st.linkFrom)) { openLinkPop(key); return; }
+    if (st.pathFrom && key !== st.pathFrom) { setPath(st.pathFrom, key); return; }
+    if (st.pathFrom === key) { st.pathFrom = null; canvas.classList.remove('is-pathing'); setHint(); }
     select(key);
+  };
+
+  const openHub = () => {
+    if (gx.center.kind === 'tag') { toast(`标签中心：点里面的纸继续走`); return; }
+    gxOpenRecord(ctx, gx.center.kind, gx.center.id);
   };
 
   world.addEventListener('click', (e) => {
     if (st.suppress) { st.suppress = false; return; }
     const el = e.target.closest('.gx-node');
     if (el) { tapNode(el.dataset.k); return; }
-    if (e.target.closest('#gxHub')) gxOpenRecord(ctx, gx.center.kind, gx.center.id);
+    if (e.target.closest('#gxHub')) openHub();
   });
 
   world.addEventListener('contextmenu', (e) => {
@@ -17427,6 +18414,7 @@ function mountGraph(root, ctx, firstData) {
         { head: '导出这张图' },
         { label: 'PNG 图片', icon: 'image', desc: '2 倍图，纸色底，适合贴进周报', onClick: () => doExport('png') },
         { label: 'SVG 矢量', icon: 'download', desc: '可以再放大改字，透明度也留着', onClick: () => doExport('svg') },
+        { label: 'A3 海报', icon: 'print', desc: '带标题、图例和二维码，直接打印或存成 PDF', onClick: () => showPoster() },
       ],
     });
   });
@@ -17657,22 +18645,10 @@ function mountGraph(root, ctx, firstData) {
   qEl?.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeDrop(); qEl.blur(); } });
 
   const goBack = () => {
-    const prev = gx.hist.pop();
+    const prev = gx.hist[gx.hist.length - 1];
     if (!prev) return false;
-    const data = relationsOf(prev.kind, prev.id);
-    if (!data) return false;
-    gx.center = prev;
-    gxSave();
-    st.data = data;
-    st.sel = '';
-    st.key = '';
-    if (prevEl) prevEl.hidden = true;
-    st.pool = null;
-    st.slots = new Map();
-    st.slots3 = new Map();
-    st.slotSeq = 0;
-    syncDom();
-    return true;
+    gx.hist.pop();
+    return applyCenter(prev);
   };
 
   const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -17702,12 +18678,14 @@ function mountGraph(root, ctx, firstData) {
 
   const onKey = (e) => {
     if (!canvas.isConnected) { document.removeEventListener('keydown', onKey, true); return; }
-    const busy = document.querySelector('.sheet,.rg-modal,.ct,.findbar,.mde-staged,.gx-linkpop,.gx-cmp');
+    const busy = document.querySelector('.sheet,.rg-modal,.ct,.findbar,.mde-staged,.gx-linkpop,.gx-cmp,.gx-poster');
     if (busy) return;
     const tg = e.target;
     if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
+    if (st.roam) stopRoam();
     if (e.key === 'Escape') {
       if (dropEl && !dropEl.hidden) { closeDrop(); return; }
+      if (st.pathFrom) { st.pathFrom = null; canvas.classList.remove('is-pathing'); setHint(); return; }
       if (st.linkFrom) {
         st.linkFrom = null;
         canvas.classList.remove('is-linking');
@@ -17716,7 +18694,7 @@ function mountGraph(root, ctx, firstData) {
       }
       if (st.team != null) { st.team = null; paintTeams(); return; }
       if (st.key) { st.key = ''; return; }
-      if (st.path) { st.path = null; return; }
+      if (st.pathInfo) { st.pathInfo = null; paintPath(); return; }
       if (goBack()) e.preventDefault();
       return;
     }
@@ -17820,7 +18798,7 @@ function mountGraph(root, ctx, firstData) {
     if (e.type === 'pointercancel') { st.velX = 0; st.velY = 0; return; }
     // 拖拽用了 pointer capture，click 会被送到 canvas 上，所以「点一下」在这里自己判
     if (hitNode) { swallowClick(); tapNode(hitNode.dataset.k); }
-    else if (hitHub) { swallowClick(); gxOpenRecord(ctx, gx.center.kind, gx.center.id); }
+    else if (hitHub) { swallowClick(); openHub(); }
   };
   canvas.addEventListener('pointerup', endPtr);
   canvas.addEventListener('pointercancel', endPtr);
