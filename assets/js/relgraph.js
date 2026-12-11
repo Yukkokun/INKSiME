@@ -10,6 +10,7 @@ import { icon } from './icons.js';
 import { esc, isoOf, todayISO } from './utils.js';
 import { toast, contextMenu } from './ui.js';
 import { qrMatrix } from './qr.js';
+import * as SND from './audio.js';
 
 const GX_K = { note: '笔记', todo: '待办', journal: '日记', ledger: '账目', shelf: '收藏', tag: '标签' };
 const GX_ORDER = ['note', 'todo', 'journal', 'ledger', 'shelf'];
@@ -68,6 +69,45 @@ const gxWeighted = (s, why) => {
   const w = gx.weights && Number.isFinite(gx.weights[key]) ? gx.weights[key] : 1;
   return s * w;
 };
+
+const GX_W_ORDER = ['ref', 'tag', 'place', 'day'];
+const GX_W_LABEL = { ref: '互相引用', tag: '同标签', place: '同一地点', day: '同一天' };
+
+/** 四个分量换算成百分比（整数、和恒为 100，最大余数法）。 */
+function gxWeightPct() {
+  const raw = GX_W_ORDER.map((k) => Math.max(0, Number(gx.weights && gx.weights[k]) || 0));
+  const sum = raw.reduce((a, b) => a + b, 0);
+  if (!sum) return [25, 25, 25, 25];
+  const exact = raw.map((v) => (v / sum) * 100);
+  const out = exact.map((v) => Math.floor(v));
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  const order = exact.map((v, i) => ({ i, f: v - Math.floor(v) })).sort((a, b) => b.f - a.f);
+  for (let j = 0; left > 0; j++, left--) out[order[j % 4].i] += 1;
+  return out;
+}
+
+/** 把某一项拉到 pct%，其余三项按原比例吃掉剩下的部分，总和永远是 100。 */
+function gxSetWeight(key, pct) {
+  const cur = gxWeightPct();
+  const i = GX_W_ORDER.indexOf(key);
+  if (i < 0) return;
+  const v = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+  const others = GX_W_ORDER.filter((k) => k !== key);
+  const rest = 100 - v;
+  const sumOthers = others.reduce((a, k) => a + cur[GX_W_ORDER.indexOf(k)], 0);
+  const next = { [key]: v };
+  let acc = 0;
+  others.forEach((k, j) => {
+    const share = sumOthers ? cur[GX_W_ORDER.indexOf(k)] / sumOthers : 1 / 3;
+    const x = j === others.length - 1 ? rest - acc : Math.round(rest * share);
+    next[k] = Math.max(0, x);
+    acc += next[k];
+  });
+  GX_W_ORDER.forEach((k) => {
+    // 内部刻度仍是「默认 1.0」：25% → 1.0，这样阈值、强度、动画都不用改
+    gx.weights[k] = next[k] / 25;
+  });
+}
 
 const gxTitle = (kind, r) => {
   if (!r) return '';
@@ -248,6 +288,11 @@ function gxLoad() {
     const raw = JSON.parse(localStorage.getItem(GX_LS) || 'null');
     if (!raw || typeof raw !== 'object') return def;
     const sl = raw.slice && typeof raw.slice === 'object' ? raw.slice : {};
+    const weights = { ...GX_W_DEF, ...(raw.weights && typeof raw.weights === 'object' ? raw.weights : {}) };
+    // 旧版四个滑杆各拉各的（0–2），现在统一归一：和恒为 4（= 百分比 100）
+    const wsum = GX_W_ORDER.reduce((a, k) => a + (Number.isFinite(weights[k]) ? Math.max(0, weights[k]) : 1), 0);
+    if (wsum > 0) GX_W_ORDER.forEach((k) => { weights[k] = (Math.max(0, weights[k]) / wsum) * 4; });
+    else GX_W_ORDER.forEach((k) => { weights[k] = 1; });
     return {
       center: raw.center && raw.center.kind && raw.center.id ? raw.center : null,
       limit: Math.max(4, Math.min(26, Number(raw.limit) || 12)),
@@ -255,7 +300,7 @@ function gxLoad() {
       mesh: raw.mesh !== false,
       mode: raw.mode === 'mesh' ? 'mesh' : 'live',
       view: raw.view === 'sphere' ? 'sphere' : 'plane',
-      weights: { ...GX_W_DEF, ...(raw.weights && typeof raw.weights === 'object' ? raw.weights : {}) },
+      weights,
       cluster: raw.cluster === true,
       mute: Array.isArray(raw.mute) ? raw.mute.slice(0, 200) : [],
       links: Array.isArray(raw.links) ? raw.links.filter((l) => l && l.a && l.b).slice(0, 200) : [],
@@ -343,7 +388,7 @@ export function renderGraph(ctx) {
     </div>
 
     ${data ? `
-    <div class="gx-layout">
+    <div class="gx-workspace">
       <section class="gx-canvas${gx.view === 'sphere' ? ' is-sphere' : ''}" id="gxCanvas" aria-label="关系图">
         <div class="gx-floor" id="gxFloor" aria-hidden="true"></div>
         <div class="gx-stage" id="gxStage">
@@ -360,115 +405,181 @@ export function renderGraph(ctx) {
         </div>
         <div class="gx-cap"><span id="gxCount">显示 ${shown.length} / 直接相连 ${usable.length}</span>
           <span class="gx-cap-r" id="gxCapHint">${gx.view === 'sphere' ? '拖拽旋转 · 滚轮缩放 · 右键换中心' : '右键或双击任意卡片，把它换到中心'}</span></div>
-        ${usable.length ? '' : '<div class="gx-nil">这条记录旁边暂时没有能连起来的东西。<br><span>写下同一天的事、给笔记加个标签，或用 [[标题]] 互相引用。</span></div>'}
+        <div class="gx-nil" id="gxNil" hidden>这条记录旁边暂时没有能连起来的东西。<br><span>写下同一天的事、给笔记加个标签，或用 [[标题]] 互相引用。</span></div>
       </section>
 
-      <aside class="gx-rail">
-        <section class="gx-block">
-          <header><h4>计算模式</h4><span class="gx-mini" id="gxModeHint">${gx.mode === 'mesh' ? '网已织好' : '每次重算'}</span></header>
-          <div class="seg gx-seg" id="gxModeSeg">
-            <button type="button" data-md="live" class="${gx.mode === 'live' ? 'on' : ''}">实时</button>
-            <button type="button" data-md="mesh" class="${gx.mode === 'mesh' ? 'on' : ''}">预计算</button>
+      <div class="gx-side">
+        <section class="gx-dock" id="gxDock" aria-label="视图控制">
+          <div class="gx-dock-segs">
+            <div class="seg gx-seg" id="gxModeSeg">
+              <button type="button" data-md="live" class="${gx.mode === 'live' ? 'on' : ''}">实时</button>
+              <button type="button" data-md="mesh" class="${gx.mode === 'mesh' ? 'on' : ''}">预计算</button>
+            </div>
+            <div class="seg gx-seg" id="gxViewSeg">
+              <button type="button" data-vw="plane" class="${gx.view === 'plane' ? 'on' : ''}">平面</button>
+              <button type="button" data-vw="sphere" class="${gx.view === 'sphere' ? 'on' : ''}">球面</button>
+            </div>
           </div>
-          <header style="margin-top:12px"><h4>形态</h4><span class="gx-mini" id="gxViewHint">${gx.view === 'sphere' ? '球面' : '平面'}</span></header>
-          <div class="seg gx-seg" id="gxViewSeg">
-            <button type="button" data-vw="plane" class="${gx.view === 'plane' ? 'on' : ''}">平面</button>
-            <button type="button" data-vw="sphere" class="${gx.view === 'sphere' ? 'on' : ''}">球面</button>
-          </div>
-          <div class="gx-switches">
-            <button type="button" class="gx-chip${gx.mesh ? ' on' : ''}" id="gxMesh" data-gxmesh>
-              网状连线<em class="mono" id="gxMeshN">0</em>
-            </button>
-            <button type="button" class="gx-chip${gx.motion === 'lite' ? ' on' : ''}" id="gxMotion" title="关掉惯性、连线生长与呼吸，只求快和稳">低动效</button>
-            <button type="button" class="gx-chip" id="gxReset">复位视角</button>
-          </div>
-        </section>
-
-        <section class="gx-block" id="gxPathBlock" hidden></section>
-
-        <section class="gx-block">
-          <header><h4>连接上限</h4><b id="gxLimN" class="mono">${gx.limit}</b></header>
-          <input type="range" id="gxLimit" min="4" max="26" step="1" value="${gx.limit}" aria-label="连接上限">
-          <div class="gx-scale"><span>4</span><span>按关系强弱，只留前 N 条</span><span>26</span></div>
-        </section>
-
-        <section class="gx-block">
-          <header><h4>只看这些</h4><span class="gx-mini">${usable.length} 条</span></header>
-          <div class="gx-chips">
+          <div class="gx-dock-types">
             ${GX_ORDER.map((k) => `<button type="button" class="gx-chip${kindsOn.has(k) ? ' on' : ''}" data-gxk="${k}">
               <i class="gx-dot gx-dot-${k}"></i>${GX_K[k]}<em class="mono">${data.items.filter((i) => i.kind === k).length}</em></button>`).join('')}
           </div>
-        </section>
-
-        <section class="gx-block">
-          <header><h4>时间切片</h4><span class="gx-mini" id="gxSliceHint">全部时间</span></header>
-          <div class="gx-slice">
-            <label><span>起</span><input type="range" id="gxSliceA" min="0" max="0" step="1" value="0" aria-label="时间切片起点"><b class="mono" id="gxSliceAL">—</b></label>
-            <label><span>止</span><input type="range" id="gxSliceB" min="0" max="0" step="1" value="0" aria-label="时间切片终点"><b class="mono" id="gxSliceBL">—</b></label>
+          <div class="gx-dock-row">
+            <span class="gx-dock-k">上限</span>
+            <input type="range" id="gxLimit" min="4" max="26" step="1" value="${gx.limit}" aria-label="连接上限">
+            <b id="gxLimN" class="mono">${gx.limit}</b>
           </div>
-          <div class="gx-slice-foot">
-            <span>拖到某个月，只看那段时间形成的网</span>
-            <button type="button" class="gx-tiny" id="gxSliceOff">全部</button>
-          </div>
-        </section>
-
-        <section class="gx-block">
-          <header><h4>标签</h4><span class="gx-mini" id="gxTagHint">点一个进去看看</span></header>
-          <div class="gx-chips" id="gxTagCloud"></div>
-        </section>
-
-        <section class="gx-block">
-          <header><h4>关系权重</h4><button type="button" class="gx-tiny" id="gxWReset">归 1</button></header>
-          <div class="gx-weights">
-            ${[['ref', '互相引用'], ['tag', '同标签'], ['place', '同一地点'], ['day', '同一天']].map(([wk, label]) => `
-              <label><span>${label}</span>
-                <input type="range" data-w="${wk}" min="0" max="2" step="0.1" value="${Number(gx.weights[wk] ?? 1)}" aria-label="${label}的分量">
-                <b class="mono" data-wv="${wk}">${Number(gx.weights[wk] ?? 1).toFixed(1)}</b></label>`).join('')}
+          <div class="gx-dock-chips">
+            <button type="button" class="gx-chip${gx.mesh ? ' on' : ''}" id="gxMesh" data-gxmesh>网状<em class="mono" id="gxMeshN">0</em></button>
+            <button type="button" class="gx-chip${gx.motion === 'lite' ? ' on' : ''}" id="gxMotion" title="关掉惯性、连线生长与呼吸，只求快和稳">低动效</button>
+            <button type="button" class="gx-chip" id="gxReset">复位视角</button>
+            <span class="gx-mini" id="gxModeHint">${gx.mode === 'mesh' ? '网已织好' : '每次重算'}</span>
           </div>
         </section>
 
-        <section class="gx-block">
-          <header><h4>分团</h4>
-            <button type="button" class="gx-tiny${gx.cluster ? ' on' : ''}" id="gxTeam">${gx.cluster ? '开着' : '关着'}</button>
+        <section class="gx-deck" id="gxDeck" aria-label="功能卡片">
+          <header class="gx-deck-head">
+            <b id="gxDeckT">这张纸</b>
+            <span class="gx-deck-n mono" id="gxDeckN">1 / 12</span>
+            <div class="gx-deck-act">
+              <button type="button" class="gx-tiny" id="gxDeckPrev" title="上一张（Shift + 滚轮上）" aria-label="上一张">‹</button>
+              <button type="button" class="gx-tiny" id="gxDeckNext" title="下一张（滚轮下）" aria-label="下一张">›</button>
+              <button type="button" class="gx-tiny" id="gxDeckAll">目录</button>
+            </div>
           </header>
-          <div class="gx-teams" id="gxTeams"></div>
-        </section>
+          <div class="gx-stack" id="gxStack">
+            <article class="gx-card" data-card="paper" data-title="这张纸">
+              <div class="gx-card-in"><section class="gx-block gx-prev" id="gxPrev"></section></div>
+              <em class="gx-card-no">1</em>
+            </article>
 
-        <section class="gx-block">
-          <header><h4>体检</h4><span class="gx-mini" id="gxHealthHint">点一下算一遍</span></header>
-          <div class="gx-health" id="gxHealth"></div>
-        </section>
+            <article class="gx-card" data-card="dossier" data-title="关系档案">
+              <div class="gx-card-in"><section class="gx-block gx-dossier" id="gxDossier"></section></div>
+              <em class="gx-card-no">2</em>
+            </article>
 
-        <section class="gx-block gx-dossier" id="gxDossier"></section>
+            <article class="gx-card" data-card="path" data-title="两点之间的路">
+              <div class="gx-card-in"><section class="gx-block" id="gxPathBlock"></section></div>
+              <em class="gx-card-no">3</em>
+            </article>
 
-        <section class="gx-block" id="gxTrailBlock" hidden>
-          <header><h4>走过的路</h4><span class="gx-mini">按 ⌫ 一级级回</span></header>
-          <div class="gx-trail" id="gxTrail"></div>
-        </section>
+            <article class="gx-card" data-card="links" data-title="相连的记录">
+              <div class="gx-card-in">
+                <section class="gx-block gx-list-block">
+                  <header><h4>相连的记录</h4><span class="gx-mini">${shown.length} / ${usable.length}</span></header>
+                  <div class="gx-list" id="gxList"></div>
+                </section>
+              </div>
+              <em class="gx-card-no">4</em>
+            </article>
 
-        <section class="gx-block">
-          <header><h4>视角书签</h4><button type="button" class="gx-tiny" id="gxViewSave">存下这一屏</button></header>
-          <div class="gx-views" id="gxViews"></div>
-        </section>
+            <article class="gx-card" data-card="slice" data-title="时间切片">
+              <div class="gx-card-in">
+                <section class="gx-block">
+                  <header><h4>时间切片</h4><span class="gx-mini" id="gxSliceHint">全部时间</span></header>
+                  <div class="gx-slice">
+                    <label><span>起</span><input type="range" id="gxSliceA" min="0" max="0" step="1" value="0" aria-label="时间切片起点"><b class="mono" id="gxSliceAL">—</b></label>
+                    <label><span>止</span><input type="range" id="gxSliceB" min="0" max="0" step="1" value="0" aria-label="时间切片终点"><b class="mono" id="gxSliceBL">—</b></label>
+                  </div>
+                  <div class="gx-slice-foot">
+                    <span>拖到某个月，只看那段时间形成的网</span>
+                    <button type="button" class="gx-tiny" id="gxSliceOff">全部</button>
+                  </div>
+                </section>
+              </div>
+              <em class="gx-card-no">5</em>
+            </article>
 
-        <section class="gx-block">
-          <header><h4>关系强弱</h4><span class="gx-mini">墨越浓越近</span></header>
-          <div class="gx-legend">
-            ${GX_WHY_ORDER.map((why, i) => `<span class="gx-lg"><i style="--w:${1 - i * 0.22}"></i>${why}</span>`).join('')}
+            <article class="gx-card" data-card="tags" data-title="标签">
+              <div class="gx-card-in">
+                <section class="gx-block">
+                  <header><h4>标签</h4><span class="gx-mini" id="gxTagHint">点一个进去看看</span></header>
+                  <div class="gx-chips" id="gxTagCloud"></div>
+                </section>
+              </div>
+              <em class="gx-card-no">6</em>
+            </article>
+
+            <article class="gx-card" data-card="weights" data-title="关系权重">
+              <div class="gx-card-in">
+                <section class="gx-block">
+                  <header><h4>关系权重</h4><button type="button" class="gx-tiny" id="gxWReset">均分</button></header>
+                  <div class="gx-weights">
+                    ${['ref', 'tag', 'place', 'day'].map((wk, wi) => { const p = gxWeightPct()[wi]; const label = GX_W_LABEL[wk]; return `
+                      <label><span>${label}</span>
+                        <input type="range" data-w="${wk}" min="0" max="100" step="1" value="${p}" aria-label="${label}占多少">
+                        <b class="mono" data-wv="${wk}">${p}%</b></label>`; }).join('')}
+                  </div>
+                  <div class="gx-wbar" id="gxWBar"></div>
+                  <p class="gx-w-note">四项加起来固定 100% —— 拉高一项，其余按比例让位。</p>
+                </section>
+              </div>
+              <em class="gx-card-no">7</em>
+            </article>
+
+            <article class="gx-card" data-card="teams" data-title="分团">
+              <div class="gx-card-in">
+                <section class="gx-block">
+                  <header><h4>分团</h4>
+                    <button type="button" class="gx-tiny${gx.cluster ? ' on' : ''}" id="gxTeam">${gx.cluster ? '开着' : '关着'}</button>
+                  </header>
+                  <div class="gx-teams" id="gxTeams"></div>
+                </section>
+              </div>
+              <em class="gx-card-no">8</em>
+            </article>
+
+            <article class="gx-card" data-card="health" data-title="体检">
+              <div class="gx-card-in">
+                <section class="gx-block">
+                  <header><h4>体检</h4><span class="gx-mini" id="gxHealthHint">点一下算一遍</span></header>
+                  <div class="gx-health" id="gxHealth"></div>
+                </section>
+              </div>
+              <em class="gx-card-no">9</em>
+            </article>
+
+            <article class="gx-card" data-card="legend" data-title="关系强弱">
+              <div class="gx-card-in">
+                <section class="gx-block">
+                  <header><h4>关系强弱</h4><span class="gx-mini">墨越浓越近</span></header>
+                  <div class="gx-legend">
+                    ${GX_WHY_ORDER.map((why, i) => `<span class="gx-lg"><i style="--w:${1 - i * 0.22}"></i>${why}</span>`).join('')}
+                  </div>
+                  <div class="gx-legend gx-legend-line">
+                    <span class="gx-lg"><i class="gx-line-demo gx-line-demo-hub"></i>中心连线</span>
+                    <span class="gx-lg"><i class="gx-line-demo gx-line-demo-mesh"></i>网状连线</span>
+                  </div>
+                  <p class="gx-w-note">线的粗细和浓淡都按强度走，中心线比网线更重。</p>
+                </section>
+              </div>
+              <em class="gx-card-no">10</em>
+            </article>
+
+            <article class="gx-card" data-card="trail" data-title="走过的路">
+              <div class="gx-card-in">
+                <section class="gx-block" id="gxTrailBlock">
+                  <header><h4>走过的路</h4><span class="gx-mini">按 ⌫ 一级级回</span></header>
+                  <div class="gx-trail" id="gxTrail"></div>
+                </section>
+              </div>
+              <em class="gx-card-no">11</em>
+            </article>
+
+            <article class="gx-card" data-card="views" data-title="视角书签">
+              <div class="gx-card-in">
+                <section class="gx-block">
+                  <header><h4>视角书签</h4><button type="button" class="gx-tiny" id="gxViewSave">存下这一屏</button></header>
+                  <div class="gx-views" id="gxViews"></div>
+                </section>
+              </div>
+              <em class="gx-card-no">12</em>
+            </article>
+            <div class="gx-tabrail" id="gxTabRail"></div>
           </div>
-          <div class="gx-legend gx-legend-line">
-            <span class="gx-lg"><i class="gx-line-demo gx-line-demo-hub"></i>中心连线</span>
-            <span class="gx-lg"><i class="gx-line-demo gx-line-demo-mesh"></i>网状连线</span>
-          </div>
+          <p class="gx-deck-hint">滚轮切换卡片 · 点露出的卡角 · 「目录」看全部</p>
         </section>
-
-        <section class="gx-block gx-list-block">
-          <header><h4>相连的记录</h4><span class="gx-mini">${shown.length} / ${usable.length}</span></header>
-          <div class="gx-list" id="gxList"></div>
-        </section>
-
-        <section class="gx-block gx-prev" id="gxPrev" hidden></section>
-      </aside>
+      </div>
     </div>`
     : `<div class="empty"><div class="q">还没有可以当中心的东西。</div>
         <div class="hint">先写一条笔记、待办或收藏，再回来看。</div></div>`}`;
@@ -508,6 +619,7 @@ function mountGraph(root, ctx, firstData) {
   const resetBtn = root.querySelector('#gxReset');
   const qEl = root.querySelector('#gxQ');
   const dropEl = root.querySelector('#gxDrop');
+  const nilEl = root.querySelector('#gxNil');
 
   const st = {
     W: 0, H: 0, R: 0,
@@ -845,6 +957,8 @@ function mountGraph(root, ctx, firstData) {
     }
     const items = currentItems();
     st.items = items;
+    // 「旁边什么都没有」只该在真的空着的时候出现 —— 从孤岛换到枢纽时得自己收起来
+    if (nilEl) nilEl.hidden = items.length > 0;
     st.stampOf = new Map(items.map((it) => [keyOf(it), gxStamp(it.kind, gxRecord(it.kind, it.id)) || '']));
     if (gx.mode === 'mesh' && st.pool) {
       // 骨架不动，只给新出现的（原中心）补一个位置
@@ -1328,14 +1442,151 @@ function mountGraph(root, ctx, firstData) {
     st.data = data;
     st.sel = ''; st.key = '';
     st.pathInfo = null; st.pathFrom = null;
-    if (prevEl) prevEl.hidden = true;
-    if (pathBlock) pathBlock.hidden = true;
+    prevEmpty();
     st.pool = null;
     st.slots = new Map();
     st.slots3 = new Map();
     st.slotSeq = 0;
     syncDom();
     return true;
+  };
+
+  /* ---------- 右下角真 3D 卡片堆 ---------- */
+  const deckEl = root.querySelector('#gxDeck');
+  const stackEl = root.querySelector('#gxStack');
+  const deckT = root.querySelector('#gxDeckT');
+  const deckN = root.querySelector('#gxDeckN');
+  const cards = stackEl ? [...stackEl.querySelectorAll('.gx-card')] : [];
+  const cardNames = cards.map((c) => c.dataset.title || '');
+  let cardAt = 0;
+
+  const paintDeck = () => {
+    const n = cards.length;
+    if (!n) return;
+    cards.forEach((el, i) => {
+      const d = (i - cardAt + n) % n;
+      const k = Math.min(d, 3);              // 只露三层边；再深靠滚轮 / 目录
+      el.style.setProperty('--k', String(k));   // 位移交给 CSS：窄屏换一套步长就行
+      el.style.zIndex = String(60 - d);
+      el.style.opacity = d === 0 ? '1' : String(Math.max(0.5, 1 - k * 0.13));
+      el.classList.toggle('is-front', d === 0);
+      el.classList.toggle('is-deep', d > 3);
+      el.style.pointerEvents = d > 3 ? 'none' : '';
+      const no = el.querySelector('.gx-card-no');
+      if (no) no.textContent = String(i + 1);
+    });
+    if (deckT) deckT.textContent = cardNames[cardAt] || '';
+    if (deckN) deckN.textContent = `${cardAt + 1} / ${n}`;
+    const rail = root.querySelector('#gxTabRail');
+    if (rail) {
+      const near = [];
+      for (let d = 1; d < n && near.length < 4; d++) near.push({ i: (cardAt + d) % n, d });
+      rail.innerHTML = near.map(({ i, d }) => `<button type="button" class="gx-tab" data-ti="${i}" title="切到「${cardNames[i]}」" style="--d:${d}">${cardNames[i]}</button>`).join('');
+      rail.querySelectorAll('[data-ti]').forEach((b) => {
+        b.onclick = () => setCard(Number(b.dataset.ti));
+      });
+    }
+  };
+
+  const setCard = (i, opts = {}) => {
+    const animate = opts.animate !== false;
+    const n = cards.length;
+    if (!n) return;
+    const raw = Math.round(i);
+    const next = ((raw % n) + n) % n;
+    if (next === cardAt) return;
+    const dir = raw >= cardAt ? 1 : -1;     // 往前/往后，决定卡从哪一侧抽出来
+    cardAt = next;
+    paintDeck();
+    if (animate && deckEl) {
+      deckEl.style.setProperty('--dir', String(dir));
+      deckEl.classList.remove('is-turn');
+      void deckEl.offsetWidth;              // 让动画能重新触发
+      deckEl.classList.add('is-turn');
+      setTimeout(() => deckEl.classList.remove('is-turn'), 600);
+    }
+    if (animate) SND.pageTurn();            // 翻一张纸的声音，和手账翻页同一个
+  };
+  const cardIndexOf = (key) => cards.findIndex((c) => c.dataset.card === key);
+  /**
+   * 右边「自己跳过去」的那两次（选中一张纸 / 找到一条路）不能播 0.5s 的抽卡动画：
+   * 卡片飞的时候按钮坐标也在变，人一伸手就点空了。这里直接落位。
+   */
+  const focusCard = (key) => {
+    const i = cardIndexOf(key);
+    if (i < 0 || i === cardAt) return;
+    if (deckEl) {
+      deckEl.classList.add('no-anim');
+      setCard(i, { animate: false });
+      void deckEl.offsetWidth;
+      requestAnimationFrame(() => deckEl?.classList.remove('no-anim'));
+    } else setCard(i, { animate: false });
+  };
+
+  /* 点露出来的卡角：被压住的部分本来就不属于顶上那张，事件天然落在它身上 */
+  stackEl?.addEventListener('click', (e) => {
+    const card = e.target.closest('.gx-card');
+    if (!card) return;
+    const i = cards.indexOf(card);
+    if (i < 0 || i === cardAt) return;
+    setCard(i);
+  });
+
+  /* 滚轮：内容还能滚就让内容滚，滚到头才切卡；带一点阻尼和节流 */
+  let wheelAcc = 0;
+  let wheelLock = 0;
+  deckEl?.addEventListener('wheel', (e) => {
+    const inner = e.target.closest('.gx-card-in');
+    if (inner && inner.scrollHeight > inner.clientHeight + 4) {
+      const atTop = inner.scrollTop <= 0;
+      const atBottom = inner.scrollTop + inner.clientHeight >= inner.scrollHeight - 2;
+      if ((e.deltaY > 0 && !atBottom) || (e.deltaY < 0 && !atTop)) return;
+    }
+    e.preventDefault();
+    const t = performance.now();
+    if (t < wheelLock) return;
+    wheelAcc += e.deltaY;
+    if (Math.abs(wheelAcc) < 24) return;
+    const dir = wheelAcc > 0 ? 1 : -1;
+    wheelAcc = 0;
+    wheelLock = t + 280;
+    setCard(cardAt + dir);
+  }, { passive: false });
+
+  root.querySelector('#gxDeckPrev')?.addEventListener('click', () => setCard(cardAt - 1));
+  root.querySelector('#gxDeckNext')?.addEventListener('click', () => setCard(cardAt + 1));
+  /* 触屏：在卡片上左右划也能翻（滚轮在手机上不存在，得有一条对等的路） */
+  let deckSw = null;
+  deckEl?.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    deckSw = { x: e.clientX, y: e.clientY, t: performance.now() };
+  }, { passive: true });
+  deckEl?.addEventListener('pointerup', (e) => {
+    if (!deckSw || e.pointerType === 'mouse') { deckSw = null; return; }
+    const dx = e.clientX - deckSw.x;
+    const dy = e.clientY - deckSw.y;
+    const quick = performance.now() - deckSw.t < 700;
+    deckSw = null;
+    if (!quick || Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    setCard(cardAt + (dx < 0 ? 1 : -1));
+  });
+  root.querySelector('#gxDeckAll')?.addEventListener('click', (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    contextMenu({
+      x: Math.max(8, r.right - 210), y: r.bottom + 6,
+      items: [
+        { head: '全部卡片' },
+        ...cardNames.map((t, i) => ({ label: t, desc: i === cardAt ? '现在这张' : '', onClick: () => setCard(i) })),
+      ],
+    });
+  });
+  paintDeck();
+
+  const prevEmpty = () => {
+    if (!prevEl) return;
+    prevEl.hidden = false;
+    prevEl.innerHTML = `<header><h4>这张纸</h4><span class="gx-mini">先点左边一张</span></header>
+      <p class="gx-none">选中一张纸，这里会出现它的动作：打开、设为中心、写成笔记、从这里连线、从这里找路。</p>`;
   };
 
   /* ---------- 时间切片 ---------- */
@@ -1500,7 +1751,12 @@ function mountGraph(root, ctx, firstData) {
 
   const paintPath = () => {
     if (!pathBlock) return;
-    if (!st.pathInfo) { pathBlock.hidden = true; pathBlock.innerHTML = ''; return; }
+    if (!st.pathInfo) {
+      pathBlock.hidden = false;
+      pathBlock.innerHTML = `<header><h4>两张纸之间的路</h4><span class="gx-mini">还没找</span></header>
+        <p class="gx-none">先点一张纸 →「从这里找路」→ 再点另一张。<br>会算出「最弱那一跳最强」的一条路。</p>`;
+      return;
+    }
     const p = st.pathInfo;
     const rows = p.keys.map((k, i) => {
       const hop = i > 0 ? p.hops[i - 1] : null;
@@ -1535,7 +1791,8 @@ function mountGraph(root, ctx, firstData) {
     canvas.classList.remove('is-pathing');
     setHint(hintBase());
     paintPath();
-    toast(`找到一条 ${r.keys.length - 1} 跳的路，写在右栏「两张纸之间的路」`);
+    focusCard('path');
+    toast(`找到一条 ${r.keys.length - 1} 跳的路`);
   };
 
   const copyText = (text) => {
@@ -1566,8 +1823,11 @@ function mountGraph(root, ctx, firstData) {
   const paintTrail = () => {
     if (!trailBlock || !trailBox) return;
     const hist = gx.hist;
-    trailBlock.hidden = !hist.length;
-    if (!hist.length) { trailBox.innerHTML = ''; return; }
+    trailBlock.hidden = false;
+    if (!hist.length) {
+      trailBox.innerHTML = '<p class="gx-none">还只有这一张。右键或双击任意卡片换中心，走过的每一步都会记在这里。</p>';
+      return;
+    }
     const rows = hist.slice(-8);
     const base = hist.length - rows.length;
     trailBox.innerHTML = rows.map((c, i) => `<button type="button" class="gx-trail-row" data-ti="${base + i}">
@@ -1659,23 +1919,14 @@ function mountGraph(root, ctx, firstData) {
     if (limEl) limEl.value = String(gx.limit);
     if (limN) limN.textContent = String(gx.limit);
     if (v.weights) gx.weights = { ...GX_W_DEF, ...v.weights };
-    root.querySelectorAll('[data-w]').forEach((el) => {
-      const k = el.dataset.w;
-      const val = Number(gx.weights[k] ?? 1);
-      el.value = String(val);
-      const out = root.querySelector(`[data-wv="${k}"]`);
-      if (out) out.textContent = val.toFixed(1);
-    });
     gx.cluster = !!v.cluster;
     root.querySelector('#gxTeam')?.classList.toggle('on', gx.cluster);
     if (v.slice) gx.slice = { on: !!v.slice.on, from: v.slice.from || '', to: v.slice.to || '' };
     gx.mode = v.mode === 'mesh' ? 'mesh' : 'live';
     applySeg(root.querySelector('#gxModeSeg'), 'md', gx.mode);
     applySeg(root.querySelector('#gxViewSeg'), 'vw', gx.view);
-    const vh = root.querySelector('#gxViewHint');
-    if (vh) vh.textContent = gx.view === 'sphere' ? '球面' : '平面';
-    setHint();
     gxSave();
+    paintWeights();
     paintSlice();
     st.gridDirty = true;
     applyCenter(v.center);
@@ -1814,7 +2065,7 @@ function mountGraph(root, ctx, firstData) {
 
   const posterHtml = () => {
     const svg = buildSvgText();
-    const cs = getComputedStyle(root.querySelector('.gx-layout'));
+    const cs = getComputedStyle(root.querySelector('.gx-workspace'));
     const lineHub = cs.getPropertyValue('--gx-line-hub').trim() || '#a8422a';
     const lineMesh = cs.getPropertyValue('--gx-line-mesh').trim() || '#4a6a86';
     const link = `${location.origin}${location.pathname}#/graph`;
@@ -2164,8 +2415,7 @@ function mountGraph(root, ctx, firstData) {
     st.sel = '';
     st.pathInfo = null;
     st.pathFrom = null;
-    if (pathBlock) pathBlock.hidden = true;
-    if (prevEl) prevEl.hidden = true;
+    prevEmpty();
 
     if (gx.mode === 'mesh') {
       // 预计算：保骨架，只把旧中心塞进新中心腾出来的位子
@@ -2234,6 +2484,7 @@ function mountGraph(root, ctx, firstData) {
       toast('再点一张纸，把它们连起来');
     };
     paintDossier();
+    focusCard('paper');
   };
 
   /* ---------- 事件 ---------- */
@@ -2449,7 +2700,7 @@ function mountGraph(root, ctx, firstData) {
     openEdgeMenu(ed, e.clientX, e.clientY);
   });
 
-  /* ---------- 权重滑块 ---------- */
+  /* ---------- 权重滑块：四项合计固定 100% ---------- */
   let wTimer = 0;
   const refreshByWeights = () => {
     clearTimeout(wTimer);
@@ -2461,12 +2712,26 @@ function mountGraph(root, ctx, firstData) {
       syncDom();
     }, 90);
   };
+
+  const paintWeights = () => {
+    const pct = gxWeightPct();
+    const bar = root.querySelector('#gxWBar');
+    if (bar) {
+      bar.innerHTML = GX_W_ORDER.map((k, i) => `<i style="width:${pct[i]}%;--s:${1 - i * 0.18}" title="${GX_W_LABEL[k]} ${pct[i]}%"></i>`).join('');
+    }
+    root.querySelectorAll('[data-w]').forEach((el) => {
+      const i = GX_W_ORDER.indexOf(el.dataset.w);
+      if (i < 0) return;
+      if (Number(el.value) !== pct[i]) el.value = String(pct[i]);
+      const out = root.querySelector(`[data-wv="${el.dataset.w}"]`);
+      if (out) out.textContent = `${pct[i]}%`;
+    });
+  };
+
   root.querySelectorAll('[data-w]').forEach((el) => {
     el.addEventListener('input', () => {
-      const wk = el.dataset.w;
-      gx.weights = { ...gx.weights, [wk]: Number(el.value) };
-      const b = root.querySelector(`[data-wv="${wk}"]`);
-      if (b) b.textContent = Number(el.value).toFixed(1);
+      gxSetWeight(el.dataset.w, Number(el.value));
+      paintWeights();
       gxSave();
       refreshByWeights();
     });
@@ -2474,11 +2739,11 @@ function mountGraph(root, ctx, firstData) {
   root.querySelector('#gxWReset')?.addEventListener('click', () => {
     gx.weights = { ...GX_W_DEF };
     gxSave();
-    root.querySelectorAll('[data-w]').forEach((el) => { el.value = '1'; });
-    root.querySelectorAll('[data-wv]').forEach((b) => { b.textContent = '1.0'; });
+    paintWeights();
     refreshByWeights();
-    toast('权重都回到 1.0');
+    toast('四项各 25%');
   });
+  paintWeights();
 
   /* ---------- 分团开关 ---------- */
   root.querySelector('#gxTeam')?.addEventListener('click', (e) => {
@@ -2501,7 +2766,7 @@ function mountGraph(root, ctx, firstData) {
   const xml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const buildSvgText = () => {
     const cr = canvas.getBoundingClientRect();
-    const cs = getComputedStyle(root.querySelector('.gx-layout'));
+    const cs = getComputedStyle(root.querySelector('.gx-workspace'));
     const paper = getComputedStyle(canvas).backgroundColor;
     const ink = getComputedStyle(hub).color;
     const cardBg = getComputedStyle(hub).backgroundColor;
@@ -2770,18 +3035,7 @@ function mountGraph(root, ctx, firstData) {
   backBtn?.addEventListener('click', () => {
     const prev = gx.hist.pop();
     if (!prev) { toast('没有上一个中心了'); return; }
-    const data = relationsOf(prev.kind, prev.id);
-    if (!data) return;
-    gx.center = prev;
-    gxSave();
-    st.data = data;
-    st.sel = '';
-    if (prevEl) prevEl.hidden = true;
-    st.pool = null;
-    st.slots = new Map();
-    st.slots3 = new Map();
-    st.slotSeq = 0;
-    syncDom();
+    if (!applyCenter(prev)) return;
   });
 
   /* 搜索 */
@@ -2994,5 +3248,7 @@ function mountGraph(root, ctx, firstData) {
 
   measure();
   syncDom();
+  prevEmpty();
+  paintPath();
   st.raf = requestAnimationFrame(step);
 }
